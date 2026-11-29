@@ -6857,12 +6857,13 @@ export function getOpenerOneNtRebidFailureLines(result: BidEvalResult): string[]
 /// Describe why this particular rebid fits the hand, distinguishing normal descriptions,
 /// stronger invitations, and game-forcing treatments. Do not choose among other valid calls.
 export function getOpenerOneLevelNewSuitRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (! isOpenerOneLevelNewSuitRule(rule.id)) return [];
+  if (! isOpenerOneLevelNewSuitRule(rule)) return [];
   const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === rule.id);
   const candidate = diagnostic?.candidates.find((item) => item.call === result.normalizedCall);
   if (candidate?.ruleApplies !== true) return [];
   const facts = candidate.callEvidence?.openerOneLevelNewSuitRebid;
   if (facts === undefined) return [];
+  if (facts.sandwichCall !== undefined) return getOpenerSandwichRebidLines(result, candidate, facts);
   const { openingSuit, responseSuit, openingLength, responseSupport, rebidSuit, rebidLength,
           hcp, lengthPoints, shortagePoints } = facts;
   const own = suitPlural(`1${openingSuit}` as Call);
@@ -6954,7 +6955,7 @@ export function getOpenerOneLevelNewSuitRebidLines(result: BidEvalResult, rule: 
   }
   const alternatives = [...new Set(result.ruleDiagnostics.flatMap((item) => item.candidates)
     .filter((item) => item.ruleApplies && item.call !== call &&
-      isOpenerOneLevelNewSuitRule(item.rule.id)).map((item) => item.call))];
+      isOpenerOneLevelNewSuitRule(item.rule)).map((item) => item.call))];
   let comparison = '';
   const repeatCall = `2${openingSuit}` as Call;
   const secondCall: Call | null = openingSuit === 'D' && responseSuit === 'H' ? '2C' :
@@ -6974,14 +6975,85 @@ export function getOpenerOneLevelNewSuitRebidLines(result: BidEvalResult, rule: 
   return [`${forcing} ${explanation}${comparison}${comparisons} [${id}]`];
 }
 
+/// Explain the same natural descriptions in the actual interrupted-force auction.
+/// The rule and recorded evidence establish the treatment; no new hand test is made here.
+function getOpenerSandwichRebidLines (result: BidEvalResult, candidate: CandidateCallMatch,
+    facts: NonNullable<CallEvidence['openerOneLevelNewSuitRebid']>): string[] {
+  const { openingSuit, openingLength, responseSuit, responseSupport, rebidSuit,
+    rebidLength, hcp, sandwichCall } = facts;
+  const own = suitPlural(`1${openingSuit}` as Call);
+  const partner = suitPlural(`1${responseSuit}` as Call);
+  const checks = candidate.callEvidence?.requirements ?? [];
+  const points = checks.find((item) => item.kind === 'totalPoints');
+  const valuation = points?.kind === 'totalPoints'
+    ? `${points.actual} total points with ${points.valuation ?? 'length'}` : `${hcp} HCP`;
+  const categories = candidate.rule.callCategory ?? [];
+  const prefix = `The opposing ${sandwichCall} interrupts the original one-round force; opener is free to Pass.`;
+  // The explanation addresses the actual call and its public meaning, not its rule ID.
+  const call = candidate.call;
+  let explanation: string;
+  if (call === 'Pass') {
+    explanation = `Your ${valuation} fit the minimum fallback range, and no selected natural rebid qualifies.` +
+      (sandwichCall === 'Double' ? ` Passing leaves responder's 1${responseSuit} contract doubled; ` :
+        ` Passing leaves the opponent's contract in place; `) +
+      'the auction can still continue.';
+  } else if (call === '1NT' || call === '2NT') {
+    const stoppers = checks.flatMap((item) => item.kind === 'stopper' && item.passed && item.suit !== undefined
+      ? [suitPlural(`1${item.suit}` as Call)] : []).join(' and ');
+    explanation = `Your balanced ${hcp}-HCP hand with ${responseSupport} ${partner} and ` +
+      `basic stopper${sandwichCall === 'Double' ? 's' : ''} in ${stoppers} qualifies for natural ${call} ` +
+      `(${call === '1NT' ? '12–14' : '18–19'} HCP). ` +
+      (sandwichCall === 'Double' ? 'The takeout Double implies both unbid suits. ' : '') +
+      (categories.includes('invitational') ? 'This rebid invites game.' : 'This describes minimum balanced values.');
+  } else if (rebidSuit === responseSuit) {
+    explanation = `Your ${responseSupport} ${partner} and ${valuation} support ${call}. ` +
+      `Responder has shown at least four cards, so you have an eight-card or longer fit. ` +
+      (categories.includes('invitational') ? 'This is a voluntary jump raise inviting game.' :
+        categories.includes('signoff') ? 'These maximum support values qualify for game.' :
+        'This is an economical nonforcing raise.');
+  } else if (rebidSuit === openingSuit) {
+    const quality = checks.some((item) => item.kind === 'goodSuitQuality' && item.passed);
+    explanation = `Your ${openingLength} ${own} and ${valuation} qualify for ${call}. ` +
+      (categories.includes('invitational') ? 'The two-level repeat is still available, so this voluntary jump invites game.' :
+        categories.includes('signoff') ? 'Your long suit and maximum values qualify for game.' :
+        quality ? 'The two-level repeat is blocked; your good six-card or longer suit qualifies for this economical, nonforcing competitive repeat, not an invitation.' :
+        'This economical repeat promises at least six cards and is nonforcing.');
+  } else if (rebidSuit !== null) {
+    const other = suitPlural(`1${rebidSuit}` as Call);
+    explanation = `Your ${openingLength} ${own}, ${rebidLength} ${other}, and ${valuation} qualify for ${call}. ` +
+      (categories.includes('forcing') ? 'The original reverse is still legal, and your first suit is longer. ' +
+        'This genuine strength-showing reverse establishes a new one-round force.' :
+        'The ordinary economical second-suit bid remains available; it is natural and nonforcing.');
+  } else {
+    return [];
+  }
+  const alternatives = [...new Set(getApplicableCandidateCalls(result)
+    .filter((item) => item.call !== call).map((item) => item.call))];
+  const comparison = alternatives.length === 0 ? '' :
+    ` Other supported descriptions include ${alternatives.slice(0, 3).join(', ')}.`;
+  return [`${prefix} ${explanation}${comparison} [${candidate.rule.id}]`];
+}
+
 /// Report only a requirement actually failed by the student's attempted rebid, or a
 /// documented refiner decision. An absent candidate is not proof that a bridge bid is wrong.
 export function getOpenerOneLevelNewSuitRebidFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const family = result.ruleDiagnostics.filter((item) =>
-    isOpenerOneLevelNewSuitRule(item.rule.id));
+    isOpenerOneLevelNewSuitRule(item.rule));
   if (family.length === 0) return [];
   if (result.normalizedCall === 'Pass') {
+    const competitive = family.some((item) => item.candidates.some((candidate) =>
+      candidate.callEvidence?.openerOneLevelNewSuitRebid?.sandwichCall !== undefined));
+    if (competitive) {
+      const alternatives = [...new Set(getApplicableCandidateCalls(result)
+        .filter((item) => item.call !== 'Pass').map((item) => item.call))];
+      return alternatives.length === 0 ? [] :
+        [`The intervention interrupts the one-round force, so Pass is legal. The selected natural ` +
+          `description${alternatives.length === 1 ? '' : 's'} ${alternatives.join(', ')} ` +
+          `${alternatives.length === 1 ? 'qualifies' : 'qualify'}; ` +
+          'the app reserves fallback Pass for a minimum with no qualifying description. ' +
+          'A more cautious Pass can still be a judgment choice.'];
+    }
     return [`Responder's one-level new-suit response is forcing for one round. ` +
       `Opener must make another call if the opponents Pass; an awkward hand or an ` +
       `unmodeled continuation does not cancel that obligation.`];
@@ -6993,6 +7065,15 @@ export function getOpenerOneLevelNewSuitRebidFailureLines(result: BidEvalResult)
     const facts = candidate.callEvidence?.openerOneLevelNewSuitRebid;
     if (facts === undefined) continue;
     const checks = candidate.callEvidence?.requirements ?? [];
+    if (facts.sandwichCall !== undefined) {
+      const missing = checks.flatMap((item) => item.kind === 'stopper' && !item.passed
+        ? [item.suit === undefined ? 'the opposing suit' : suitPlural(`1${item.suit}` as Call)] : []);
+      if (missing.length > 0) return [`Natural ${result.normalizedCall} requires a basic stopper ` +
+        `in ${missing.join(' and ')} here; your hand lacks it. [${diagnostic.rule.id}]`];
+      const quality = checks.find((item) => item.kind === 'goodSuitQuality' && !item.passed);
+      if (quality !== undefined) return [`The displaced three-level repeat requires a good six-card ` +
+        `or longer suit (two of A/K/Q or three of A/K/Q/J/10); your suit lacks that honor quality. [${diagnostic.rule.id}]`];
+    }
     // Choose an understood failure by its meaning, not its position in the evidence array.
     const failed = checks.find((item) => item.kind === 'hcp' && !item.passed) ??
       checks.find((item) => item.kind === 'totalPoints' && !item.passed) ??
@@ -7030,6 +7111,11 @@ export function getOpenerOneLevelNewSuitRebidFailureLines(result: BidEvalResult)
           failed.min : failed.max);
         explanation = `${result.normalizedCall} requires ${required} ${count === 1 ? 'card' : 'cards'} ` +
           `in ${suit}; you have ${failed.actual}.`;
+        if (facts.sandwichCall !== undefined && facts.rebidSuit === facts.openingSuit &&
+            failed.suit === facts.openingSuit && failed.min === 6 && failed.actual === 5) {
+          explanation += ' This treatment promises six cards; experienced players sometimes ' +
+            'repeat a good five-card suit when no better description is available.';
+        }
       }
     } else if (failed?.kind === 'balanced') {
       explanation = `${result.normalizedCall} requires a balanced hand; your hand is not balanced.`;
@@ -7064,9 +7150,11 @@ export function getOpenerOneLevelNewSuitRebidFailureLines(result: BidEvalResult)
 
 
 
-function isOpenerOneLevelNewSuitRule(id: string): boolean {
-  return id.endsWith('-after-minor-one-level-new-suit') ||
-    id.endsWith('-after-major-one-level-new-suit');
+function isOpenerOneLevelNewSuitRule(rule: BidRule): boolean {
+  return rule.id.endsWith('-after-minor-one-level-new-suit') ||
+    rule.id.endsWith('-after-major-one-level-new-suit') ||
+    (rule.auctionContext?.stage === 'openerRebid' &&
+     rule.auctionContext.sandwichResponseKind === 'naturalOneLevelNewSuit');
 }
 
 ///

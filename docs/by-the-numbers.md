@@ -18,15 +18,15 @@ and prints a short summary. It is not part of the normal build or test commands.
 
 | Measurement | Count |
 |---|---:|
-| Executable rule declarations | **674** |
-| Distinct executable rule IDs | **650** |
+| Executable rule declarations | **680** |
+| Distinct executable rule IDs | **656** |
 | Extra executable declarations from reused IDs | **24** |
-| Scope-boundary declarations | **100** |
-| Distinct scope-boundary IDs | **99** |
-| Combined executable plus scope declarations | **774** |
-| Distinct IDs including scope boundaries | **749** |
-| Distinct IDs with a nonempty meaning | **742** |
-| Distinct IDs with nonempty guidance | **468** |
+| Scope-boundary declarations | **101** |
+| Distinct scope-boundary IDs | **100** |
+| Combined executable plus scope declarations | **781** |
+| Distinct IDs including scope boundaries | **756** |
+| Distinct IDs with a nonempty meaning | **749** |
+| Distinct IDs with nonempty guidance | **471** |
 
 A rule ID can occur in more than one collection, principally responding and
 advancing. The difference between declarations and distinct IDs applies to
@@ -38,16 +38,16 @@ represent independent bidding treatments.
 | Measurement | Count |
 |---|---:|
 | Practice buckets | **70** |
-| Distinct practice-deal definitions | **666** |
-| Practice selections | **666** |
-| Recorded auction calls across practice selections | **3,132** |
-| Calls at supported evaluator stages | **2,811** |
+| Distinct practice-deal definitions | **679** |
+| Practice selections | **679** |
+| Recorded auction calls across practice selections | **3,197** |
+| Calls at supported evaluator stages | **2,876** |
 | Calls without a supported-stage classification | **321** |
 | Practice-guidance notes across selections | **32** |
-| Primary positive call/rule assertions | **1,569** |
+| Primary positive call/rule assertions | **1,626** |
 | Primary elimination assertions | **834** |
 | Primary call-order assertions | **31** |
-| Primary recorded-call checks | **1,480** |
+| Primary recorded-call checks | **1,532** |
 
 Primary assertion counts use the declared expected calls and rule IDs,
 rejected calls, ordering pairs, and tested auction positions from the practice
@@ -59,16 +59,16 @@ also runs separate regression and agreement-compatibility checks.
 
 | Distinct executable rule IDs | Count |
 |---|---:|
-| Qualified a recorded call | **523** |
-| Qualified recorded call or a different alternative | **541** |
-| Considered in evaluator diagnostics | **629** |
-| Cited in generated core feedback | **541** |
-| Cited when not qualifying the entered call | **122** |
+| Qualified a recorded call | **529** |
+| Qualified recorded call or a different alternative | **547** |
+| Considered in evaluator diagnostics | **635** |
+| Cited in generated core feedback | **547** |
+| Cited when not qualifying the entered call | **123** |
 | Not represented by a qualifying call or alternative | **109** |
 
-**Executable rule coverage:** 83.2%.
-**Applicable scope-boundary IDs:** 5 of 99
-(5.1%). Scope boundaries are not qualifying calls.
+**Executable rule coverage:** 83.4%.
+**Applicable scope-boundary IDs:** 5 of 100
+(5.0%). Scope boundaries are not qualifying calls.
 
 Unrepresented executable IDs are distinct from the separate scope boundaries.
 A rule considered in diagnostics may have failed an eligibility requirement;
@@ -83,7 +83,7 @@ Neither statistic alone establishes the instructional quality of a rule.
 | Responding | 117 | 3 | 105 | 107 | 10 | 117 |
 | Overcalling / overcaller rebids | 136 | 32 | 101 | 101 | 35 | 134 |
 | Advancing | 108 | 6 | 100 | 101 | 7 | 108 |
-| Opener rebids | 205 | 33 | 147 | 161 | 44 | 188 |
+| Opener rebids | 211 | 34 | 153 | 167 | 44 | 194 |
 | Responder rebids | 95 | 26 | 77 | 78 | 17 | 93 |
 
 **Considered in diagnostics** means that during replay of a recorded decision,
@@ -100,7 +100,7 @@ cannot be added to obtain the distinct-ID counts above.
 |---|---:|---:|---:|---:|---:|
 | opening | 13 | 12 | 92.3% | 1 | 0 / 0 |
 | responding | 117 | 107 | 91.5% | 10 | 1 / 3 |
-| openerRebid | 205 | 161 | 78.5% | 44 | 0 / 33 |
+| openerRebid | 211 | 167 | 79.1% | 44 | 0 / 34 |
 | responderRebid | 95 | 78 | 82.1% | 17 | 0 / 26 |
 | overcalling | 21 | 21 | 100.0% | 0 | 4 / 6 |
 | balancing | 6 | 6 | 100.0% | 0 | 0 / 1 |

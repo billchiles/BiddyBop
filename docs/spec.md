@@ -318,8 +318,9 @@ not exact wording.
   `sandwichInterference` describes the intervention at +3 after the initial opposing
   Pass and responder action. `none` requires no sandwich intervention; `present`
   matches all substantive intervention, including `other`; `suitOvercall`,
-  `ntOvercall`, `takeoutDouble` and `other` require that exact classification.
-  Omission and `ignored` are unconstrained; use `ignored` to document deliberate
+  `ntOvercall`, `takeoutDouble` and `other` require that exact classification. A list
+  accepts any listed condition, allowing explicit reuse in quiet and selected competitive
+  auctions without admitting unsupported interventions. Omission and `ignored` are unconstrained; use `ignored` to document deliberate
   independence from sandwich competition. `present` and `ignored` are matcher
   conditions, not actual classifications. Explicit constraints are checked before
   special NT matcher returns. Existing opener/responder rebid rules are isolated
@@ -998,7 +999,7 @@ The economical suit calculation is shared by direct and sandwich natural overcal
 the differing hand-qualification policies remain separate. The shared natural NT
 check applies the appropriate HCP range and stopper requirements. Evidence retains
 actual honor quality, HCP, both stoppers or both unbid-suit lengths as appropriate.
-The initial sandwich rules are in `OvercallRules`; later sandwich continuations are not yet taught.
+The initial sandwich rules are in `OvercallRules`; selected continuations use the existing topical arrays.
 At the initial sandwich stage every qualifying Pass is a fallback. Cross-rule evaluation suppresses
 Pass if any constructive candidate or judgment boundary qualifies, without recognizing individual
 rule IDs. A constructive candidate then suppresses the scope boundary. Neither rule declaration
@@ -1089,6 +1090,57 @@ For known two-level new-suit and selected higher responses, ordinary fallback Pa
 - Concentrated defensive/lead-direction values: 13+ HCP and five or more cards meeting the exceptional honor standard in an opposing naturally named suit. A splinter's short suit does not count as a named natural suit.
 
 These are teaching-scope indicators, not positive penalty, lead-directing, sacrifice or advanced overcall recommendations. A qualifying constructive bid takes precedence over a judgment boundary and fallback Pass. With no qualifying bid or boundary, Pass is supported.
+
+### Opener rebids after sandwich interference following a natural one-level new-suit response
+
+After a modeled natural suit overcall, takeout Double or natural 1NT by the sandwich
+opponent, the original one-round force is interrupted. Opener may Pass. Responder's
+public promise is unchanged. Passing over Double leaves responder's one-level contract
+doubled; it does not end the auction or accept an undoubled contract.
+
+| Opener rebid | Selected requirements and meaning |
+| --- | --- |
+| Raise responder to two | 4+ support, 12–16 total points with shortage, nonforcing |
+| Voluntary raise to three | 4+ support, 17–18 total points with shortage, invitational |
+| Major game raise | 4+ support, 19–21 total points with shortage, signoff |
+| Economical repeat at two | 6+ opening suit, 12–16 total points with length, nonforcing |
+| Voluntary repeat at three | 6+ opening suit, 17–18 total points with length, invitational; two must remain legal |
+| Displaced economical minor repeat at three | Good 6+ minor, 16–18 total points with length, competitive nonforcing |
+| Unchanged economical second suit | Existing natural 12–18 total points with length and 4+ second suit; the major-opening treatment requires 5+ first suit |
+| Genuine reverse | Original reverse still legal; 17–21 total points with length, 5+ first suit longer than 4+ second; new one-round force |
+| Natural 1NT | Balanced 12–14 HCP, fewer than four responder cards, required stoppers; no available one-level four-card second suit after a minor opening |
+| Natural 2NT | Balanced 18–19 HCP, fewer than four responder cards, required stoppers, invitational |
+| Selected game in opener's own major | Existing seven-card, 19–21 total points with length treatment |
+
+Do not automatically promote a blocked bid. All selected Family A interventions leave
+an economical two-level responder-suit raise available. A displaced three-level minor
+repeat is not an invitation; the public promise is six or more cards, so two cards in
+partner's hand establish an eight-card fit but do not alone justify a raise. The ordinary
+five-card forcing fallback remains restricted to its original quiet context. Experienced
+players sometimes repeat a good five-card suit in competition, outside the positive treatment.
+An unchanged natural second suit or genuine reverse cannot name the opponent's naturally
+bid suit. Calculate the original descriptive level and reverse from opener's and responder's
+calls, then enforce actual legal availability; a displaced second suit does not become a reverse.
+A genuine reverse creates a new one-round force; a subsequent opposing Pass preserves it.
+
+For natural NT, require a basic stopper in the actual natural overcall suit; after the
+sandwich takeout Double, require stoppers in both implied unbid suits. These implied suits
+are distinct from naturally named suits. Stoppers and hand requirements do not determine
+public call meaning. Following a natural sandwich 1NT overcall, retain economical six-card
+repeats, qualifying responder raises and selected major games; no ordinary second suit,
+reverse, invitational opening-suit jump repeat or routine competitive NT rebid is taught there.
+No specialized opener support Double/Redouble, cuebid, jump shift or splinter continuation.
+
+With no qualifying constructive description, support minimum Pass with 12–16 total points
+(using shortage with four-card responder support, length otherwise); extra values of 17+
+without a qualifying action reach the judgment boundary. A qualifying constructive call
+suppresses the fallback Pass and scope boundary based on evaluated results, without requiring
+rule IDs or duplicating the hand tests. Do not suppress independent Passes in other opener
+contexts. Unsupported sandwich interventions remain isolated. Shared natural declarations
+explicitly accept the reviewed interference classifications; the same auction-only refiners
+and public filters distinguish natural second suits, voluntary jumps and blocked bids. The
+physical fourth-seat call is recorded in opener's one-level new-suit evidence for the changed
+forcing, competitive meaning and rejected-call explanations.
 
 ## Responder after an opponent's natural suit overcall
 

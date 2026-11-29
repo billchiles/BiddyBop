@@ -337,7 +337,8 @@ export interface AuctionContext {
   interference?: DirectInterference;
   // Fourth physical call after a one-level suit opening and an initial opposing Pass.
   // Omitted or ignored is unconstrained; none excludes interference, present includes other.
-  sandwichInterference?: SandwichInterference;
+  // An array accepts any listed classification or matching condition.
+  sandwichInterference?: SandwichInterference | SandwichInterference[];
   // Requires one of the listed public response kinds, even before the sandwich overcaller acts.
   sandwichResponseKind?: SandwichResponseKind | SandwichResponseKind[];
   // Requires a known public response with (true) or without (false) an established game force.
@@ -466,6 +467,7 @@ export interface CallEvidence {
         required: boolean | number; passed: boolean }
     | { kind: 'fourCardMajor'; passed: boolean }
     | { kind: 'topThreeHonors'; suit: Suit; passed: boolean }
+    | { kind: 'goodSuitQuality'; suit: Suit; passed: boolean }
     // Tested lengths are retained when the public takeout promise is a specific set of suits.
     | { kind: 'unbidSuitSupport'; min: number; shortSuits: Suit[];
         testedLengths?: { suit: Suit; actual: number }[]; passed: boolean }
@@ -821,9 +823,11 @@ export interface CallEvidence {
     previouslyPassed: boolean;
     forcingOneNt: boolean;
   };
-  // First rebid after an uncontested, forcing one-level new-suit response.
+  // First rebid after a natural one-level new-suit response.
+  // A substantive sandwich call interrupts the original one-round force.
   // The tested point and shape thresholds remain in requirements.
   openerOneLevelNewSuitRebid?: {
+    sandwichCall?: Call; // Actual fourth-seat intervention, if any.
     openingSuit: Suit;
     responseSuit: Suit;
     rebidSuit: Suit | null;

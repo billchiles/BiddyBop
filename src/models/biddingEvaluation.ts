@@ -12,7 +12,7 @@ import { auctionIsComplete, getNextBiddingRuleStage, getNextSeat, getOpeningCall
          getOpeningPartnershipCalls, getPartnerOpeningCall, getResponderCall,
          getStrainFromSuitBid, isCallAvailableInAuction, isContractBid, parseSuitBid, responseJump,
          getAdvancerCallKindForOpenerRebid, getDirectInterference,
-         getOpponentNaturallyBidSuitsForOpenerRebid, getPartnerOneNtSuitInterference,
+         getOpponentNaturallyBidSuitsForOpenerRebid, getSandwichCallForOpenerRebid, getPartnerOneNtSuitInterference,
          getSeatForCallIndex, getPartnerSeat, responderPreviouslyPassed, isMajorOneNtForcing,
          cheapestBidInStrainAfter }
   from './auction';
@@ -166,6 +166,15 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
     // Every initial sandwich Pass is a fallback; the matched scope boundaries are
     // specifically for this auction. No rule IDs or ordering are needed to reconcile them.
     ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
+  }
+  if (context.stage === 'openerRebid' &&
+      getSandwichCallForOpenerRebid(context.dealer, context.auction) !== null &&
+      getSandwichResponseInfo(context, system)?.kind === 'naturalOneLevelNewSuit') {
+    const interference = getSandwichInterference(context, system);
+    // All modeled opener Passes in this interrupted one-round-force context are fallbacks.
+    if (interference === 'suitOvercall' || interference === 'takeoutDouble' || interference === 'ntOvercall') {
+      ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
+    }
   }
   // When responding to a natural notrump opening, a preferred suit action makes direct Pass/notrump
   // only a fallback bid.  Derive partner's opening only for this response-stage behavior.
@@ -521,7 +530,7 @@ export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
     const mechanicallyAvailable = rule.calls.filter((candidate) =>
       isCallAvailableInAuction(candidate, context.auction));
     const available = filterReusedOpenerRebidPublicCalls(mechanicallyAvailable,
-      getReusedOpenerRebidOpponentSuits(rule, context));
+      getReusedOpenerRebidOpponentSuits(rule, context, system));
     if (!available.includes(call)) continue;
     const derive = rule.deriveCallPublicMeaning;
     if (derive !== undefined) {
@@ -620,7 +629,7 @@ function getRuleCalls (rule: BidRule, context: RuleEvalContext,
   const removed = rule.calls.filter((call) => ! mechanicallyAvailable.includes(call));
   const telemetryLines = removed.length === 0 ? [] :
     [`Unavailable in this auction: ${removed.join(', ')}.`];
-  const available = filterReusedOpenerRebidCalls(rule, mechanicallyAvailable, context);
+  const available = filterReusedOpenerRebidCalls(rule, mechanicallyAvailable, context, system);
   if (rule.callRefinement === undefined || available.length === 0) {
     return { calls: available, telemetryLines };
   }
@@ -637,8 +646,8 @@ function getRuleCalls (rule: BidRule, context: RuleEvalContext,
 /// rules are reused in competition.  A natural opponent suit is now a cuebid rather than opener's
 /// second/help suit, and a natural notrump rebid requires a basic stopper in that suit.
 function filterReusedOpenerRebidCalls (rule: BidRule, calls: Call[],
-                                       context: RuleEvalContext): Call[] {
-  const opponentSuits = getReusedOpenerRebidOpponentSuits(rule, context);
+                                       context: RuleEvalContext, system: BiddingSystem): Call[] {
+  const opponentSuits = getReusedOpenerRebidOpponentSuits(rule, context, system);
   if (opponentSuits.length === 0) {
     return calls;
   }
@@ -650,10 +659,16 @@ function filterReusedOpenerRebidCalls (rule: BidRule, calls: Call[],
 }
 
 /// Identify the opposing natural suits only when ordinary opener-rebid rules are reused.
-function getReusedOpenerRebidOpponentSuits (rule: BidRule, context: AuctionEvalContext): Suit[] {
+function getReusedOpenerRebidOpponentSuits (rule: BidRule, context: AuctionEvalContext,
+                                            system: BiddingSystem): Suit[] {
   if (context.stage !== 'openerRebid' ||
       rule.auctionContext?.openerRebidAfterInterference !== true) {
     return [];
+  }
+  const action = getSandwichCallForOpenerRebid(context.dealer, context.auction);
+  if (action !== null && getSandwichInterference(context, system) === 'suitOvercall') {
+    const bid = parseSuitBid(action);
+    if (bid !== null && bid.strain !== 'NT') return [bid.strain];
   }
   return getOpponentNaturallyBidSuitsForOpenerRebid(context.dealer, context.auction);
 }
@@ -723,7 +738,7 @@ function evaluateCandidateCall (rule: BidRule, call: Call, context: RuleEvalCont
 /// This avoids duplicating the suit, support, and convention requirements in each Pass rule.
 function maybeSuppressPassWithoutOtherAction (ruleDiagnostics: RuleEvalResult[],
                                               passRuleId?: string): RuleEvalResult[] {
-  // Omit the ID only in the initial sandwich stage, where all Pass candidates are fallbacks.
+  // Omit the ID only in reviewed contexts where every qualifying Pass is a fallback.
   const passResults = ruleDiagnostics.filter((result) => result.ruleApplies &&
     (passRuleId === undefined ? result.candidates.some((candidate) =>
       candidate.call === 'Pass' && candidate.ruleApplies) : result.rule.id === passRuleId));
@@ -1485,8 +1500,10 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
   if (ruleContext.stage !== undefined && ruleContext.stage !== evalContext.stage) return false;
   const sandwich = ruleContext.sandwichInterference;
   if (sandwich !== undefined && sandwich !== 'ignored') {
+    const conditions = Array.isArray(sandwich) ? sandwich : [sandwich];
     const actual = getSandwichInterference(evalContext, system);
-    if (sandwich === 'present' ? actual === 'none' : actual !== sandwich) return false;
+    if (! conditions.some((condition) => condition === 'ignored' ||
+        (condition === 'present' ? actual !== 'none' : actual === condition))) return false;
   }
   if (ruleContext.sandwichResponseKind !== undefined || ruleContext.sandwichResponseGameForcing !== undefined) {
     const info = getSandwichResponseInfo(evalContext, system);
