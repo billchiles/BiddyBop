@@ -2,7 +2,7 @@
 /// Each stage tests the calls supported by specified rules and selected eliminations/orderings.
 import { getTestedStages } from './stats';
 import { getResponderStrongSecondSuit } from '../src/models/responder-rebidding-functions';
-import { defaultBiddingSystem, type BidRule, type BiddingSystem, type Call, type CallCategory, type SuitBid, type BidStage, type SandwichInterference } from '../src/models/bidding-types';
+import { defaultBiddingSystem, type BidRule, type BiddingSystem, type Call, type CallCategory, type SuitBid, type BidStage, type SandwichInterference, type SandwichResponseKind } from '../src/models/bidding-types';
 import { compareSuitBids, getAdvancerCallKindForOpenerRebid, getNextBiddingRuleStage,
          getDirectInterference, getPartnerOneNtSuitInterference,
          getRecordedPracticeCorrection, getNextSeat, getSeatForCallIndex, isPracticeSequenceComplete, isCallAvailableInAuction, auctionIsComplete, parseSuitBid, responseJump }
@@ -140,6 +140,7 @@ function runAllRuleTests (): void {
     runSandwichInfrastructureTests,
     runSandwichOneLevelNewSuitTests,
     runSandwichOneNtAndSimpleRaiseTests,
+    runSandwichHigherResponseTests,
     runCompetitionBoundaryTests,
     runResponderInterferenceScopeBoundaryTests,
     runCompetitiveOpenerRebidBoundaryTests,
@@ -511,12 +512,13 @@ function runSandwichInfrastructureTests (): number {
         if (test.stage !== null && (test.stage.startsWith('sandwich') || test.interference !== 'none')) {
           const result = getRulesForCurrentContext({ ...board, dealer }, test.auction, system);
           const responseKind = getSandwichResponseInfo(context, system)?.kind;
-          const implemented = test.stage === 'sandwichOvercalling' &&
-            (responseKind === 'naturalOneLevelNewSuit' || responseKind === 'naturalOneNt' ||
-             responseKind === 'naturalSimpleRaise');
-          if (result.ruleDiagnostics.some(({ rule }) => !implemented ||
-              rule.auctionContext?.sandwichResponseKind !== responseKind ||
-              rule.auctionContext?.stage !== 'sandwichOvercalling') ||
+          const implemented = test.stage === 'sandwichOvercalling' && responseKind !== undefined;
+          if (result.ruleDiagnostics.some(({ rule }) => {
+              const kinds = rule.auctionContext?.sandwichResponseKind;
+              return !implemented || responseKind === undefined ||
+                (Array.isArray(kinds) ? !kinds.includes(responseKind) : kinds !== responseKind) ||
+                rule.auctionContext?.stage !== 'sandwichOvercalling';
+            }) ||
               (!implemented && result.applicableRules.length !== 0)) {
             failures++;
             console.error(`FAIL existing rule leaked into sandwich context ${test.auction.join(' ')}.`);
@@ -913,6 +915,187 @@ function runSandwichOneNtAndSimpleRaiseTests (): number {
   }
   console.log(`${failures} ***FAILURES***. Sandwich natural 1NT and simple raises: eight public entries, ` +
     `${cases.length} threshold hands, boundary and isolation checks, ${practice.length} full practice setups.`);
+  return failures;
+}
+
+//// Initial sandwich competition after two-level new suits and higher responses
+/// Exercise public meaning under the active agreements and hand-specific thresholds separately.
+function runSandwichHigherResponseTests (): number {
+  let failures = 0;
+  const check = (condition: boolean, message: string) => {
+    if (!condition) { failures++; console.error(`FAIL sandwich higher response: ${message}`); }
+  };
+  const standard = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
+  const twoOverOne = { ...standard, twoLevelNewSuitResponse: 'twoOverOne' as const };
+  const weak = { ...standard, jumpShift: 'weak' as const };
+  const jacoby = { ...standard, majorGameForceWithSupport: 'jacoby2NT' as const };
+  const seed = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = [seed.deal.N, seed.deal.E, seed.deal.S, seed.deal.W].flatMap((hand) => hand.cards);
+  const makeBoard = (west: Record<Suit, string>, reverse = false): Board => {
+    const cards = deck.filter((card) => west[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !west[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid sandwich threshold hand');
+    if (reverse) remaining.reverse();
+    return { dealer: 'N', deal: { W: { cards }, N: { cards: remaining.slice(0, 13) },
+      E: { cards: remaining.slice(13, 26) }, S: { cards: remaining.slice(26) } } };
+  };
+  const entries: { auction: Call[]; suits: Call[]; kind: SandwichResponseKind;
+                   system: BiddingSystem; gameForcing?: boolean }[] = [];
+  const twoLevel: { auction: Call[]; suits: Call[] }[] = [
+    { auction: ['1D', 'Pass', '2C'], suits: ['2H', '2S'] },
+    { auction: ['1H', 'Pass', '2C'], suits: ['2D', '2S'] },
+    { auction: ['1H', 'Pass', '2D'], suits: ['2S', '3C'] },
+    { auction: ['1S', 'Pass', '2C'], suits: ['2D', '2H'] },
+    { auction: ['1S', 'Pass', '2D'], suits: ['2H', '3C'] },
+    { auction: ['1S', 'Pass', '2H'], suits: ['3C', '3D'] },
+  ];
+  for (const entry of twoLevel) {
+    entries.push({ ...entry, system: standard, kind: 'naturalNonjumpTwoLevelNewSuit' },
+      { ...entry, suits: [], system: twoOverOne, kind: 'naturalNonjumpTwoLevelNewSuit', gameForcing: true });
+  }
+  const invitations: { auction: Call[]; suits: Call[] }[] = [
+    { auction: ['1C', 'Pass', '3C'], suits: ['3D', '3H', '3S'] },
+    { auction: ['1D', 'Pass', '3D'], suits: ['3H', '3S'] },
+    { auction: ['1H', 'Pass', '3H'], suits: ['3S'] },
+    { auction: ['1S', 'Pass', '3S'], suits: [] },
+    { auction: ['1C', 'Pass', '2NT'], suits: ['3D', '3H', '3S'] },
+    { auction: ['1D', 'Pass', '2NT'], suits: ['3C', '3H', '3S'] },
+  ];
+  for (const entry of invitations) entries.push({ ...entry, system: standard, kind: 'naturalInvitation' });
+  const shifts: { auction: Call[]; suits: Call[] }[] = [
+    { auction: ['1C', 'Pass', '2D'], suits: ['2H', '2S'] },
+    { auction: ['1D', 'Pass', '2H'], suits: ['2S', '3C'] },
+    { auction: ['1D', 'Pass', '3C'], suits: ['3H', '3S'] },
+    { auction: ['1H', 'Pass', '2S'], suits: ['3C', '3D'] },
+    { auction: ['1S', 'Pass', '3D'], suits: ['3H'] },
+    { auction: ['1S', 'Pass', '3H'], suits: [] },
+  ];
+  for (const entry of shifts) {
+    entries.push({ ...entry, system: weak, kind: 'naturalWeakJumpShift' },
+      { ...entry, suits: [], system: { ...standard, jumpShift: 'strong' },
+        kind: 'higherGameForcingResponse', gameForcing: true });
+  }
+  entries.push(
+    { auction: ['1H', 'Pass', '2NT'], suits: [], system: jacoby, kind: 'higherGameForcingResponse', gameForcing: true },
+    { auction: ['1H', 'Pass', '3S'], suits: [], system: { ...standard, splinters: true }, kind: 'higherGameForcingResponse', gameForcing: true },
+    { auction: ['1S', 'Pass', '4C'], suits: [], system: { ...standard, splinters: true }, kind: 'higherGameForcingResponse', gameForcing: true },
+    { auction: ['1C', 'Pass', '3NT'], suits: [], system: standard, kind: 'naturalGamePlacement' },
+    { auction: ['1H', 'Pass', '3NT'], suits: [], system: standard, kind: 'naturalGamePlacement' },
+    { auction: ['1S', 'Pass', '4S'], suits: [], system: standard, kind: 'naturalGamePlacement' },
+    { auction: ['1C', 'Pass', '4NT'], suits: [], system: standard, kind: 'otherResponse' },
+  );
+  const allSuits: Call[] = ['2C', '2D', '2H', '2S', '3C', '3D', '3H', '3S', '4C', '4D', '4H', '4S', '5C'];
+  for (const entry of entries) {
+    for (const dont of [true, false]) {
+      const system = { ...entry.system, dont };
+      const context = makeAuctionPublicContext('N', entry.auction, system);
+      const info = getSandwichResponseInfo(context, system);
+      const label = entry.auction.join(' ') + ' ' + entry.kind + ' ' + system.twoLevelNewSuitResponse;
+      check(info?.kind === entry.kind && info.categories.includes('gameForcing') === (entry.gameForcing === true), label);
+      for (const call of allSuits) {
+        const meaning = getCallPublicMeaning(call, context, system);
+        check((meaning.status === 'known' && meaning.categories.includes('natural')) === entry.suits.includes(call), `${label}: public ${call}`);
+        if (isCallAvailableInAuction(call, entry.auction)) {
+          const next = makeAuctionPublicContext('N', [...entry.auction, call], system);
+          check(getSandwichInterference(next, system) === (entry.suits.includes(call) ? 'suitOvercall' : 'other'),
+            `${label}: interference ${call}`);
+        }
+      }
+      for (const call of ['Double', '2NT', '3NT', '4NT'] as Call[]) {
+        check(getCallPublicMeaning(call, context, system).status === 'unknown', `${label}: unsupported ${call}`);
+      }
+    }
+  }
+  const b: Call[] = ['1H', 'Pass', '2C'];
+  const b3: Call[] = ['1S', 'Pass', '2H'];
+  const invite: Call[] = ['1H', 'Pass', '3H'];
+  const weak2: Call[] = ['1D', 'Pass', '2H'];
+  const weak3: Call[] = ['1S', 'Pass', '3D'];
+  const six = { S: 'AKJ975', H: '73', D: 'AJ8', C: '64' };
+  const five = { S: 'AKJ95', H: 'Q74', D: 'KQ8', C: 'J6' };
+  const three = { S: '73', H: '64', D: 'AKJ', C: 'AQJ975' };
+  const ordinary = { S: 'K975', H: 'Q74', D: 'J83', C: 'Q64' };
+  const cases: { name: string; auction: Call[]; system: BiddingSystem; west: Record<Suit, string>;
+                 hcp: number; expected: Call | 'boundary' | 'unjudged' }[] = [
+    { name: 'Standard six at two', auction: b, system: standard, west: six, hcp: 13, expected: '2S' },
+    { name: 'Standard six below threshold', auction: b, system: standard, west: { ...six, D: 'A82' }, hcp: 12, expected: 'Pass' },
+    { name: 'Standard exceptional five', auction: b, system: standard, west: five, hcp: 16, expected: '2S' },
+    { name: 'Standard exceptional five below threshold', auction: b, system: standard, west: { ...five, C: '76' }, hcp: 15, expected: 'Pass' },
+    { name: 'Standard good but not exceptional five', auction: b, system: standard, west: { ...five, S: 'AK975', H: 'QJ7' }, hcp: 16, expected: 'Pass' },
+    { name: 'Standard six at three', auction: b3, system: standard, west: three, hcp: 15, expected: '3C' },
+    { name: 'Standard six at three below threshold', auction: b3, system: standard, west: { ...three, D: 'AK8' }, hcp: 14, expected: 'Pass' },
+    { name: 'Standard exceptional five at three is boundary', auction: b3, system: standard, west: { ...three, D: 'AKJ8', C: 'AQJ95' }, hcp: 15, expected: 'boundary' },
+    { name: 'same hand against 2/1', auction: b, system: twoOverOne, west: six, hcp: 13, expected: 'boundary' },
+    { name: 'ordinary 2/1 Pass', auction: b, system: twoOverOne, west: ordinary, hcp: 8, expected: 'Pass' },
+    { name: 'strong defensive values not automatic boundary', auction: b, system: standard,
+      west: { S: 'AKQ7', H: 'AQ7', D: 'KQ7', C: '876' }, hcp: 20, expected: 'Pass' },
+    { name: 'exceptional opposing suit requires judgment', auction: b, system: standard,
+      west: { S: '73', H: 'AKJ95', D: 'AQ8', C: '864' }, hcp: 14, expected: 'boundary' },
+    { name: 'invitation at three', auction: invite, system: standard,
+      west: { S: 'AKJ975', H: '7', D: 'AQ8', C: 'J64' }, hcp: 15, expected: '3S' },
+    { name: 'invitation below threshold', auction: invite, system: standard,
+      west: { S: 'AKJ975', H: '7', D: 'AQ8', C: '764' }, hcp: 14, expected: 'Pass' },
+    { name: 'weak jump at two', auction: weak2, system: weak, west: { ...six, D: 'A82' }, hcp: 12, expected: '2S' },
+    { name: 'weak jump at two below threshold', auction: weak2, system: weak, west: { ...six, D: 'K82' }, hcp: 11, expected: 'Pass' },
+    { name: 'weak jump exceptional five not positive', auction: weak2, system: weak, west: five, hcp: 16, expected: 'boundary' },
+    { name: 'weak jump at three', auction: weak3, system: weak, west: { S: '74', H: 'AKJ975', D: '73', C: 'AQJ' }, hcp: 15, expected: '3H' },
+    { name: 'weak jump at three below threshold', auction: weak3, system: weak, west: { S: '74', H: 'AKJ975', D: '73', C: 'AQ8' }, hcp: 14, expected: 'Pass' },
+    { name: 'strong jump no positive suit', auction: weak2, system: { ...standard, jumpShift: 'strong' }, west: six, hcp: 13, expected: 'boundary' },
+    { name: 'Jacoby no positive suit', auction: ['1H', 'Pass', '2NT'], system: jacoby, west: three, hcp: 15, expected: 'boundary' },
+    { name: 'splinter suit does not promise length', auction: ['1H', 'Pass', '3S'], system: { ...standard, splinters: true },
+      west: { S: 'AKJ95', H: '74', D: 'KQ82', C: '83' }, hcp: 13, expected: 'Pass' },
+    { name: 'four-level substantial suit boundary', auction: ['1S', 'Pass', '3S'], system: standard,
+      west: { S: '4', H: 'AKQJ95', D: 'A83', C: 'J74' }, hcp: 15, expected: 'boundary' },
+    { name: 'ordinary game placement Pass', auction: ['1H', 'Pass', '3NT'], system: standard, west: ordinary, hcp: 8, expected: 'Pass' },
+    { name: 'Blackwood known but unsupported', auction: ['1H', 'Pass', '4NT'], system: standard, west: ordinary, hcp: 8, expected: 'boundary' },
+    { name: 'Jacoby disabled unknown', auction: ['1H', 'Pass', '2NT'], system: standard, west: ordinary, hcp: 8, expected: 'unjudged' },
+    { name: 'splinter disabled unknown', auction: ['1H', 'Pass', '3S'], system: { ...standard, splinters: false }, west: ordinary, hcp: 8, expected: 'unjudged' },
+  ];
+  for (const test of cases) {
+    const board = makeBoard(test.west);
+    check(getHandFacts(board.deal.W).hcp === test.hcp, `${test.name}: authored HCP`);
+    const result = getRulesForCurrentContext(board, test.auction, test.system);
+    const calls = getApplicableCandidateCalls(result).map(({ call }) => call);
+    const boundary = result.applicableRules.some(({ kind }) => kind === 'scopeBoundary');
+    if (test.expected === 'boundary' || test.expected === 'unjudged') {
+      check(calls.length === 0 && boundary === (test.expected === 'boundary'), test.name);
+      if (test.expected === 'unjudged') check(result.ruleDiagnostics.length === 0, `${test.name}: no matching rules`);
+    } else {
+      check(calls.includes(test.expected) && !boundary, test.name);
+      check((test.expected === 'Pass') === calls.includes('Pass'), `${test.name}: fallback suppression`);
+    }
+    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.west, true), test.auction, test.system)),
+      `${test.name}: hidden-hand invariance`);
+  }
+  const passedContext = makeAuctionPublicContext('N', ['Pass', 'Pass', '1H', 'Pass', '2C'], twoOverOne);
+  check(getSandwichResponseInfo(passedContext, twoOverOne) === null, 'passed responder cannot establish a game force');
+  const forceCases: { auction: Call[]; system: BiddingSystem; gameForce: boolean }[] = [
+    { auction: ['1H', 'Pass', '2D', '2S'], system: standard, gameForce: false },
+    { auction: ['1H', 'Pass', '2D', '2S'], system: twoOverOne, gameForce: true },
+    { auction: ['1D', 'Pass', '2H', '2S'], system: weak, gameForce: false },
+    { auction: ['1D', 'Pass', '2H', '2S'], system: { ...standard, jumpShift: 'strong' }, gameForce: true },
+    { auction: ['1H', 'Pass', '2NT', '3C'], system: jacoby, gameForce: true },
+    { auction: ['1C', 'Pass', '2NT', '3D'], system: standard, gameForce: false },
+    { auction: ['1H', 'Pass', '3S', '4C'], system: { ...standard, splinters: true }, gameForce: true },
+  ];
+  for (const test of forceCases) {
+    check(getUnmodeledContinuationForce('N', test.auction, test.system) === null, 'interference suspends immediate guidance');
+    const force = getUnmodeledContinuationForce('N', test.auction, test.system, true);
+    check((force?.kind === 'gameForce') === test.gameForce, `historical game force ${test.auction.join(' ')}`);
+  }
+  const practice = SIMPLE_OVERCALL_TEST_DEALS.filter((deal) => deal.expectedOvercallCalls?.some(({ ruleIds }) =>
+    ruleIds.some((id) => id.endsWith('after-two-level-new-suit') || id.endsWith('after-higher-response') ||
+      id.endsWith('after-natural-invitation') || id.endsWith('after-weak-jump-shift'))));
+  for (const deal of practice) {
+    const board = makeRuleTestBoard(deal).board;
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, call] of deal.practiceAuction.entries()) {
+      check(getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), system))
+        .some((candidate) => candidate.call === call), `practice setup ${deal.description}: ${index} ${call}`);
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Sandwich higher responses: ${entries.length} public entry/agreement cases, ` +
+    `${cases.length} threshold hands, historical forces and ${practice.length} full practice setups.`);
   return failures;
 }
 
@@ -10835,7 +11018,7 @@ function runBiddingTurnStatusTests (): number {
   let failures = 0;
   const examples: { auction: Call[]; kind: ReturnType<typeof getBiddingTurnStatus>['kind'] }[] = [
     { auction: [], kind: 'supported' },
-    { auction: ['1S', 'Pass', '2H'], kind: 'noApplicableRule' },
+    { auction: ['1S', 'Pass', '5D'], kind: 'noApplicableRule' },
     { auction: ['1S', 'Pass', '2S', 'Pass'], kind: 'supported' },
     { auction: ['1S', 'Pass', '2S', 'Pass', '4S', 'Pass', 'Pass'], kind: 'noModeledStage' },
     { auction: ['1S', 'Pass', '2S', 'Pass', '4S', 'Pass', 'Pass', 'Pass'], kind: 'auctionComplete' },
@@ -10855,7 +11038,7 @@ function runBiddingTurnStatusTests (): number {
   // These have no modeled rule stage; auction entry no longer needs an intervening-turn exception.
   // Any legal call may be recorded, and stage selection uses the resulting actual auction.
   const intervening: { auction: Call[]; kind: ReturnType<typeof getBiddingTurnStatus>['kind'] }[] = [
-    { auction: ['Pass', '1S', 'Pass', '2H'], kind: 'noApplicableRule' },
+    { auction: ['Pass', '1S', 'Pass', '5D'], kind: 'noApplicableRule' },
     { auction: ['1S', 'Pass', '2S', 'Pass', '3C'], kind: 'noModeledStage' },
     { auction: ['1S', 'Pass', '2S', '2D'], kind: 'noModeledStage' },
     { auction: ['1S', 'Pass', '2S', 'Pass', '3C', '2D'], kind: 'noModeledStage' },
@@ -11163,7 +11346,8 @@ function runCrossStageExplanationIntegrationTests (): number {
       getOutstandingForceGuidance(opposing, 'W');
     const ownGuidance = own === null ? [] : getOutstandingForceGuidance(own, 'N');
     checks++;
-    if (getBiddingTurnStatus(board, opponentTurn, system).kind !== 'noApplicableRule' ||
+    const opponentStatus = getBiddingTurnStatus(board, opponentTurn, system).kind;
+    if ((opponentStatus !== 'supported' && opponentStatus !== 'scopeBoundary') ||
         opposing?.kind !== 'gameForce' || opposing.forcingSeat !== 'S' ||
         own?.kind !== 'gameForce' || own.forcingSeat !== 'S' ||
         opposingGuidance.length < 3 || ownGuidance.length < 3 ||
@@ -11174,7 +11358,7 @@ function runCrossStageExplanationIntegrationTests (): number {
     // Normal entry and a practice substitution use the same unjudged-call builder
     // when no previous explanation preview was available.
     const otherStatuses: ReturnType<typeof getBiddingTurnStatus>[] = [
-      getBiddingTurnStatus(board, opponentTurn, system),
+      getBiddingTurnStatus(board, [...opponentTurn, '3D'], system),
       { kind: 'noApplicableRule', stage: 'responding', hasAuctionTreatment: false },
       { kind: 'noApplicableRule', stage: 'responding', hasAuctionTreatment: true },
     ];

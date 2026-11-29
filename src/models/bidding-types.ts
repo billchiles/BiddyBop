@@ -304,10 +304,11 @@ export type SandwichInterference = 'none' | 'present' | 'ignored' | 'suitOvercal
   'ntOvercall' | 'takeoutDouble' | 'other';
 
 /// Public response kinds after a one-level suit opening and an initial opposing Pass.
-/// otherResponse includes invitations, jump shifts, and artificial higher responses;
-/// it does not imply a natural strain or permission to compete.
+/// otherResponse covers known but unsupported meanings (currently direct Blackwood).
+/// Unknown or ambiguous public meanings do not have a response kind.
 export type SandwichResponseKind = 'naturalOneLevelNewSuit' | 'naturalNonjumpTwoLevelNewSuit' | 'naturalOneNt' |
-  'naturalSimpleRaise' | 'otherResponse';
+  'naturalSimpleRaise' | 'naturalInvitation' | 'naturalWeakJumpShift' |
+  'higherGameForcingResponse' | 'naturalGamePlacement' | 'otherResponse';
 
 /// AuctionContext decides whether a rule belongs to the current auction, not whether the hand qualifies or which call wins.
 export interface AuctionContext {
@@ -337,8 +338,10 @@ export interface AuctionContext {
   // Fourth physical call after a one-level suit opening and an initial opposing Pass.
   // Omitted or ignored is unconstrained; none excludes interference, present includes other.
   sandwichInterference?: SandwichInterference;
-  // Requires the public response kind, even before the sandwich overcaller has acted.
-  sandwichResponseKind?: SandwichResponseKind;
+  // Requires one of the listed public response kinds, even before the sandwich overcaller acts.
+  sandwichResponseKind?: SandwichResponseKind | SandwichResponseKind[];
+  // Requires a known public response with (true) or without (false) an established game force.
+  sandwichResponseGameForcing?: boolean;
   // Ordinary opener-rebid rules must opt in before they can be reused after opponent interference.
   // Explicit competitive opener-rebid rules instead declare their interference context directly.
   openerRebidAfterInterference?: boolean;
@@ -499,6 +502,8 @@ export interface CallEvidence {
     requiredLength?: number;
     // Additional honor requirement for a five-card sandwich overcall after a simple raise.
     needsAceOrKing?: boolean;
+    // A six-card minimum has no exceptional-five alternative for this treatment.
+    sixCardsRequired?: boolean;
   }[];
   // exceptionalSeven is specific to the direct one-level overcall policy.
   naturalOvercallStrength?: { hcp: number; passed: boolean; exceptionalSeven?: boolean; min: number };

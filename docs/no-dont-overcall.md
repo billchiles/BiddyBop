@@ -8,7 +8,7 @@ Cover one-level suit opening – actual Pass – responder action, and selected 
 
 Use actual HCP unless explicitly stated as total points with length or shortage. Good suit = existing hasPreemptSuitQuality (two of AKQ or three of AKQJT); exceptional five = three of AKQJ including two of AKQ. Natural overcalls are cheapest legal nonjump bids in naturally unbid suits, relative to latest actual contract, nonforcing; no automatic elevation to higher levels, ordinary jump overcalls, unusual NT or cuebids. Do not apply a universal upper HCP cap to qualifying constructive overcalls/shape-promising Doubles. Retain independently qualifying natural and Double candidates, explaining actual hand-dependent preference without ranking machinery or rule/candidate order.
 
-Ordinary optional competition uses explicit fallback Pass only when no constructive action qualifies; never infer Pass from zero matches. No independent conservative-Pass predicates in any family. B/E no fixed 17-HCP cap; strong unusual hands can need boundary. Resolve underspecified ordinary/strong Pass predicates locally before implementing affected initial or later rules: use concrete existing compatible hand predicates and identifiable unsupported treatments, not an invented universal Pass, arbitrary new HCP cap or subjective judgment engine. If no agreed reliable predicate exists, retain honest unjudged/boundary feedback. A broad qualifying Pass must not suppress a necessary scope boundary. Distinguish ordinary signoff, compulsory takeout, free bid, established force and judgment boundary. Preserve intentionally valid alternatives (e.g. borderline NT invitation Pass/accept). In relevant rejected guidance acknowledge experienced players may Pass despite a qualifying competitive bid; no categorical judgment that such Pass is bad bridge.
+Ordinary optional competition uses explicit fallback Pass only when no constructive action qualifies; never infer Pass from zero matches. No independent conservative-Pass predicates in any family. Resolve underspecified ordinary/strong Pass predicates locally before implementing affected continuation rules: use concrete existing compatible hand predicates and identifiable unsupported treatments, not an invented universal Pass, arbitrary new HCP cap or subjective judgment engine. If no agreed reliable predicate exists, retain honest unjudged/boundary feedback. A broad qualifying Pass must not suppress a necessary scope boundary. Distinguish ordinary signoff, compulsory takeout, free bid, established force and judgment boundary. Preserve intentionally valid alternatives (e.g. borderline NT invitation Pass/accept). In relevant rejected guidance acknowledge experienced players may Pass despite a qualifying competitive bid; no categorical judgment that such Pass is bad bridge.
 
 ## Entry classification and West +3 initial calls
 
@@ -29,18 +29,7 @@ Use those promises for the following continuation batches.
 
 ### B — natural nonjump two-level new suit
 
-| Entry | Cheapest unbid natural suits |
-| --- | --- |
-| 1D–P–2C | 2H, 2S |
-| 1H–P–2C | 2D, 2S |
-| 1H–P–2D | 3C, 2S |
-| 1S–P–2C | 2D, 2H |
-| 1S–P–2D | 3C, 2H |
-| 1S–P–2H | 3C, 3D |
-
-Standard: normally 11+ HCP, one-round force, not GF. 1D–2C and 1S–2H normally show five cards, other natural two-level responses four, but newSuitThenRaise can use a three-card minor fallback; do not infer stronger public promise or private intended GF. 2/1 with unpassed responder: normally 13+ HCP and established GF, including 1D–2C under app agreement. Later West interference does not cancel historical GF. Standard immediate force may be interrupted.
-
-Standard natural intervention: economical two-level good 6+ with 13+ HCP or exceptional five with 16+ HCP; economical three-level good 6+ with 15+ HCP. Objective honor test; no additional subjective playing-strength evaluator. No positive Double, NT or established-GF natural intervention; exceptional lead-direction/defense boundary. Explain why greater strength is appropriate against two opponents showing values.
+Initial actions and public promises are specified in [spec.md](spec.md#initial-sandwich-competition-after-a-natural-nonjump-two-level-new-suit-response). Use those promises for the continuation batches.
 
 ### C — natural 1NT response
 
@@ -52,20 +41,7 @@ Initial actions and public promises are specified in [spec.md](spec.md#initial-s
 
 ### E — higher, artificial and invitational responses
 
-| Response | Public meaning | Selected West positive intervention |
-| --- | --- | --- |
-| 1m–3m | 11–12 HCP, 5+ C or 4+ D limit raise | Good 6+, 15+ HCP at economical three |
-| 1M–3M | 11–12 shortage points, 4+ support; existing exceptional 13-point/6+ fit path | Same |
-| 1m–2NT | Natural balanced 11–12 HCP, no four-card major, invitation | Same |
-| Weak single jump shift | Natural 4–7 HCP, 6+ suit, nonforcing | Good 6+, 12+ HCP at two or 15+ at three |
-| Strong single jump shift | Natural 17+ HCP good 5+, GF | Pass/boundary |
-| 1M–2NT Jacoby | Artificial 13+ shortage points, 4+ support, GF | Pass/boundary |
-| Enabled double-jump splinter | Artificial 13–15 shortage points, 4+ support, bid suit short, GF | Pass/boundary |
-| 1m–3NT | Natural balanced 13–15 HCP game placement | Pass/boundary |
-| 1M–3NT | Natural 13–15 HCP very flat, exactly three major support | Pass/boundary |
-| 1M–4M | Weak preemptive game raise, 5+ support, under 10 shortage points, not GF | Pass/boundary |
-
-Use objective good-suit test, no separate playing-strength evaluator. No generalized E Double or four-/five-level competitive rules. 1C–3C leaves 3D/H/S; 1D–3D leaves 3H/S but clubs at four; 1H–3H leaves 3S only at three; 1S–3S no three-level intervention. Determine true jump distance rather than nominal response level (1D–2H leaves 2S; 1S–3D leaves 3H). Natural minor 2NT and artificial Jacoby 2NT differ; splinter denomination is short, not long. Historical GF after Jacoby/splinter/strong shift persists after intervention; natural game placement and artificial later Jacoby 3NT differ. Other rare artificial responses scope.
+Initial actions and public promises are specified in [spec.md](spec.md#initial-sandwich-competition-after-higher-responses). Use those promises for the continuation batches.
 
 ## Continuations and rule inventory
 
@@ -127,7 +103,6 @@ Takeout Double:
 ## Shared evaluations and evidence
 
 - Preserve existing auction matching, callRefinement, appliesWhen, callEvidenceBuilder, CallEvidence and explicit candidate-selection pipeline. Builders observe facts, not eligibility; applicability owns evaluated requirements. Avoid overwriting requirements through shallow evidence merge; preserve evidence for candidates rejected in refinement as well as applicability. No new evaluation framework, public-promise database or force ledger.
-- overcalling-functions.ts: build on the implemented economical natural-suit and honor calculations, fixed sandwich NT applicability and two-unbid-suit Double in spec.md. Adapt B/E-specific HCP, length, legal level and public force requirements with narrow parameters or separate concise policies sharing the calculations. Preserve direct policy and evidence; no strong shape-breaking Double.
 - advancing-functions.ts: narrowly adapt getNaturalSuitOvercallForAdvancer and relevant raise/new-suit/NT refiners, preserve direct quiet-auction guards and forcing meanings; sandwich independent new suit is nonforcing. evaluateNaturalNotrumpAdvance can share balance/HCP/stoppers (both named suits for A). Do not duplicate constructive requirements inside sandwich fallback Pass as naturalSuitOvercallPassApplies currently does for its direct treatment; use selective evaluated-candidate suppression. Keep direct behavior unless separately approved.
 - Takeout advance context: adapt getTakeoutDoubleForAdvancer/refineTakeoutDoubleSuitAdvance/takeoutDoubleMinimumSuitAdvanceApplies using a small structured result near callers (opening, actual doubled contract, promised unbid suits and their public minimum lengths, outstanding vs displaced Double). Actual latest contract governs legal economy, including free advance after North bids. Preserve direct/weak-two behavior. Evaluate minimum and invitational candidates independently, explicitly suppress minimum fallback when qualifying invitation exists; retain minimum when no jump qualifies for 9–11 length points. No ordinary Pass over outstanding Double. Do not use rule/candidate order.
 - Shared guaranteed fit calculation = player's actual suit length + partner's publicly promised minimum in that suit, never hidden partner hand. Context-specific helpers supply promise; no comprehensive rule-promise database. Reuse in A/C invitations, free advances, competitive raises, minor-repeat fit. Add narrow requirements evidence for suit, own length, partner minimum, guaranteed combined length, required length, outcome. Consider relative first/second suit length evidence for genuine reverse only as needed.
@@ -154,7 +129,6 @@ Focused regression coverage:
 
 Each sandwich batch is independently buildable/testable, with its own evidence, positive/rejected explanations, focused tests, and validated practice deals in existing topical buckets. Reaffirm actual hand requirements, public promises, legal levels and reuse versus separation before code generation. Resolve only concrete gaps rather than reopen settled bidding decisions. Add practice auctions only through the last interesting supported call; extend existing new deals in later batches when useful. Maintain exact regression comparisons and seek approval for demonstrated changes to existing behavior.
 
-4. **B/E initial competition:** same overcalling files, auction meaning/matcher, explanations. Classify actual response agreement and natural/artificial/public force before applying B Standard and E narrow positive suit inventory; no B/E Double or established-GF positive intervention. Six B permutations, Standard vs 2/1, weak vs strong shift, natural minor 2NT vs Jacoby, splinter, level/jump restrictions. Extend the existing public response classification only as needed, not a parallel promise database.
 5. **A opener +4:** opener-rebidding-rules/functions, auction/matcher, evidence and explanations. Audit raise/repeat/second-suit/reverse/NT refiners, physical Pass, legal economy and actual stoppers; original motivating deal, voluntary vs displaced raises/repeats, six-card promise, genuine reverse new force, Double/NT Pass wording. Reuse corrected public forcing semantics.
 6. **B/C/D/E opener +4:** same topical files; Standard vs GF, interrupted forcing 1NT without quiet fallback, D competitive fit raises, E natural invitation/stopper and artificial/GF isolation. Practice and focused tests for each family.
 7. **Natural suit advances +5:** advancing-rules/functions, shared fit/evidence, evaluator/explanations. Narrow context adaptation, nonforcing independent suit, natural NT, ordinary vs competitive raises, no automatic four-level raise or inherited direct force; A/C shared calculations and narrower B/D/E scope. Relevant advancing practice cases.

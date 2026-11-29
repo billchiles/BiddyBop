@@ -73,7 +73,7 @@ pre-opening Passes and rotated dealers; natural versus artificial/unsupported in
 Standard versus 2/1, weak versus strong jump shifts, and forcing 1NT. They also check DONT
 independence, explicit `none`/`present`/`ignored`/concrete constraints and omission, and that
 special NT matching cannot bypass declared constraints. Existing direct and quiet rules do
-not leak into sandwich turns; stages and response families without a selected treatment remain unjudged.
+not leak into sandwich turns; unimplemented continuation stages and unknown response meanings remain unjudged.
 
 Initial sandwich one-level new-suit competition tests cover all six entry auctions, the
 public economical suit inventory (including rejection of cuebids/jumps), natural 1NT and
@@ -98,6 +98,16 @@ invariant to redistribution of earlier bidders' cards. Complete authored practic
 every preceding call in the existing overcall buckets. The convenient-minor explanation changes
 preserve the original hand-qualification predicates and public categories.
 
+
+Initial sandwich two-level new-suit and higher-response tests cover all six Standard/2/1
+entry permutations, natural invitations, true weak/strong jump distances, natural game
+placement, Jacoby/splinters, direct Blackwood and unknown meanings. They check the public
+economical suit inventory and interference classification, no positive Double/NT/higher-level
+leakage, exact HCP/length and exceptional-honor cutoffs, defensive and displaced competitive
+boundaries, no universal fallback-Pass HCP cap, public historical forces after interference,
+and invariance to redistribution of the earlier bidders' cards. All nine new complete
+practice auctions replay every preceding call. Initial sandwich fallback suppression uses
+qualifying calls and boundaries, not rule IDs; the earlier treatments must remain unchanged.
 
 Seven `overcall-simple` practice deals fix North's opening hand and East's overcall hand,
 with North dealer. The 15-HCP seven-diamond regression deal establishes that 17 HCP is the maximum
