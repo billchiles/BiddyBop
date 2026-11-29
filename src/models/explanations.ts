@@ -206,6 +206,17 @@ export function getConventionalForcingPassFailureLines(result: BidEvalResult): s
 
 
 function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts): string[] {
+  // These competitive opener rules reuse quiet descriptions, but a rejected call must
+  // not inherit the quiet auction's forcing, signoff, or invitation explanation.
+  if (result.ruleDiagnostics.some(({ rule, candidates }) =>
+      candidates.some((candidate) => candidate.callEvidence?.openerSandwichContinuation !== undefined) ||
+      (rule.auctionContext?.stage === 'openerRebid' &&
+       rule.auctionContext.sandwichResponseKind !== undefined &&
+       rule.auctionContext.sandwichResponseKind !== 'naturalOneLevelNewSuit' &&
+       rule.auctionContext.sandwichInterference !== 'none' &&
+       rule.kind === 'scopeBoundary'))) {
+    return getOpenerSandwichContinuationFailureLines(result);
+  }
   return [
     ...getOpeningRequirementFailureLines(result),
     ...getOpeningSelectionFailureLines(result),
@@ -459,6 +470,13 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
                                       handFacts: HandFacts, auctionLength: number,
                                       includeRuleExplanation = true): void {
   const firstEvidenceLine = lines.length;
+  const competitiveOpener = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
+    ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
+  if (competitiveOpener?.callEvidence?.openerSandwichContinuation !== undefined) {
+    lines.push(...getOpenerSandwichContinuationLines(competitiveOpener));
+    if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
+    return;
+  }
   const handEvidence = getOpeningRequirementSupportLine(result, rule);
   if (handEvidence !== null) lines.push(handEvidence);
   lines.push(...getOpeningSelectionSupportLines(result, rule));
@@ -7032,6 +7050,113 @@ function getOpenerSandwichRebidLines (result: BidEvalResult, candidate: Candidat
   const comparison = alternatives.length === 0 ? '' :
     ` Other supported descriptions include ${alternatives.slice(0, 3).join(', ')}.`;
   return [`${prefix} ${explanation}${comparison} [${candidate.rule.id}]`];
+}
+
+/// Reuse the existing opener evidence and tested requirements in competition. The
+/// physical intervention changes the explanation of the original force, not the hand facts.
+function getOpenerSandwichContinuationLines (candidate: CandidateCallMatch): string[] {
+  const evidence = candidate.callEvidence;
+  const facts = evidence?.openerSandwichContinuation;
+  if (evidence === undefined || facts === undefined) return [];
+  const { action, response, openingSuit, lengths, hcp } = facts;
+  const checks = evidence.requirements ?? [];
+  const categories = candidate.rule.callCategory ?? [];
+  const gameForce = evidence.openerTwoLevelNewSuitRebid?.agreement === 'twoOverOne' ||
+    evidence.openerConventionalRebid !== undefined;
+  const oneRound = evidence.openerTwoLevelNewSuitRebid?.agreement === 'standard' ||
+    evidence.openerOneNtRebid?.forcingOneNt === true;
+  const prefix = gameForce ? `Responder established a game force before the opposing ${action}. ` +
+    'The intervention does not erase that earlier commitment.' : oneRound ?
+    `The opposing ${action} interrupts responder's original one-round force; opener need not manufacture a rebid.` :
+    `Responder's ${response} was nonforcing; the opposing ${action} changes the available competitive choices.`;
+  const points = checks.find((item) => item.kind === 'totalPoints' && item.passed);
+  const value = points?.kind === 'totalPoints' ?
+    `${points.actual} total points with ${points.valuation ?? 'length'}` : `${hcp} HCP`;
+  const call = candidate.call;
+  let description: string;
+  if (call === 'Pass') {
+    description = `Your ${value} fit the selected minimum fallback range, and no constructive rebid qualifies. ` +
+      (action === 'Double' ? `Pass leaves responder's ${response} doubled.` :
+        `Pass leaves the opponent's ${action} contract in place rather than accepting responder's contract.`) +
+      ' The auction can still continue.';
+  } else if (call.endsWith('NT')) {
+    const stoppers = checks.flatMap((item) => item.kind === 'stopper' && item.passed && item.suit !== undefined ?
+      [suitPlural(`1${item.suit}` as Call)] : []).join(' and ');
+    const shape = checks.find((item) => item.kind === 'rebidShape' && item.passed);
+    const shapeText = shape?.kind === 'rebidShape' && shape.shape === 'balanced' ? 'balanced' :
+      shape?.kind === 'rebidShape' && shape.shape === 'semiBalancedOnly' ? 'semi-balanced (not strictly balanced)' :
+      'balanced or semi-balanced';
+    description = `Your ${value}, ${shapeText} distribution and basic stopper in ${stoppers} qualify for natural ${call}. ` +
+      (categories.includes('invitational') ? 'This is an invitation to game.' :
+        categories.includes('signoff') ? 'This places the partnership in game.' : 'This describes the minimum balanced range.');
+  } else {
+    const suit = call.slice(-1) as keyof typeof lengths;
+    const own = suitPlural(`1${openingSuit}` as Call);
+    const named = suitPlural(`1${suit}` as Call);
+    description = `Your ${lengths[suit]} ${named} and ${value} qualify for ${call}. `;
+    if (response === `2${openingSuit}` && suit === openingSuit && call[0] === '3') {
+      const promised = suit === 'C' ? 5 : suit === 'D' ? 4 : 3;
+      description += `Responder promises at least ${promised} ${own}, giving at least ` +
+        `${lengths[suit] + promised} combined trumps. This is competitive and nonforcing, not a game invitation.`;
+    } else if (categories.includes('signoff')) {
+      description += 'This is a natural game placement, not a new artificial or slam-investigation response.';
+    } else if (gameForce) {
+      description += 'This describes fit or shape in the established game force without promising traditional reverse strength.';
+    } else if (suit === openingSuit && categories.includes('invitational')) {
+      description += 'The ordinary lower repeat remains available, so this is a voluntary invitation rather than a displaced rebid.';
+    } else if (suit === openingSuit && categories.includes('forcing')) {
+      description += 'This voluntary stronger repeat creates a new one-round force.';
+    } else if (categories.includes('forcing')) {
+      description += `Your ${lengths[openingSuit]} ${own} are longer than your second suit. ` +
+        'The original reverse remains legal and establishes a new one-round force.';
+    } else {
+      description += 'The original natural descriptive bid remains available and is nonforcing.';
+    }
+  }
+  return [`${prefix} ${description} [${candidate.rule.id}]`];
+}
+
+/// Explain evaluated competitive requirements rather than the quiet auction's obligation.
+function getOpenerSandwichContinuationFailureLines (result: BidEvalResult): string[] {
+  if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
+  const attempted = result.normalizedCall;
+  if (attempted === 'Pass') {
+    const candidates = getApplicableCandidateCalls(result);
+    if (candidates.length > 0) {
+      const supported = [...new Set(candidates.map((item) => item.call))].join(', ');
+      const gameForce = candidates.some((item) => item.callEvidence?.openerTwoLevelNewSuitRebid?.agreement === 'twoOverOne' ||
+        item.callEvidence?.openerConventionalRebid !== undefined);
+      return [gameForce ? `Responder has established a game force; ${supported} describe the hand within it. ` +
+        'Competitive Pass or defending instead requires judgment.' :
+        `The selected fallback Pass does not apply because ${supported} qualify. ` +
+        'Experienced players may still Pass depending on competitive judgment.'];
+    }
+  }
+  for (const diagnostic of result.ruleDiagnostics) {
+    const candidate = diagnostic.candidates.find((item) => item.call === attempted && !item.ruleApplies &&
+      item.callEvidence?.openerSandwichContinuation !== undefined);
+    const failed = candidate?.callEvidence?.requirements?.find((item) => !item.passed);
+    if (failed === undefined) continue;
+    const id = `[${diagnostic.rule.id}]`;
+    if (failed.kind === 'hcp' || failed.kind === 'totalPoints') {
+      const unit = failed.kind === 'hcp' ? 'HCP' : `total points with ${failed.valuation ?? 'length'}`;
+      return [`${attempted} requires ${strengthRange(failed, failed.kind === 'totalPoints' ? failed.valuation : undefined)}; ` +
+        `you have ${failed.actual} ${unit} ${id}.`];
+    }
+    if (failed.kind === 'stopper' && failed.suit !== undefined) {
+      return [`Natural ${attempted} requires a basic stopper in ${suitPlural(`1${failed.suit}` as Call)}, the opponent’s actual suit; your holding does not qualify ${id}.`];
+    }
+    if (failed.kind === 'suitLength' || failed.kind === 'partnerSupport') {
+      if (failed.actual !== undefined && failed.min !== undefined && failed.actual < failed.min) {
+        const suit = failed.suit === undefined ? 'the required suit' : suitPlural(`1${failed.suit}` as Call);
+        return [`${attempted} requires at least ${failed.min} cards in ${suit}; you have ${failed.actual} ${id}.`];
+      }
+    }
+    if (failed.kind === 'balanced' || failed.kind === 'rebidShape') {
+      return [`Your distribution does not meet the selected natural ${attempted} shape requirement ${id}.`];
+    }
+  }
+  return [];
 }
 
 /// Report only a requirement actually failed by the student's attempted rebid, or a

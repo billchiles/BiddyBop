@@ -1142,6 +1142,80 @@ and public filters distinguish natural second suits, voluntary jumps and blocked
 physical fourth-seat call is recorded in opener's one-level new-suit evidence for the changed
 forcing, competitive meaning and rejected-call explanations.
 
+### Remaining opener rebids after sandwich interference
+
+Retain responder's original public meaning. Substantive intervention interrupts an ordinary
+one-round force, not the historical promise of game-going strength. Reuse quiet declarations
+only where the original call is still legal and its shape, strength and forcing meaning survive.
+Do not elevate a blocked economical rebid into a jump, reverse, invitation or game try.
+
+**Natural 1NT response.** Economical repeats require six cards and 12–16 length points;
+voluntary jump repeats require six and 17–18. An unchanged lower-ranking second suit
+requires five or more in the first suit, four or more in the second and 12–18 length points.
+A genuine reverse requires 17–21 length points and a longer first suit, and starts a new
+one-round force. Retain the seven-card, 19–21 length-point major game. Natural 2NT shows
+18–19 HCP and balanced or semi-balanced shape; minor-opening 3NT shows 20–21 HCP and
+semi-balanced (not strictly balanced) shape. Both require the actual opposing suit stopped;
+no invented NT escape after Double. Minimum fallback Pass uses 12–16 length points, with
+17+ without a qualifying rebid reaching a judgment boundary. A forcing 1NT does not require
+a manufactured minor after intervention. No displaced minor repeat merely because the two
+level is blocked.
+
+**Natural simple raise.** Competitive 3M requires six trumps and 12–16 shortage points;
+3m requires 12–16 length points and a guaranteed nine-card fit (four clubs or five diamonds
+opposite responder's five clubs or four diamonds, respectively). These competitive raises
+are nonforcing, not invitations. Retain game in the agreed major with 19+ shortage points,
+or in a seven-card minor with 19+ length points, at most 21 HCP and strongly unbalanced
+shape. Minor-opening 3NT requires 19+ length points, at most 21 HCP, suitable balanced or
+semi-balanced shape and a stopper in the actual natural opposing suit. Minimum fallback
+Pass uses 12–16 points in the corresponding valuation; 17+ with no action requires judgment.
+No automatic game tries, special NT escape or Redouble. Pass over Double leaves the doubled
+contract, subject to further bidding.
+
+**Standard two-level new suit.** The original one-round force is interrupted. Preserve
+ordinary support with 12–16 shortage points, using three cards for responder's five-card
+club suit after 1D–2C or five-card heart suit after 1S–2H, otherwise the existing four-card
+support criterion. Retain unchanged six-card major repeats (12–16 length points), nonreverse
+second suits (12–18 length points), genuine reverses (17–21 length points, longer first suit)
+and qualifying voluntary major jump repeats. Standard 1D–2C's normal five-card 2D repeat
+and voluntary 3D jump are blocked by every modeled sandwich overcall in that auction;
+do not enable those declarations or manufacture an alternative repeat. Natural 2NT (12–14 HCP)
+and 3NT (18–19 HCP) require balanced shape and an actual opposing-suit stopper. Retain
+independently qualifying game placements. Minimum fallback Pass uses 12–16 appropriately
+valued points and extra values without an action reach a boundary.
+
+**Established game force.** 2/1 and strong jump shifts preserve their historical game force.
+Initial sandwich interference against these responses is not positively modeled. Nonetheless,
+following a physical Double or economical unbid side-suit contract through three, permit
+unchanged, independently qualifying natural shape-first support, repeats and second-suit
+rebids. Do not assign an unsupported intervention a natural public meaning; conservatively
+exclude its printed suit from natural second-suit candidates. No invented NT stopper or
+ordinary below-game signoff Pass. The existing 1D–2C game-forcing diamond repeat can still
+show five diamonds after Double. After Jacoby 2NT and splinters retain only qualifying natural
+major-game placement in the reviewed interference contexts; do not promote artificial
+shortness or control replies. Otherwise explain the historical game force and judgment boundary,
+without claiming that competitive defending is prohibited. Unknown public response meanings
+remain unjudged.
+
+**Natural invitations and higher responses.** Keep existing game-acceptance ranges: major
+limit raise 13+ shortage points; minor limit raise 3NT with 14+ length points, at most 21 HCP,
+suitable NT shape and an actual opposing stopper; long-minor game with 17+ length points,
+seven cards, at most 21 HCP and strongly unbalanced shape. Natural invitational minor 2NT
+acceptance is 3NT with 13–21 HCP, suitable shape and the actual opposing stopper. The quiet
+12–13 minimum invitation-decline range is competitive fallback only: a qualifying acceptance
+suppresses Pass, and Pass leaves the opponent's contract. Stronger or unusually light hands
+without selected acceptance receive judgment guidance. Weak jump shifts are nonforcing;
+minimum fallback Pass uses 12–16 points (shortage if two-card support of the six-card suit,
+length otherwise), 17+ without a selected action reaches a boundary. Competition following
+natural game placement, preemptive game raises or recognized unsupported higher responses
+such as Blackwood reaches a boundary rather than an automatic quiet signoff Pass.
+
+Shared fallback suppression is restricted to the reviewed non-game-forcing sandwich opener
+contexts. Positive calls suppress fallback Pass and boundaries based on evaluated results;
+no independent signoffs elsewhere change. Record the physical interference and evaluated
+requirements in the existing evidence/explanation pipeline, without using an earlier bidder's
+private hand. Historical force tracking remains unchanged.
+
 ## Responder after an opponent's natural suit overcall
 
 For one-level suit openings, `AuctionContext.interference` classifies the first opponent's
