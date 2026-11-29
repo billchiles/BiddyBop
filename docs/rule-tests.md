@@ -72,8 +72,10 @@ Sandwich infrastructure checks cover the physical +3 through +7 stages, auction 
 pre-opening Passes and rotated dealers; natural versus artificial/unsupported interference;
 Standard versus 2/1, weak versus strong jump shifts, and forcing 1NT. They also check DONT
 independence, explicit `none`/`present`/`ignored`/concrete constraints and omission, and that
-special NT matching cannot bypass declared constraints. Existing direct and quiet rules do
-not leak into sandwich turns; unimplemented continuation stages and unknown response meanings remain unjudged.
+special NT matching cannot bypass declared constraints. Explicit interference arrays protect
+reviewed reuse without admitting other interventions. Existing direct and quiet rules do not
+leak into unreviewed sandwich turns; unimplemented continuation stages and unknown response
+meanings remain unjudged.
 
 Initial sandwich one-level new-suit competition tests cover all six entry auctions, the
 public economical suit inventory (including rejection of cuebids/jumps), natural 1NT and
@@ -108,6 +110,17 @@ boundaries, no universal fallback-Pass HCP cap, public historical forces after i
 and invariance to redistribution of the earlier bidders' cards. All nine new complete
 practice auctions replay every preceding call. Initial sandwich fallback suppression uses
 qualifying calls and boundaries, not rule IDs; the earlier treatments must remain unchanged.
+
+Sandwich opener rebids after natural one-level new-suit responses exercise all 24 modeled
+intervention auctions (both DONT settings), public natural/forcing/invitational distinctions,
+and exclusion of unsupported bids. Thirty fixed complete threshold hands cover support and
+repeat ranges, ordinary six-card repeats without an extra honor test, displaced versus voluntary
+three-level repeats, longer first suit on a genuine reverse, actual and implied stoppers, and
+Pass/boundary precedence. Redistributing other seats' cards leaves current evaluation unchanged.
+A genuine reverse establishes a new force, preserved after opposing Pass and interrupted by
+substantive competition. Thirteen complete practice auctions in the existing opener-after-
+interference bucket validate all preceding calls, including the original 1C–P–1H–1S–2H deal
+and the independent repeat/second-suit alternatives.
 
 Seven `overcall-simple` practice deals fix North's opening hand and East's overcall hand,
 with North dealer. The 15-HCP seven-diamond regression deal establishes that 17 HCP is the maximum

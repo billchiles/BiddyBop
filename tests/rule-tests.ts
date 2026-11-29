@@ -141,6 +141,7 @@ function runAllRuleTests (): void {
     runSandwichOneLevelNewSuitTests,
     runSandwichOneNtAndSimpleRaiseTests,
     runSandwichHigherResponseTests,
+    runSandwichOpenerOneLevelNewSuitTests,
     runCompetitionBoundaryTests,
     runResponderInterferenceScopeBoundaryTests,
     runCompetitiveOpenerRebidBoundaryTests,
@@ -512,14 +513,24 @@ function runSandwichInfrastructureTests (): number {
         if (test.stage !== null && (test.stage.startsWith('sandwich') || test.interference !== 'none')) {
           const result = getRulesForCurrentContext({ ...board, dealer }, test.auction, system);
           const responseKind = getSandwichResponseInfo(context, system)?.kind;
-          const implemented = test.stage === 'sandwichOvercalling' && responseKind !== undefined;
+          const initial = test.stage === 'sandwichOvercalling' && responseKind !== undefined;
+          const opener = test.stage === 'openerRebid' && responseKind === 'naturalOneLevelNewSuit' &&
+            ['suitOvercall', 'takeoutDouble', 'ntOvercall'].includes(test.interference);
           if (result.ruleDiagnostics.some(({ rule }) => {
               const kinds = rule.auctionContext?.sandwichResponseKind;
-              return !implemented || responseKind === undefined ||
-                (Array.isArray(kinds) ? !kinds.includes(responseKind) : kinds !== responseKind) ||
-                rule.auctionContext?.stage !== 'sandwichOvercalling';
+              const kindMatches = responseKind !== undefined &&
+                (Array.isArray(kinds) ? kinds.includes(responseKind) : kinds === responseKind);
+              if (initial) return !kindMatches || rule.auctionContext?.stage !== 'sandwichOvercalling';
+              if (opener && rule.auctionContext?.stage === 'openerRebid') {
+                const interference = rule.auctionContext.sandwichInterference;
+                const reused = Array.isArray(interference) && interference.includes('none') &&
+                  interference.includes(test.interference) && rule.auctionContext.openerRebidAfterInterference === true &&
+                  rule.auctionContext.responderCall?.kind === 'newSuit' && rule.auctionContext.responderCall.level === 1;
+                return !kindMatches && !reused;
+              }
+              return true;
             }) ||
-              (!implemented && result.applicableRules.length !== 0)) {
+              (!initial && !opener && result.applicableRules.length !== 0)) {
             failures++;
             console.error(`FAIL existing rule leaked into sandwich context ${test.auction.join(' ')}.`);
           }
@@ -528,8 +539,9 @@ function runSandwichInfrastructureTests (): number {
     }
   }
   // Mock declarations exercise matching semantics independently of the production inventory.
-  const constraints: (SandwichInterference | undefined)[] = [undefined, 'ignored', 'none',
-    'present', 'suitOvercall', 'ntOvercall', 'takeoutDouble', 'other'];
+  const constraints: (SandwichInterference | SandwichInterference[] | undefined)[] = [undefined, 'ignored', 'none',
+    'present', 'suitOvercall', 'ntOvercall', 'takeoutDouble', 'other',
+    ['none', 'suitOvercall'], ['takeoutDouble', 'ntOvercall'], ['ignored', 'other']];
   const rules: BidRule[] = constraints.map((constraint) => ({
     id: `test-sandwich-${constraint}`, title: 'Test sandwich context', kind: 'openerRebid',
     auctionContext: { stage: 'openerRebid', sandwichInterference: constraint }, calls: ['Pass'],
@@ -540,8 +552,9 @@ function runSandwichInfrastructureTests (): number {
     const context = makeRuleEvalContext(board, test.auction, agreements);
     const actual = evaluateRules(rules, context, agreements).map(({ rule }) => rule.id).sort();
     const expected = constraints.filter((constraint) => constraint === undefined ||
-      constraint === 'ignored' || constraint === test.interference ||
-      constraint === 'present' && test.interference !== 'none')
+      (Array.isArray(constraint) ? constraint : [constraint]).some((condition) =>
+        condition === 'ignored' || condition === test.interference ||
+        condition === 'present' && test.interference !== 'none'))
       .map((constraint) => `test-sandwich-${constraint}`).sort();
     if (JSON.stringify(actual) !== JSON.stringify(expected)) {
       failures++;
@@ -1098,6 +1111,152 @@ function runSandwichHigherResponseTests (): number {
     `${cases.length} threshold hands, historical forces and ${practice.length} full practice setups.`);
   return failures;
 }
+
+//// Opener after sandwich interference following a natural one-level new suit
+
+/// Protect the selected public meanings, actual economical levels, hand thresholds and forces.
+function runSandwichOpenerOneLevelNewSuitTests (): number {
+  const system = defaultBiddingSystem;
+  let failures = 0;
+  const check = (condition: boolean, message: string) => {
+    if (!condition) { failures++; console.error(`FAIL sandwich opener one-level response: ${message}`); }
+  };
+  // Independent inventory: i = invitational, f = one-round force, g = signoff/game.
+  // Every other listed call is natural and nonforcing, including fallback Pass.
+  const entries: [string, string][] = [
+    ['1C Pass 1D 1H', 'Pass 1S 1NT 2C 2D 2NT:i 3C:i 3D:i'],
+    ['1C Pass 1D 1S', 'Pass 1NT 2C 2D 2NT:i 3C:i 3D:i'],
+    ['1C Pass 1D Double', 'Pass 1H 1S 1NT 2C 2D 2NT:i 3C:i 3D:i'],
+    ['1C Pass 1D 1NT', 'Pass 2C 2D 3D:i'],
+    ['1C Pass 1H 1S', 'Pass 1NT 2C 2D:f 2H 2NT:i 3C:i 3H:i 4H:g'],
+    ['1C Pass 1H 2D', 'Pass 2H 2NT:i 3C 3H:i 4H:g'],
+    ['1C Pass 1H Double', 'Pass 1S 1NT 2C 2D:f 2H 2NT:i 3C:i 3H:i 4H:g'],
+    ['1C Pass 1H 1NT', 'Pass 2C 2H 3H:i 4H:g'],
+    ['1C Pass 1S 2D', 'Pass 2H:f 2S 2NT:i 3C 3S:i 4S:g'],
+    ['1C Pass 1S 2H', 'Pass 2S 2NT:i 3C 3S:i 4S:g'],
+    ['1C Pass 1S Double', 'Pass 1NT 2C 2D:f 2H:f 2S 2NT:i 3C:i 3S:i 4S:g'],
+    ['1C Pass 1S 1NT', 'Pass 2C 2S 3S:i 4S:g'],
+    ['1D Pass 1H 1S', 'Pass 1NT 2C 2D 2H 2NT:i 3D:i 3H:i 4H:g'],
+    ['1D Pass 1H 2C', 'Pass 2D 2H 2NT:i 3D:i 3H:i 4H:g'],
+    ['1D Pass 1H Double', 'Pass 1S 1NT 2C 2D 2H 2NT:i 3D:i 3H:i 4H:g'],
+    ['1D Pass 1H 1NT', 'Pass 2D 2H 3H:i 4H:g'],
+    ['1D Pass 1S 2C', 'Pass 2D 2H:f 2S 2NT:i 3D:i 3S:i 4S:g'],
+    ['1D Pass 1S 2H', 'Pass 2S 2NT:i 3D 3S:i 4S:g'],
+    ['1D Pass 1S Double', 'Pass 1NT 2C 2D 2H:f 2S 2NT:i 3D:i 3S:i 4S:g'],
+    ['1D Pass 1S 1NT', 'Pass 2D 2S 3S:i 4S:g'],
+    ['1H Pass 1S 2C', 'Pass 2D 2H 2S 2NT:i 3H:i 3S:i 4H:g 4S:g'],
+    ['1H Pass 1S 2D', 'Pass 2H 2S 2NT:i 3H:i 3S:i 4H:g 4S:g'],
+    ['1H Pass 1S Double', 'Pass 1NT 2C 2D 2H 2S 2NT:i 3H:i 3S:i 4H:g 4S:g'],
+    ['1H Pass 1S 1NT', 'Pass 2H 2S 3S:i 4H:g 4S:g'],
+  ];
+  const universe: Call[] = ['Pass', 'Double', 'Redouble', ...Array.from({ length: 7 }, (_, i) =>
+    ['C', 'D', 'H', 'S', 'NT'].map((strain) => `${i + 1}${strain}` as SuitBid)).flat()];
+  for (const [entry, expected] of entries) {
+    const auction = entry.split(' ') as Call[];
+    const expectedCategories = new Map(expected.split(' ').map((token) => {
+      const [call, treatment] = token.split(':');
+      const categories: CallCategory[] = ['natural'];
+      if (treatment === 'i') categories.push('invitational');
+      if (treatment === 'f') categories.push('forcing');
+      if (treatment === 'g') categories.push('signoff');
+      return [call, categories.sort()] as const;
+    }));
+    for (const dont of [true, false]) {
+      const agreements = { ...system, dont };
+      const context = makeAuctionPublicContext('N', auction, agreements);
+      for (const call of universe) {
+        const meaning = getCallPublicMeaning(call, context, agreements);
+        const categories = expectedCategories.get(call);
+        check(categories === undefined ? meaning.status === 'unknown' :
+          meaning.status === 'known' && JSON.stringify([...meaning.categories].sort()) === JSON.stringify(categories),
+          `${entry} -> ${call}: public meaning`);
+      }
+    }
+  }
+  const source = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = [source.deal.N, source.deal.E, source.deal.S, source.deal.W].flatMap((hand) => hand.cards);
+  const makeBoard = (north: Record<Suit, string>, reverse = false): Board => {
+    const cards = deck.filter((card) => north[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !north[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid sandwich opener threshold hand');
+    if (reverse) remaining.reverse();
+    return { dealer: 'N', deal: { N: { cards }, E: { cards: remaining.slice(0, 13) },
+      S: { cards: remaining.slice(13, 26) }, W: { cards: remaining.slice(26) } } };
+  };
+  const a = '1C Pass 1H 1S';
+  const b = '1C Pass 1S 2D';
+  const d = '1C Pass 1S Double';
+  const nt = '1D Pass 1H 1S';
+  const cases: { name: string; entry: string; north: Record<Suit, string>; call: Call; qualifies: boolean;
+                 boundary?: boolean }[] = [
+    { name: 'minimum support 12', entry: a, north: { S: 'K93', H: 'AQ92', D: '75', C: 'Q874' }, call: '2H', qualifies: true },
+    { name: 'support below 12', entry: a, north: { S: 'K93', H: 'AQ92', D: '75', C: 'J874' }, call: '2H', qualifies: false },
+    { name: 'three-card support', entry: a, north: { S: 'K93', H: 'AQ9', D: '75', C: 'Q8742' }, call: '2H', qualifies: false },
+    { name: '18 support jump', entry: a, north: { S: 'AQ9', H: 'AKJ9', D: '75', C: 'K874' }, call: '3H', qualifies: true },
+    { name: '19 support game', entry: a, north: { S: 'AQ9', H: 'AKJ9', D: '75', C: 'A874' }, call: '4H', qualifies: true },
+    { name: 'cheap repeat without good honors', entry: a, north: { S: 'A62', H: '73', D: 'K5', C: 'K98642' }, call: '2C', qualifies: true },
+    { name: 'repeat below minimum', entry: a, north: { S: 'A62', H: '73', D: 'Q5', C: 'K98642' }, call: '2C', qualifies: false },
+    { name: 'displaced exact 16', entry: b, north: { S: 'AQT', H: 'K95', D: '5', C: 'KQ7543' }, call: '3C', qualifies: true },
+    { name: 'displaced below 16', entry: b, north: { S: 'AQT', H: 'Q95', D: '5', C: 'KQ7543' }, call: '3C', qualifies: false },
+    { name: 'displaced poor honors', entry: b, north: { S: 'AQT', H: 'A95', D: '5', C: 'KJ7543' }, call: '3C', qualifies: false },
+    { name: 'displaced exact 18', entry: b, north: { S: 'AKT', H: 'A95', D: '5', C: 'KQ7543' }, call: '3C', qualifies: true },
+    { name: 'displaced above 18', entry: b, north: { S: 'AKJ', H: 'A95', D: '5', C: 'KQ7543' }, call: '3C', qualifies: false },
+    { name: 'voluntary 17-point repeat', entry: d, north: { S: 'AQT', H: 'A95', D: '5', C: 'KQ7543' }, call: '3C', qualifies: true },
+    { name: 'voluntary below 17', entry: d, north: { S: 'AQT', H: 'K95', D: '5', C: 'KQ7543' }, call: '3C', qualifies: false },
+    { name: 'reverse minimum', entry: a, north: { S: '4', H: 'A92', D: 'AQJ6', C: 'KQ876' }, call: '2D', qualifies: true },
+    { name: 'reverse below minimum', entry: a, north: { S: '4', H: 'A92', D: 'AQJ6', C: 'KJ876' }, call: '2D', qualifies: false },
+    { name: 'equal five-card reverse suits', entry: a, north: { S: '4', H: 'K2', D: 'AQJ96', C: 'KQ876' }, call: '2D', qualifies: false },
+    { name: 'available stopped minimum NT despite blocked major', entry: nt, north: { S: 'AJ84', H: 'JT', D: 'AJT3', C: 'QJ3' }, call: '1NT', qualifies: true },
+    { name: 'missing natural overcall stopper', entry: nt, north: { S: 'T984', H: 'KJ', D: 'AJT3', C: 'KQ3' }, call: '1NT', qualifies: false },
+    { name: 'two implied stoppers after Double', entry: d, north: { S: 'AK8', H: 'Q85', D: 'KT2', C: '9874' }, call: '1NT', qualifies: true },
+    { name: 'missing implied diamond stopper', entry: d, north: { S: 'AK8', H: 'Q85', D: 'T82', C: 'K874' }, call: '1NT', qualifies: false },
+    { name: 'missing implied heart stopper', entry: d, north: { S: 'AK8', H: 'T85', D: 'KT2', C: 'Q874' }, call: '1NT', qualifies: false },
+    { name: 'natural strong NT 18', entry: a, north: { S: 'K742', H: 'AJ', D: 'A62', C: 'AQ32' }, call: '2NT', qualifies: true },
+    { name: 'natural strong NT 19', entry: a, north: { S: 'K742', H: 'AJ', D: 'A62', C: 'AQJ2' }, call: '2NT', qualifies: true },
+    { name: 'natural strong NT below 18', entry: a, north: { S: 'K742', H: 'AT', D: 'A62', C: 'AQ32' }, call: '2NT', qualifies: false },
+    { name: 'natural strong NT above 19', entry: a, north: { S: 'KJ42', H: 'AJ', D: 'A62', C: 'AQJ2' }, call: '2NT', qualifies: false },
+    { name: 'minimum five-card repeat fallback Pass', entry: '1C Pass 1H 2D', north: { S: 'QT84', H: '62', D: 'K4', C: 'KQJ73' }, call: 'Pass', qualifies: true, boundary: false },
+    { name: 'extra values no selected rebid', entry: '1C Pass 1H 2D', north: { S: 'KQ84', H: 'Q2', D: 'K4', C: 'KQJ73' }, call: 'Pass', qualifies: false, boundary: true },
+    { name: 'constructive raise suppresses Pass', entry: a, north: { S: 'AQ9', H: 'AQJ9', D: '75', C: 'J874' }, call: 'Pass', qualifies: false, boundary: false },
+    { name: 'opposing 1NT no routine 2NT', entry: '1C Pass 1H 1NT', north: { S: 'K742', H: 'AJ', D: 'A62', C: 'AQ32' }, call: '2NT', qualifies: false, boundary: true },
+  ];
+  for (const test of cases) {
+    const auction = test.entry.split(' ') as Call[];
+    const board = makeBoard(test.north);
+    const result = getRulesForCurrentContext(board, auction, system);
+    const supported = getApplicableCandidateCalls(result);
+    check(supported.some((item) => item.call === test.call) === test.qualifies, test.name);
+    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.north, true), auction, system)),
+      `${test.name}: private earlier-hand invariance`);
+    if (test.boundary !== undefined) check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary') === test.boundary,
+      `${test.name}: boundary`);
+    check(!supported.some((item) => item.call !== 'Pass') || !supported.some((item) => item.call === 'Pass'),
+      `${test.name}: fallback suppression`);
+    check(supported.length === 0 || !result.applicableRules.some((rule) => rule.kind === 'scopeBoundary'),
+      `${test.name}: boundary suppression`);
+  }
+  const reverse: Call[] = ['1C', 'Pass', '1H', '1S', '2D'];
+  check(getUnmodeledContinuationForce('N', reverse.slice(0, 4), system) === null, 'original force interrupted');
+  for (const auction of [reverse, [...reverse, 'Pass'] as Call[]]) {
+    const force = getUnmodeledContinuationForce('N', auction, system);
+    check(force?.kind === 'oneRoundForce' && force.forcingSeat === 'N', 'new reverse force');
+  }
+  check(getUnmodeledContinuationForce('N', [...reverse, '2S'], system) === null, 'opposing bid displaces new force');
+  const practice = OPENER_REBID_AFTER_INTERFERENCE_TEST_DEALS.filter((deal) =>
+    deal.practiceAuction[1] === 'Pass' && deal.practiceAuction.length === 5 && deal.practiceAuction[3] !== 'Pass');
+  for (const deal of practice) {
+    const board = makeRuleTestBoard(deal).board;
+    const agreements = { ...system, ...deal.requiredSystem };
+    for (const [index, call] of deal.practiceAuction.entries()) {
+      check(getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), agreements))
+        .some((candidate) => candidate.call === call), `practice ${deal.description}: ${index} ${call}`);
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Sandwich opener new-suit response: ${entries.length} public inventories, ` +
+    `${cases.length} threshold hands, ${practice.length} complete practice setups, and force checks.`);
+  return failures;
+}
+
 
 //// Public call meaning
 /// Public interpretation has no Board argument. Exercise actual historical calls, including

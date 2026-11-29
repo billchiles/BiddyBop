@@ -397,6 +397,18 @@ export function getAdvancerCallKindForOpenerRebid (dealer: Seat, auction: Call[]
   return 'other';
 }
 
+/// Actual fourth-seat intervention after an initial Pass and one-level suit opening.
+/// At opener's second turn only; callers determine its public meaning separately.
+export function getSandwichCallForOpenerRebid (dealer: Seat, auction: Call[]): Call | null {
+  const opening = getOpeningCallInfo(dealer, auction);
+  if (opening === null || ! /^1[CDHS]$/.test(opening.call) ||
+      auction.length !== opening.index + 4 || auction[opening.index + 1] !== 'Pass') return null;
+  const response = auction[opening.index + 2];
+  const action = auction[opening.index + 3];
+  return response !== undefined && isContractBid(response) && action !== undefined &&
+    action !== 'Pass' ? action : null;
+}
+
 /// getOpponentNaturallyBidSuitsForOpenerRebid returns the suits the opponents have actually
 /// introduced naturally before opener's second turn.  Artificial cuebids and Doubles do not add
 /// a suit merely because they name or imply one.

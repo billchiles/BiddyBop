@@ -5,11 +5,11 @@ import {
   type CallEvidence,
   type CallRefinementResult, type AuctionEvalContext, type RuleEvalContext, type SuitBid
 } from './bidding-types';
-import { getCardsForSuit, hasSolidWeakTwoSuit, SUITS, type Suit } from './cards';
+import { getCardsForSuit, hasPreemptSuitQuality, hasSolidWeakTwoSuit, SUITS, type Suit } from './cards';
 import {
   cheapestBidInStrainAfter, cheapestNewSuitBid, compareSuitBids,
   getAdvancerCallKindForOpenerRebid, getDirectInterference, getOpeningCallInfo,
-  getOpponentNaturallyBidSuitsForOpenerRebid, getResponderCall, isCallAvailableInAuction,
+  getOpponentNaturallyBidSuitsForOpenerRebid, getSandwichCallForOpenerRebid, getResponderCall, isCallAvailableInAuction,
   isContractBid,
   openerRebidIsReverse, parseSuitBid, responderPreviouslyPassed, type ParsedSuitBid
 } from './auction';
@@ -563,7 +563,9 @@ export function buildOpenerOneLevelNewSuitRebidEvidence (call: Call, context: Ru
   const responseSuit = response.strain as Suit;
   const rebid = parseSuitBid(call);
   const rebidSuit = rebid !== null && rebid.strain !== 'NT' ? rebid.strain as Suit : null;
+  const sandwichCall = getSandwichCallForOpenerRebid(context.dealer, context.auction);
   return { openerOneLevelNewSuitRebid: {
+    ...(sandwichCall === null ? {} : { sandwichCall }),
     openingSuit, responseSuit, rebidSuit,
     openingLength: context.handFacts.lengths[openingSuit],
     responseSupport: context.handFacts.lengths[responseSuit],
@@ -883,6 +885,18 @@ export function refineOpenerNaturalJumpShiftRebid (calls: Call[], context: Aucti
     calls: refined,
     telemetryLines: ['Keep natural jump shifts whose non-jump new-suit bid is not a reverse.'],
   };
+}
+
+/// Preserve the ordinary invitational jump repeat, but not a repeat displaced to three
+/// by sandwich interference. The two-level alternative must still be available.
+export function refineOpenerVoluntaryJumpRepeat (calls: Call[], context: AuctionEvalContext): CallRefinementResult {
+  const opening = getOpenerOpeningBid(context);
+  if (opening !== null && opening.strain !== 'NT' &&
+      getSandwichCallForOpenerRebid(context.dealer, context.auction) !== null &&
+      ! isCallAvailableInAuction(`2${opening.strain}` as SuitBid, context.auction)) {
+    return { calls: [], telemetryLines: ['The two-level repeat is blocked; this is not a voluntary jump.'] };
+  }
+  return refineOpenerOpeningSuitToLevel(calls, context, 3);
 }
 
 export function refineOpenerOpeningSuitToLevel (calls: Call[], context: AuctionEvalContext,
@@ -1299,13 +1313,17 @@ export function openerMinorOneLevelOneNtApplies (_call: Call, context: RuleEvalC
   const supportApplies = context.handFacts.lengths[responseSuit] < 4;
   // Do not hide a four-card second suit that opener can still show at the one level.
   const openingSuit = opening.strain as Suit;
+  const sandwichCall = getSandwichCallForOpenerRebid(context.dealer, context.auction);
+  const sandwichBid = sandwichCall === null ? null : parseSuitBid(sandwichCall);
   const hasOneLevelSecondSuit = SUITS.some((suit) => {
     if (suit === openingSuit || suit === responseSuit || context.handFacts.lengths[suit] < 4) {
       return false;
     }
     const cheapest = cheapestBidInStrainAfter(response, suit);
     const parsed = cheapest === null ? null : parseSuitBid(cheapest);
-    return parsed !== null && parsed.level === 1;
+    return parsed !== null && parsed.level === 1 &&
+      (sandwichCall === null || (suit !== sandwichBid?.strain &&
+        cheapest !== null && isCallAvailableInAuction(cheapest, context.auction)));
   });
   const success = hcpApplies && balancedApplies && supportApplies && ! hasOneLevelSecondSuit;
   return {
@@ -1339,13 +1357,16 @@ export function openerLowerRankingSecondSuitApplies (call: Call, context: RuleEv
   return openerSecondSuitApplies(call, context, 12, 18, 'lower-ranking second suit');
 }
 
-/// openerReverseApplies requires extra strength for a structurally reverse rebid.
+/// A genuine reverse requires extra strength; after sandwich interference the first
+/// suit must also be longer than the second.
 export function openerReverseApplies (call: Call, context: RuleEvalContext): AppliesWhenResult {
-  return openerSecondSuitApplies(call, context, 17, 21, 'reverse');
+  return openerSecondSuitApplies(call, context, 17, 21, 'reverse',
+    getSandwichCallForOpenerRebid(context.dealer, context.auction) !== null);
 }
 
 export function openerSecondSuitApplies (call: Call, context: RuleEvalContext, minPoints: number,
-                                         maxPoints: number, label: string): AppliesWhenResult {
+                                         maxPoints: number, label: string,
+                                         requireLongerFirstSuit = false): AppliesWhenResult {
   const opening = getOpenerOpeningBid(context);
   const candidate = parseSuitBid(call);
   if (opening === null || opening.strain === 'NT' || candidate === null ||
@@ -1356,7 +1377,11 @@ export function openerSecondSuitApplies (call: Call, context: RuleEvalContext, m
   const candidateSuit = candidate.strain as Suit;
   const points = context.handFacts.totalPointsWLength;
   const pointsApply = points >= minPoints && points <= maxPoints;
-  const openingLengthApplies = context.handFacts.lengths[openingSuit] >= 5;
+  const openingLength = context.handFacts.lengths[openingSuit];
+  const secondLength = context.handFacts.lengths[candidateSuit];
+  // In the reviewed sandwich reverse, opener's first suit must be longer than the second.
+  const minimumOpeningLength = requireLongerFirstSuit ? Math.max(5, secondLength + 1) : 5;
+  const openingLengthApplies = openingLength >= minimumOpeningLength;
   const secondSuitLengthApplies = context.handFacts.lengths[candidateSuit] >= 4;
   const success = pointsApply && openingLengthApplies && secondSuitLengthApplies;
   return {
@@ -1364,7 +1389,7 @@ export function openerSecondSuitApplies (call: Call, context: RuleEvalContext, m
     telemetryLines: [
       `${pointsApply ? 'PASS' : 'FAIL'}: ${label} needs ${minPoints}-${maxPoints} total points; ` +
         `opener has ${points}.`,
-      `${openingLengthApplies ? 'PASS' : 'FAIL'}: opening ${openingSuit} needs 5+ cards; ` +
+      `${openingLengthApplies ? 'PASS' : 'FAIL'}: opening ${openingSuit} needs ${minimumOpeningLength}+ cards; ` +
         `opener has ${context.handFacts.lengths[openingSuit]}.`,
       `${secondSuitLengthApplies ? 'PASS' : 'FAIL'}: rebid ${candidateSuit} needs 4+ cards; ` +
         `opener has ${context.handFacts.lengths[candidateSuit]}.`,
@@ -1373,7 +1398,7 @@ export function openerSecondSuitApplies (call: Call, context: RuleEvalContext, m
       { kind: 'totalPoints', actual: points, min: minPoints, max: maxPoints,
         valuation: 'length', passed: pointsApply },
       { kind: 'suitLength', suit: openingSuit,
-        actual: context.handFacts.lengths[openingSuit], min: 5,
+        actual: openingLength, min: minimumOpeningLength,
         passed: openingLengthApplies },
       { kind: 'suitLength', suit: candidateSuit,
         actual: context.handFacts.lengths[candidateSuit], min: 4,
@@ -1429,6 +1454,90 @@ export function openerJacobyGoodSideSuitApplies (call: Call, context: RuleEvalCo
 
 ///
 ///
+//// Opener Rebids After Sandwich Interference
+
+/// The three-level minor repeat is competitive only when the normal two-level repeat is blocked.
+export function refineOpenerDisplacedMinorRepeat (calls: Call[], context: AuctionEvalContext): CallRefinementResult {
+  const opening = getOpenerOpeningBid(context);
+  if (opening === null || (opening.strain !== 'C' && opening.strain !== 'D') ||
+      isCallAvailableInAuction(`2${opening.strain}` as SuitBid, context.auction)) {
+    return { calls: [], telemetryLines: ['No displaced economical minor repeat.'] };
+  }
+  return refineOpenerOpeningSuitToLevel(calls, context, 3);
+}
+
+/// A displaced repeat needs both sufficient length and good honors; its strength is not an invitation.
+export function openerDisplacedMinorRepeatApplies (call: Call, context: RuleEvalContext): AppliesWhenResult {
+  const bid = parseSuitBid(call);
+  if (bid === null || bid.strain === 'NT') return { success: false, telemetryLines: ['FAIL: missing required auction context.'] };
+  const suit = bid.strain;
+  const points = context.handFacts.totalPointsWLength;
+  const length = context.handFacts.lengths[suit];
+  const quality = hasPreemptSuitQuality(context.hand, suit);
+  const requirements: NonNullable<CallEvidence['requirements']> = [
+    { kind: 'totalPoints', actual: points, min: 16, max: 18, valuation: 'length', passed: points >= 16 && points <= 18 },
+    { kind: 'suitLength', suit, actual: length, min: 6, passed: length >= 6 },
+    { kind: 'goodSuitQuality', suit, passed: quality },
+  ];
+  return { success: requirements.every((requirement) => requirement.passed),
+    telemetryLines: [`Displaced ${call}: ${points} total points with length, ${length} cards, good suit ${quality}.`],
+    callEvidence: { requirements } };
+}
+
+/// The rule context establishes a natural one-level response and either a natural suit
+/// intervention or takeout Double. Check stoppers privately; public NT meaning is independent.
+export function openerSandwichNtApplies (call: Call, context: RuleEvalContext): AppliesWhenResult {
+  const opening = getOpenerOpeningBid(context);
+  const response = getResponderBid(context);
+  const action = getSandwichCallForOpenerRebid(context.dealer, context.auction);
+  if (opening === null || opening.strain === 'NT' || response === null || response.strain === 'NT' ||
+      action === null) return { success: false, telemetryLines: ['FAIL: missing required auction context.'] };
+  const facts = context.handFacts;
+  const minorMinimum = call === '1NT' && (opening.strain === 'C' || opening.strain === 'D');
+  const min = call === '1NT' ? 12 : 18;
+  const max = call === '1NT' ? 14 : 19;
+  const base = minorMinimum ? openerMinorOneLevelOneNtApplies(call, context) : undefined;
+  const requirements: NonNullable<CallEvidence['requirements']> = base?.callEvidence?.requirements ?? [
+    { kind: 'hcp', actual: facts.hcp, min, max, passed: facts.hcp >= min && facts.hcp <= max },
+    { kind: 'balanced', actual: facts.balanced, passed: facts.balanced },
+    { kind: 'partnerSupport', suit: response.strain, actual: facts.lengths[response.strain], max: 3,
+      passed: facts.lengths[response.strain] < 4 },
+  ];
+  // A takeout Double implies both unbid suits, but does not name either as a natural contract.
+  const bid = parseSuitBid(action);
+  const stopperSuits = action === 'Double' ? SUITS.filter((suit) => suit !== opening.strain && suit !== response.strain) :
+    bid !== null && bid.strain !== 'NT' ? [bid.strain] : [];
+  for (const suit of stopperSuits) {
+    requirements.push({ kind: 'stopper', suit, passed: hasBasicSuitStopper(context, suit) });
+  }
+  return { success: (base === undefined || base.success) && stopperSuits.length > 0 &&
+      requirements.every((requirement) => requirement.passed),
+    telemetryLines: [...(base?.telemetryLines ?? []),
+      `Competitive ${call}: ${facts.hcp} HCP, balanced ${facts.balanced}, stoppers ${stopperSuits.join(', ')}.`,
+      ...requirements.filter((requirement) => requirement.kind === 'stopper').map((requirement) =>
+        `${requirement.passed ? 'PASS' : 'FAIL'}: basic stopper in ${requirement.suit}.`)],
+    callEvidence: { ...base?.callEvidence, requirements } };
+}
+
+/// A four-card response fit is valued with shortage; otherwise use length points.
+/// Suppression of the minimum Pass or extra-value boundary uses evaluated constructive actions.
+export function openerSandwichStrengthApplies (context: RuleEvalContext, minimum: boolean): AppliesWhenResult {
+  const response = getResponderBid(context);
+  if (response === null || response.strain === 'NT') return { success: false, telemetryLines: ['FAIL: missing required auction context.'] };
+  const facts = context.handFacts;
+  const fit = facts.lengths[response.strain] >= 4;
+  const valuation = fit ? 'shortage' : 'length';
+  const actual = fit ? facts.totalPointsWShortage : facts.totalPointsWLength;
+  const min = minimum ? 12 : 17;
+  const max = minimum ? 16 : undefined;
+  const passed = actual >= min && (max === undefined || actual <= max);
+  return { success: passed,
+    telemetryLines: [`${passed ? 'PASS' : 'FAIL'}: ${actual} total points with ${valuation}; ` +
+      `requires ${min}${max === undefined ? '+' : `–${max}`}.`],
+    callEvidence: { requirements: [{ kind: 'totalPoints', actual, min, max, valuation,
+      hcp: facts.hcp, passed }] } };
+}
+
 //// Competitive Suit Rebids After a Negative Double
 ///
 

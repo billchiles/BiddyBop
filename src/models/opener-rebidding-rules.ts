@@ -32,7 +32,9 @@ import {
   openerWeakAfterDoublePassApplies, openerWeakAfterDoubleBoundaryApplies,
   openerCompetitiveNaturalNtPassApplies,
   openerPreemptNewSuitRepeatApplies, openerPreemptRaisePassApplies,
-  openerSecondSuitApplies, openerSuitThreeNtQuantitativeApplies,
+  openerSecondSuitApplies, openerReverseApplies, openerSuitThreeNtQuantitativeApplies,
+  openerDisplacedMinorRepeatApplies, openerSandwichNtApplies, openerSandwichStrengthApplies,
+  refineOpenerDisplacedMinorRepeat, refineOpenerVoluntaryJumpRepeat,
   refineForcingOneNtMinorFallback, refineOpenerFiveCardMinorFallback,
   openerExceptionalStrongMinorRebidBoundaryApplies,
   refineNtJacobyCompletion, refineNtStaymanReply,
@@ -61,7 +63,7 @@ import {
   refineJumpOvercallOpenerAction, jumpOvercallOpenerNtPublicMeaning,
   weakTwoFeatureAfterInquiryApplies, weakTwoRepeatAfterInquiryApplies, weakTwoSolidThreeNtApplies
 } from './opener-rebidding-functions';
-import { getResponderBid, getOpenerOpeningBid } from './common-rule-helpers';
+import { declaredCallsPublicMeaning, getResponderBid, getOpenerOpeningBid } from './common-rule-helpers';
 import { getOpeningCallInfo, getOpeningPartnershipCalls } from './auction';
 import { responderPreviouslyPassed } from './auction';
 
@@ -922,6 +924,108 @@ export const OpenerRebidRules: BidRule[] = [
   // Selected competitive opener rebids.  Natural responder meanings reuse explicitly opted-in
   // uncontested rules where competition has not changed the call; these declarations cover
   // artificial or level-sensitive competitive meanings that need their own opener treatment.
+  //
+  //// Competitive suit-opening rebids -- Sandwich interference after a natural one-level new suit
+  // Reuse ordinary raises, repeats and unchanged natural second suits/reverses where their
+  // public meaning survives. These distinct rules cover the differing competitive treatments.
+  {
+    id: 'opener-rebid-pass-after-sandwich-one-level-new-suit',
+    callEvidenceBuilder: buildOpenerOneLevelNewSuitRebidEvidence,
+    kind: 'openerRebid',
+    title: 'Pass with a minimum after the one-round force is interrupted',
+    auctionContext: { stage: 'openerRebid', sandwichResponseKind: 'naturalOneLevelNewSuit',
+      sandwichInterference: ['suitOvercall', 'takeoutDouble', 'ntOvercall'] },
+    calls: ['Pass'], callCategory: ['natural'],
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: (_call, context) => openerSandwichStrengthApplies(context, true),
+    meaning: 'With minimum values and no qualifying natural description, opener can Pass the intervention.',
+    guidance: ['Responder still has another turn if the auction continues; the original response retains its meaning.'],
+  },
+  //
+  {
+    id: 'opener-rebid-competitive-minor-repeat-after-sandwich',
+    callEvidenceBuilder: buildOpenerOneLevelNewSuitRebidEvidence,
+    kind: 'openerRebid',
+    title: 'Repeat a good long opening minor when two of the minor is blocked',
+    auctionContext: { stage: 'openerRebid', sandwichResponseKind: 'naturalOneLevelNewSuit',
+      sandwichInterference: 'suitOvercall', openerStrain: 'minor' },
+    calls: ['3C', '3D'], callCategory: ['natural'],
+    callRefinement: refineOpenerDisplacedMinorRepeat,
+    deriveCallPublicMeaning: refineOpenerDisplacedMinorRepeat,
+    appliesWhen: openerDisplacedMinorRepeatApplies,
+    meaning: 'A competitive nonforcing repeat with a good six-card or longer minor and 16–18 total points with length.',
+    guidance: ['This is the cheapest repeat left, not an invitational jump. A five-card repeat is outside ' +
+      'the selected treatment, though experienced players sometimes repeat a good five-card suit.'],
+  },
+  //
+  {
+    id: 'opener-rebid-1nt-after-sandwich-one-level-new-suit',
+    callEvidenceBuilder: buildOpenerOneLevelNewSuitRebidEvidence,
+    kind: 'openerRebid',
+    title: 'Rebid a natural minimum 1NT with the required stoppers',
+    auctionContext: { stage: 'openerRebid', sandwichResponseKind: 'naturalOneLevelNewSuit',
+      sandwichInterference: ['suitOvercall', 'takeoutDouble'] },
+    calls: ['1NT'], callCategory: ['natural'],
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: openerSandwichNtApplies,
+    meaning: 'Balanced 12–14 HCP without four-card support and with the required competitive stoppers.',
+  },
+  //
+  {
+    id: 'opener-rebid-2nt-after-sandwich-one-level-new-suit',
+    callEvidenceBuilder: buildOpenerOneLevelNewSuitRebidEvidence,
+    kind: 'openerRebid',
+    title: 'Rebid a natural invitational 2NT with the required stoppers',
+    auctionContext: { stage: 'openerRebid', sandwichResponseKind: 'naturalOneLevelNewSuit',
+      sandwichInterference: ['suitOvercall', 'takeoutDouble'] },
+    calls: ['2NT'], callCategory: ['invitational', 'natural'],
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: openerSandwichNtApplies,
+    meaning: 'Balanced 18–19 HCP without four-card support and with the required competitive stoppers.',
+  },
+  //
+  {
+    id: 'opener-rebid-second-suit-after-sandwich-major-opening',
+    callEvidenceBuilder: buildOpenerOneLevelNewSuitRebidEvidence,
+    kind: 'openerRebid',
+    title: 'Show an unchanged economical second suit after opening a major',
+    auctionContext: { stage: 'openerRebid', openerStrain: 'major', openerRebidAfterInterference: true,
+      sandwichResponseKind: 'naturalOneLevelNewSuit', sandwichInterference: ['suitOvercall', 'takeoutDouble'] },
+    calls: ['2C', '2D'], callCategory: ['natural'],
+    callRefinement: refineOpenerLowerRankingSecondSuitRebid,
+    deriveCallPublicMeaning: refineOpenerLowerRankingSecondSuitRebid,
+    appliesWhen: (call, context) => openerSecondSuitApplies(call, context, 12, 18, 'lower-ranking second suit'),
+    meaning: 'Natural unchanged economical second suit, four or longer, with five or more cards in opener’s major.',
+  },
+  //
+  {
+    id: 'opener-rebid-major-game-raise-after-sandwich-minor-opening',
+    callEvidenceBuilder: buildOpenerOneLevelNewSuitRebidEvidence,
+    kind: 'openerRebid',
+    title: 'Raise responder’s major to game with maximum support values',
+    auctionContext: { stage: 'openerRebid', openerStrain: 'minor', openerRebidAfterInterference: true,
+      responderCall: { kind: 'newSuit', level: 1, strain: 'major' },
+      sandwichResponseKind: 'naturalOneLevelNewSuit',
+      sandwichInterference: ['suitOvercall', 'takeoutDouble', 'ntOvercall'] },
+    calls: ['4H', '4S'], callCategory: ['signoff', 'natural'],
+    callRefinement: (calls, context) => refineOpenerRaiseResponderSuitToLevel(calls, context, 4),
+    deriveCallPublicMeaning: (calls, context) => openerRaiseResponderSuitPublicMeaning(calls, context, 4),
+    appliesWhen: { totalPoints: { min: 19, max: 21, valuation: 'shortage' }, supportLength: { min: 4 } },
+    meaning: 'Bid game with maximum opening values and four-card or longer support for responder’s major.',
+  },
+  //
+  {
+    id: 'opener-rebid-boundary-after-sandwich-one-level-new-suit',
+    kind: 'scopeBoundary',
+    title: 'Extra values without a selected natural competitive rebid',
+    auctionContext: { stage: 'openerRebid', sandwichResponseKind: 'naturalOneLevelNewSuit',
+      sandwichInterference: ['suitOvercall', 'takeoutDouble', 'ntOvercall'] },
+    scopeBoundaryWhen: (context) => openerSandwichStrengthApplies(context, false),
+    meaning: 'The original one-round force is interrupted, but extra values without a selected natural ' +
+      'description require competitive judgment.',
+    guidance: ['A blocked rebid does not automatically move up a level. Specialized Doubles, ' +
+      'Redoubles, cuebids, and five-card competitive repeats are outside the selected treatments.'],
+  },
   //
   //// Competitive suit-opening rebids -- Responder's negative Double
   // Responder's negative Double is one coordinated opener-rebid family.  It asks opener first
@@ -2420,7 +2524,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: 'Show an economical four-card second suit with minimum or medium values',
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'minor',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
@@ -2460,7 +2564,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: "Raise responder's suit cheaply with minimum values",
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble', 'ntOvercall'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'minor',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
@@ -2483,7 +2587,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: 'Rebid a six-card opening minor cheaply with minimum values',
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble', 'ntOvercall'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'minor',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
@@ -2524,7 +2628,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: 'Reverse into a second suit with extra strength',
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'minor',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
@@ -2532,9 +2636,7 @@ export const OpenerRebidRules: BidRule[] = [
     callRefinement: refineOpenerReverseRebid,
     callCategory: ['forcing', 'natural'],
     deriveCallPublicMeaning: refineOpenerReverseRebid,
-    appliesWhen: (call: Call, context: RuleEvalContext) : AppliesWhenResult => {
-      return openerSecondSuitApplies(call, context, 17, 21, 'reverse');
-    },
+    appliesWhen: openerReverseApplies,
     meaning: 'A reverse shows a second suit and enough extra strength to force responder higher.',
     guidance: ['This treatment uses 17+ total points for a reverse in this non-game-forcing auction.'],
   },
@@ -2545,17 +2647,17 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: 'Jump rebid a six-card opening minor with medium values',
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'minor',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
     calls: ['3C', '3D'],
     callRefinement: (calls: Call[], context: RuleEvalContext) : CallRefinementResult => {
-      return refineOpenerOpeningSuitToLevel(calls, context, 3);
+      return refineOpenerVoluntaryJumpRepeat(calls, context);
     },
     callCategory: ['invitational', 'natural'],
     deriveCallPublicMeaning: (calls: Call[], context) : CallRefinementResult => {
-      return refineOpenerOpeningSuitToLevel(calls, context, 3);
+      return refineOpenerVoluntaryJumpRepeat(calls, context);
     },
     appliesWhen: { totalPoints: { min: 17, max: 18 }, suitLengths: [{ min: 6 }] },
     meaning: 'Show medium values and a good six-card or longer opening minor.',
@@ -2567,7 +2669,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: "Jump raise responder's suit with medium values",
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble', 'ntOvercall'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'minor',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
@@ -3210,7 +3312,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: "Raise responder's suit cheaply with minimum values",
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble', 'ntOvercall'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'major',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
@@ -3233,7 +3335,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: 'Rebid a six-card opening major cheaply with minimum values',
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble', 'ntOvercall'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'major',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
@@ -3274,7 +3376,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: 'Jump rebid a six-card opening major with medium values',
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'major',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
@@ -3296,7 +3398,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: "Jump raise responder's suit with medium values",
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble', 'ntOvercall'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'major',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
@@ -3356,7 +3458,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: "Raise responder's suit to game with maximum values",
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble', 'ntOvercall'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'major',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
@@ -3377,7 +3479,7 @@ export const OpenerRebidRules: BidRule[] = [
     kind: 'openerRebid',
     title: 'Jump to game in a strong seven-card opening major',
     auctionContext: {
-      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1,
+      stage: 'openerRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble', 'ntOvercall'], openerRebidAfterInterference: true, openerLevel: 1,
       openerStrain: 'major',
       responderCall: { kind: 'newSuit', level: 1, jump: 0 },
     },
