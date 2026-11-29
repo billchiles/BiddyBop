@@ -3167,6 +3167,7 @@ function advancingHonorFailureText(evidence: { honors?: ('A' | 'K' | 'Q' | 'J' |
 /// Use the exact qualifying candidate and its evaluated requirements to explain the
 /// particular advance.  Rule meaning/guidance still follows in the ordinary UI path.
 export function getNaturalAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
+  if (isSandwichSuitAdvanceRule(rule)) return getSandwichSuitAdvanceLines(result, rule);
   if (!NATURAL_ADVANCE_RULES.includes(rule.id) || result.normalizedCall === null) return [];
   const { candidate, diagnostic } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
@@ -3243,6 +3244,8 @@ export function getNaturalAdvanceLines(result: BidEvalResult, rule: BidRule): st
 export function getNaturalAdvanceFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const entered = result.normalizedCall;
+  const sandwichLines = getSandwichSuitAdvanceFailureLines(result);
+  if (sandwichLines.length > 0) return sandwichLines;
   for (const ruleId of NATURAL_ADVANCE_RULES) {
     const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
     if (diagnostic === undefined) continue;
@@ -3315,7 +3318,89 @@ export function getNaturalAdvanceFailureLines(result: BidEvalResult): string[] {
 }
 
 
-///
+//// Natural sandwich suit advances
+
+/// Sandwich suit advances have distinct meanings from the direct advance rules. Use the
+/// declared stage/interference and evaluated requirements rather than rule-ID name patterns.
+function isSandwichSuitAdvanceRule(rule: BidRule): boolean {
+  return rule.kind === 'advance' && rule.auctionContext?.stage === 'sandwichAdvancing' &&
+    rule.auctionContext.sandwichInterference === 'suitOvercall';
+}
+
+function getSandwichSuitAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
+  const call = result.normalizedCall;
+  const { candidate } = findCallDiagnostic(result, rule.id);
+  if (call === null || candidate?.ruleApplies !== true) return [];
+  const id = `[${rule.id}]`;
+  if (call === 'Pass') return [`Partner's natural sandwich overcall is nonforcing. ` +
+    `No selected constructive advance qualifies, so Pass is reasonable ${id}.`];
+  const fit = minorRequirement(candidate, 'guaranteedFit');
+  const points = minorRequirement(candidate, 'totalPoints');
+  if (fit !== undefined && points !== undefined) {
+    const suit = suitPlural(call);
+    return [`You have ${points.actual} total points with shortage and ${fit.ownLength} ${suit}. ` +
+      `Partner has promised at least ${fit.partnerMinimum}, guaranteeing at least ${fit.combinedMinimum} trumps. ` +
+      `${call} is the cheapest available raise and is natural and nonforcing, not an invitation ${id}.`];
+  }
+  const hcp = minorRequirement(candidate, 'hcp');
+  const length = minorRequirement(candidate, 'suitLength');
+  if (hcp !== undefined && length !== undefined) {
+    const honors = advancingHonorText(candidate.callEvidence?.advanceNewSuitQuality?.considered.find(
+      (item) => item.call === call), call);
+    return [`With ${hcp.actual} HCP and ${length.actual} ${suitPlural(call)}, ${call} qualifies ` +
+      `as an economical natural new-suit advance. Partner may Pass.${honors === null ? '' : ` ${honors}`} ${id}.`];
+  }
+  const stoppers = candidate.callEvidence?.requirements?.filter((check) => check.kind === 'stopper' && check.passed) ?? [];
+  if (hcp !== undefined && minorRequirement(candidate, 'balanced')?.passed === true && stoppers.length > 0) {
+    const suits = stoppers.map((check) => check.kind === 'stopper' && check.suit !== undefined ?
+      suitPlural(`1${check.suit}` as Call) : 'the opposing suit').join(', ');
+    const raise = result.ruleDiagnostics.flatMap(({ candidates }) => candidates).find((item) =>
+      item.call !== call && item.ruleApplies && minorRequirement(item, 'guaranteedFit')?.passed === true);
+    return [`With ${hcp.actual} HCP, balanced distribution and basic stoppers in ${suits}, ` +
+      `${call} is ${call === '3NT' ? 'a natural game' : 'natural and nonforcing'}.` +
+      (raise === undefined ? '' : ` ${raise.call} also qualifies and describes your known fit.`) + ` ${id}.`];
+  }
+  return [];
+}
+
+/// Explain the actual rejected checks, without importing the direct weak-Pass ceiling.
+function getSandwichSuitAdvanceFailureLines(result: BidEvalResult): string[] {
+  const call = result.normalizedCall;
+  if (call === null) return [];
+  for (const { rule, candidates } of result.ruleDiagnostics) {
+    if (!isSandwichSuitAdvanceRule(rule)) continue;
+    const candidate = candidates.find((item) => item.call === call && !item.ruleApplies);
+    if (candidate === undefined) continue;
+    const id = `[${rule.id}]`;
+    if (call === 'Pass') {
+      const alternative = supportedAdvanceAlternative(result);
+      if (alternative !== null) return [`Partner's natural sandwich overcall is nonforcing, so a cautious Pass ` +
+        `can still be a judgment choice. The selected treatments support ${alternative.call}.${alternative.evidence} ${id}.`];
+      continue;
+    }
+    const support = minorRequirement(candidate, 'partnerSupport');
+    const fit = minorRequirement(candidate, 'guaranteedFit');
+    const points = minorRequirement(candidate, 'totalPoints');
+    if (support?.passed === false && fit !== undefined) return [`${call} requires at least ${support.min} ` +
+      `trumps in partner's suit here. You have ${fit.ownLength}; partner promises at least ${fit.partnerMinimum}, ` +
+      `guaranteeing only ${fit.combinedMinimum} rather than the required ${fit.required} trumps ${id}.`];
+    if (points?.passed === false) return [`${call} requires ${strengthRange(points).replace('total points', 'total points with shortage')}; ` +
+      `you have ${points.actual} total points with shortage ${id}.`];
+    const hcp = minorRequirement(candidate, 'hcp');
+    if (hcp?.passed === false) return [`${call} requires ${hcpRangeText(hcp)}; you have ${hcp.actual} HCP ${id}.`];
+    const length = minorRequirement(candidate, 'suitLength');
+    if (length?.passed === false) return [`${call} requires a six-card or longer suit; you have ${length.actual} ${suitPlural(call)} ${id}.`];
+    if (minorRequirement(candidate, 'goodSuitQuality')?.passed === false) return [
+      `${advancingHonorFailureText(candidate.callEvidence?.advanceNewSuitQuality?.considered.find((item) => item.call === call) ?? {}, call)} ${id}.`];
+    if (minorRequirement(candidate, 'balanced')?.passed === false) return [`Natural ${call} requires balanced distribution ${id}.`];
+    const missing = candidate.callEvidence?.requirements?.flatMap((check) =>
+      check.kind === 'stopper' && !check.passed && check.suit !== undefined ? [suitPlural(`1${check.suit}` as Call)] : []) ?? [];
+    if (missing.length > 0) return [`Natural ${call} requires basic stoppers in all opposing naturally named suits. ` +
+      `You lack a stopper in ${missing.join(', ')} ${id}.`];
+  }
+  return [];
+}
+
 //// Competitive responder's first action after interference
 ///
 const COMPETITIVE_RESPONSE_RULES = [

@@ -5,7 +5,7 @@ import { type AdvancerCallContext, type AuctionContext, type BidRule, type Call,
          type HandConstraint, type PointRange, type TotalPointsRange, type SuitLengthConstraint,
          type BiddingSystem, type HandShapeConstraint, type AuctionEvalContext, type RuleEvalContext,
          type CallRefinementResult, type CallCategory,
-         type SandwichInterference, type SandwichResponseKind, type AppliesWhenResult, type CallEvidence, type BidStage, type ResponderCallContext, oneNtResponseHcpShift }
+         type SandwichInterference, type SandwichResponseKind, type SandwichOpenerRebidKind, type AppliesWhenResult, type CallEvidence, type BidStage, type ResponderCallContext, oneNtResponseHcpShift }
   from './bidding-types';
 import { getHandFacts, type Board, type HandFacts, type Suit, type Seat } from './cards';
 import { auctionIsComplete, getNextBiddingRuleStage, getNextSeat, getOpeningCallInfo,
@@ -165,6 +165,10 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
   if (context.stage === 'sandwichOvercalling') {
     // Every initial sandwich Pass is a fallback; the matched scope boundaries are
     // specifically for this auction. No rule IDs or ordering are needed to reconcile them.
+    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
+  }
+  if (context.stage === 'sandwichAdvancing' && getSandwichInterference(context, system) === 'suitOvercall') {
+    // Only natural suit advances have ordinary fallback Passes; takeout and NT advances differ.
     ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
   }
   if (context.stage === 'openerRebid' &&
@@ -1541,6 +1545,11 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
     if (ruleContext.sandwichResponseGameForcing !== undefined &&
         info.categories.includes('gameForcing') !== ruleContext.sandwichResponseGameForcing) return false;
   }
+  if (ruleContext.sandwichOpenerRebidKind !== undefined) {
+    const kinds = ruleContext.sandwichOpenerRebidKind;
+    const actual = getOpenerRebidKindForSandwichAdvance(evalContext, system);
+    if (actual === null || (Array.isArray(kinds) ? !kinds.includes(actual) : actual !== kinds)) return false;
+  }
   if (ruleContext.partnerNaturalOneNt === true) {
     return matchesPartnerNaturalOneNt(evalContext);
   }
@@ -1659,6 +1668,27 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
   }
 
   return true;
+}
+
+/// Interpret opener's actual second call for the subsequent sandwich advancer.
+/// The shorter public prefix prevents recursion into the current advancing turn.
+/// A legal but unsupported or ambiguous bid is not assumed to be natural.
+export function getOpenerRebidKindForSandwichAdvance (context: AuctionEvalContext,
+    system: BiddingSystem): SandwichOpenerRebidKind | null {
+  const opening = getOpeningCallInfo(context.dealer, context.auction);
+  if (context.stage !== 'sandwichAdvancing' || opening === null ||
+      context.auction.length !== opening.index + 5) return null;
+  const index = opening.index + 4;
+  const call = context.auction[index];
+  if (call === undefined) return null;
+  if (call === 'Pass') return 'pass';
+  const bid = parseSuitBid(call);
+  if (bid === null) return 'other';
+  const meaning = getCallPublicMeaning(call,
+    makeAuctionPublicContext(context.dealer, context.auction.slice(0, index), system), system);
+  if (meaning.status !== 'known' || !meaning.categories.includes('natural') ||
+      meaning.categories.includes('conventional')) return 'other';
+  return bid.strain === 'NT' ? 'naturalNotrump' : 'naturalSuit';
 }
 
 /// Classify the actual fourth-seat call by public auction facts, independent of hand eligibility.

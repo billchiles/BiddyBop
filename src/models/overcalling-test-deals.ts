@@ -117,8 +117,8 @@ export const SIMPLE_OVERCALL_TEST_DEALS: RuleTestDeal[] = [
     rejectedOvercallCalls: ['1S', '2D', 'Double', '1NT'],
   },
   {
-    description: 'Good six-card diamonds with 11 HCP: economical 2D after both opponents bid.',
-    dealer: 'N', practiceAuction: ['1C', 'Pass', '1H', '2D'],
+    description: 'Good six-card diamonds with 11 HCP: economical 2D; opener raises hearts and East competes to 3D with three diamonds and eight shortage points.',
+    dealer: 'N', practiceAuction: ['1C', 'Pass', '1H', '2D', '2H', '3D'],
     north: { S: 'KQ5', H: 'KJ62', D: 'A96', C: 'T85' },
     east: { S: 'A8432', H: '94', D: '853', C: 'QJ7' },
     south: { S: 'T9', H: 'QT873', D: '7', C: 'AK642' },
@@ -126,6 +126,8 @@ export const SIMPLE_OVERCALL_TEST_DEALS: RuleTestDeal[] = [
     expectedOvercallCalls: [
       { call: '2D', ruleIds: ['sandwich-overcall-simple-suit-at-two-level'] },
     ],
+    expectedOpenerRebidCalls: [{ call: '2H', ruleIds: ['opener-rebid-simple-raise-after-minor-one-level-new-suit'] }],
+    expectedAdvanceCalls: [{ call: '3D', ruleIds: ['advance-sandwich-suit-competitive-raise-to-three'] }],
     rejectedOvercallCalls: ['1S', 'Double', '1NT', 'Pass'],
   },
   {

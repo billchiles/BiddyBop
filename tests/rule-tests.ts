@@ -7,7 +7,7 @@ import { compareSuitBids, getAdvancerCallKindForOpenerRebid, getNextBiddingRuleS
          getDirectInterference, getPartnerOneNtSuitInterference,
          getRecordedPracticeCorrection, getNextSeat, getSeatForCallIndex, isPracticeSequenceComplete, isCallAvailableInAuction, auctionIsComplete, parseSuitBid, responseJump }
   from '../src/models/auction';
-import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getRulesForCurrentContext, getBiddingTurnStatus, getUnmodeledContinuationForce, getUnfulfilledGameForceAtAuctionEnd,
+import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getOpenerRebidKindForSandwichAdvance, getRulesForCurrentContext, getBiddingTurnStatus, getUnmodeledContinuationForce, getUnfulfilledGameForceAtAuctionEnd,
          getUnfulfilledForceAtAuctionEnd, normalizeCallInput,
          type CandidateCallMatch } from '../src/models/biddingEvaluation';
 import { getHandFacts, makeRuleTestBoard, type Suit, type Board } from '../src/models/cards';
@@ -143,6 +143,7 @@ function runAllRuleTests (): void {
     runSandwichHigherResponseTests,
     runSandwichOpenerOneLevelNewSuitTests,
     runSandwichRemainingOpenerTests,
+    runSandwichSuitAdvanceTests,
     runCompetitionBoundaryTests,
     runResponderInterferenceScopeBoundaryTests,
     runCompetitiveOpenerRebidBoundaryTests,
@@ -514,6 +515,7 @@ function runSandwichInfrastructureTests (): number {
         if (test.stage !== null && (test.stage.startsWith('sandwich') || test.interference !== 'none')) {
           const result = getRulesForCurrentContext({ ...board, dealer }, test.auction, system);
           const responseKind = getSandwichResponseInfo(context, system)?.kind;
+          const advance = test.stage === 'sandwichAdvancing' && test.interference === 'suitOvercall';
           const initial = test.stage === 'sandwichOvercalling' && responseKind !== undefined;
           const responseInfo = getSandwichResponseInfo(context, system);
           const opener = test.stage === 'openerRebid' && responseKind !== undefined &&
@@ -524,6 +526,8 @@ function runSandwichInfrastructureTests (): number {
               const kinds = rule.auctionContext?.sandwichResponseKind;
               const kindMatches = responseKind !== undefined &&
                 (Array.isArray(kinds) ? kinds.includes(responseKind) : kinds === responseKind);
+              if (advance) return rule.auctionContext?.stage !== 'sandwichAdvancing' ||
+                rule.auctionContext.sandwichInterference !== 'suitOvercall';
               if (initial) return !kindMatches || rule.auctionContext?.stage !== 'sandwichOvercalling';
               if (opener && rule.auctionContext?.stage === 'openerRebid') {
                 const interference = rule.auctionContext.sandwichInterference;
@@ -535,7 +539,7 @@ function runSandwichInfrastructureTests (): number {
               }
               return true;
             }) ||
-              (!initial && !opener && result.applicableRules.length !== 0)) {
+              (!initial && !opener && !advance && result.applicableRules.length !== 0)) {
             failures++;
             console.error(`FAIL existing rule leaked into sandwich context ${test.auction.join(' ')}.`);
           }
@@ -1386,6 +1390,166 @@ function runSandwichRemainingOpenerTests (): number {
   check(getUnmodeledContinuationForce('N', [...standard, '2S', 'Pass'], gameForcing)?.kind === 'gameForce', '2/1 shape rebid preserves game force');
   console.log(`${failures} ***FAILURES***. Remaining sandwich opener rebids: ${entries.length} public inventories, ` +
     `${cases.length} threshold hands, private-hand invariance, and force checks.`);
+  return failures;
+}
+
+
+//// Natural sandwich suit advances
+
+/// Check the public inventory independently of hand suitability, and then use complete
+/// threshold boards to test the actual advancing hand without requiring synthetic setup bids
+/// to qualify. Authored practice auctions separately validate every preceding call.
+function runSandwichSuitAdvanceTests (): number {
+  let failures = 0;
+  const check = (condition: boolean, message: string) => {
+    if (!condition) { failures++; console.error(`FAIL sandwich suit advance: ${message}`); }
+  };
+  const entries: [string, string, 'pass' | 'naturalSuit' | 'naturalNotrump' | 'other', Partial<BiddingSystem>?][] = [
+    ['1C Pass 1D 1H Pass', 'Pass 1S 1NT 2H', 'pass'],
+    ['1C Pass 1D 1S Pass', 'Pass 1NT 2H 2S', 'pass'],
+    ['1C Pass 1H 1S Pass', 'Pass 1NT 2D 2S', 'pass'],
+    ['1C Pass 1H 1S 1NT', 'Pass 2D 2S', 'naturalNotrump'],
+    ['1C Pass 1H 1S 2C', 'Pass 2D 2S', 'naturalSuit'],
+    ['1C Pass 1H 1S 2D', 'Pass 2S', 'naturalSuit'],
+    ['1C Pass 1H 1S 3H', 'Pass 3S', 'naturalSuit'],
+    ['1C Pass 1H 1S 2S', '', 'other'],
+    ['1C Pass 1H 1S Double', '', 'other'],
+    ['1C Pass 1H 2D Pass', 'Pass 2S 3D', 'pass'],
+    ['1C Pass 1S 2D 3C', 'Pass 3D', 'naturalSuit'],
+    ['1D Pass 1S 2C Pass', 'Pass 2H 3C', 'pass'],
+    ['1H Pass 1NT 2D Pass', 'Pass 2S 3D 3NT', 'pass'],
+    ['1H Pass 1NT 2D 2S', 'Pass 3D 3NT', 'naturalSuit', { majorOneNtResponse: 'forcing' }],
+    ['1C Pass 1NT 2H 2S', 'Pass 3H 3NT', 'naturalSuit'],
+    ['1H Pass 2C 2S Pass', 'Pass 3S', 'pass', { twoLevelNewSuitResponse: 'standard' }],
+    ['1H Pass 2C 2S 3C', 'Pass 3S', 'naturalSuit', { twoLevelNewSuitResponse: 'standard' }],
+    ['1H Pass 2C 2S 3C', '', 'naturalSuit', { twoLevelNewSuitResponse: 'twoOverOne' }],
+    ['1H Pass 2H 2S Pass', 'Pass 3S', 'pass'],
+    ['1H Pass 2H 2S 3H', 'Pass 3S', 'naturalSuit'],
+    ['1H Pass 2H 2S 4H', 'Pass', 'naturalSuit'],
+    ['1S Pass 2S 3H Pass', 'Pass', 'pass'],
+    ['1D Pass 2H 2S Pass', 'Pass 3S', 'pass', { jumpShift: 'weak' }],
+    ['1D Pass 2H 2S Pass', '', 'pass', { jumpShift: 'strong' }],
+    ['1C Pass 3C 3D Pass', 'Pass', 'pass'],
+    ['1C Pass 2NT 3S Pass', 'Pass', 'pass'],
+    ['1C Pass 1H Double Pass', '', 'pass'],
+    ['1C Pass 1H 1NT Pass', '', 'pass'],
+    ['Pass Pass 1C Pass 1H 1S Pass', 'Pass 1NT 2D 2S', 'pass'],
+  ];
+  const universe: Call[] = ['Pass', 'Double', 'Redouble', ...Array.from({ length: 7 }, (_, i) =>
+    ['C', 'D', 'H', 'S', 'NT'].map((strain) => `${i + 1}${strain}` as SuitBid)).flat()];
+  for (const [entry, expected, openerKind, settings] of entries) {
+    const auction = entry.split(' ') as Call[];
+    const wanted = expected === '' ? [] : expected.split(' ');
+    for (const dont of [true, false]) {
+      const system = { ...defaultBiddingSystem, ...settings, dont };
+      const context = makeAuctionPublicContext('N', auction, system);
+      check(context.stage === 'sandwichAdvancing' &&
+        getOpenerRebidKindForSandwichAdvance(context, system) === openerKind, `${entry}: physical/public opener action`);
+      for (const call of universe) {
+        const meaning = getCallPublicMeaning(call, context, system);
+        const categories = call === 'Pass' ? ['signoff'] : call === '3NT' ? ['natural', 'signoff'] : ['natural'];
+        check(wanted.includes(call) ? meaning.status === 'known' &&
+          JSON.stringify([...meaning.categories].sort()) === JSON.stringify(categories) : meaning.status === 'unknown',
+          `${entry} -> ${call}: public inventory`);
+      }
+    }
+  }
+  const source = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = [source.deal.N, source.deal.E, source.deal.S, source.deal.W].flatMap((hand) => hand.cards);
+  const makeBoard = (east: Record<Suit, string>, reverse = false): Board => {
+    const cards = deck.filter((card) => east[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !east[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid sandwich advance threshold hand');
+    if (reverse) remaining.reverse();
+    return { dealer: 'N', deal: { E: { cards }, N: { cards: remaining.slice(0, 13) },
+      S: { cards: remaining.slice(13, 26) }, W: { cards: remaining.slice(26) } } };
+  };
+  const quiet = '1C Pass 1H 1S Pass';
+  const contested = '1C Pass 1H 1S 3H';
+  const b = '1H Pass 2C 2S Pass';
+  const d = '1H Pass 2H 2S Pass';
+  const nt = '1H Pass 1NT 2D Pass';
+  const cases: { name: string; entry: string; east: Record<Suit, string>; call: Call; qualifies: boolean;
+                 settings?: Partial<BiddingSystem>; boundary?: boolean; fit?: [number, number] }[] = [
+    { name: 'ordinary three-card minimum', entry: quiet, east: { S: '843', H: '84', D: 'A762', C: 'J932' }, call: '2S', qualifies: true, fit: [5, 8] },
+    { name: 'ordinary below minimum', entry: quiet, east: { S: '843', H: '84', D: 'A762', C: 'T932' }, call: '2S', qualifies: false },
+    { name: 'ordinary maximum', entry: quiet, east: { S: '843', H: '84', D: 'AK62', C: 'Q932' }, call: '2S', qualifies: true },
+    { name: 'ordinary above maximum', entry: quiet, east: { S: '843', H: '84', D: 'AK62', C: 'K932' }, call: '2S', qualifies: false, boundary: true },
+    { name: 'two-card insufficient fit', entry: quiet, east: { S: '84', H: '843', D: 'A762', C: 'K932' }, call: '2S', qualifies: false },
+    { name: 'no voluntary jump raise', entry: quiet, east: { S: 'T843', H: '84', D: 'A762', C: 'J93' }, call: '3S', qualifies: false },
+    { name: 'four-card competition six points', entry: contested, east: { S: 'T843', H: '84', D: 'A762', C: 'J93' }, call: '3S', qualifies: true, fit: [5, 9] },
+    { name: 'three-card competition eight points', entry: contested, east: { S: '843', H: '84', D: 'AQ62', C: 'J932' }, call: '3S', qualifies: true, fit: [5, 8] },
+    { name: 'three-card competition seven points', entry: contested, east: { S: '843', H: '84', D: 'AQ62', C: 'T932' }, call: '3S', qualifies: false },
+    { name: 'C competitive three support eight points', entry: '1H Pass 1NT 2D 2S', east: { S: 'AQ62', H: '84', D: '843', C: 'J932' }, call: '3D', qualifies: true, fit: [5, 8] },
+    { name: 'C competitive three support seven points', entry: '1H Pass 1NT 2D 2S', east: { S: 'AQ62', H: '84', D: '843', C: 'T932' }, call: '3D', qualifies: false },
+    { name: 'C competitive four support six points', entry: '1H Pass 1NT 2D 2S', east: { S: 'A762', H: '84', D: 'T843', C: 'J93' }, call: '3D', qualifies: true, fit: [5, 9] },
+    { name: 'B ordinary three support', entry: b, east: { S: '843', H: '84', D: 'AQ62', C: 'T932' }, call: '3S', qualifies: true, fit: [5, 8] },
+    { name: 'B competing three support', entry: '1H Pass 2C 2S 3C', east: { S: '843', H: '84', D: 'AQ62', C: 'T932' }, call: '3S', qualifies: false },
+    { name: 'B competing four support', entry: '1H Pass 2C 2S 3C', east: { S: '8432', H: '84', D: 'A762', C: 'Q93' }, call: '3S', qualifies: true, fit: [5, 9] },
+    { name: 'D requires four trumps', entry: d, east: { S: '843', H: '84', D: 'AQ62', C: 'T932' }, call: '3S', qualifies: false },
+    { name: 'D four trumps six points', entry: d, east: { S: 'T843', H: '84', D: 'A762', C: 'J93' }, call: '3S', qualifies: false },
+    { name: 'D four trumps seven points', entry: d, east: { S: '8432', H: '84', D: 'A762', C: 'Q93' }, call: '3S', qualifies: true, fit: [5, 9] },
+    { name: 'D no automatic game promotion', entry: '1H Pass 2H 2S 4H', east: { S: '8432', H: '84', D: 'A762', C: 'Q93' }, call: '4S', qualifies: false, boundary: true },
+    { name: 'E promises six', entry: '1D Pass 2H 2S Pass', east: { S: '843', H: '84', D: 'AQ62', C: 'T932' }, call: '3S', qualifies: true, fit: [6, 9], settings: { jumpShift: 'weak' } },
+    { name: 'A economical new suit exact ten', entry: '1H Pass 1S 2C Pass', east: { S: 'A62', H: '987', D: 'QJT972', C: 'K' }, call: '2D', qualifies: true },
+    { name: 'A economical new suit nine', entry: '1H Pass 1S 2C Pass', east: { S: 'A62', H: '987', D: 'QJT972', C: 'Q' }, call: '2D', qualifies: false },
+    { name: 'new suit five cards', entry: '1H Pass 1S 2C Pass', east: { S: 'A62', H: '987', D: 'QJT97', C: 'K3' }, call: '2D', qualifies: false },
+    { name: 'new suit weak quality', entry: '1H Pass 1S 2C Pass', east: { S: 'AK2', H: 'Q87', D: 'J98762', C: 'K' }, call: '2D', qualifies: false },
+    { name: 'unsupported three-level independent suit', entry: '1C Pass 1S 2D 3C', east: { S: '84', H: 'AKQ876', D: '84', C: 'K93' }, call: '3H', qualifies: false, boundary: true },
+    { name: 'two-level side suit displaced to three', entry: '1C Pass 1H 1S 3H', east: { S: '84', H: '84', D: 'AKT876', C: 'K93' }, call: '3D', qualifies: false, boundary: true },
+    { name: 'A 1NT minimum', entry: quiet, east: { S: '84', H: 'K82', D: 'Q762', C: 'K932' }, call: '1NT', qualifies: true },
+    { name: 'A 1NT below minimum', entry: quiet, east: { S: '84', H: 'K82', D: 'J762', C: 'K932' }, call: '1NT', qualifies: false },
+    { name: 'A 1NT maximum', entry: quiet, east: { S: '84', H: 'KJ2', D: 'A762', C: 'K932' }, call: '1NT', qualifies: true },
+    { name: 'A 1NT above maximum', entry: quiet, east: { S: '84', H: 'KQ2', D: 'A762', C: 'K932' }, call: '1NT', qualifies: false, boundary: true },
+    { name: 'A 1NT missing heart stopper', entry: quiet, east: { S: '84', H: '842', D: 'AK62', C: 'Q932' }, call: '1NT', qualifies: false },
+    { name: 'A 1NT missing club stopper', entry: quiet, east: { S: '84', H: 'KJ2', D: 'AQ62', C: '9832' }, call: '1NT', qualifies: false },
+    { name: 'A 1NT and fit both qualify', entry: quiet, east: { S: '843', H: 'K82', D: 'Q762', C: 'K93' }, call: '1NT', qualifies: true },
+    { name: 'C natural game', entry: '1H Pass 1NT 2S Pass', east: { S: '54', H: 'K83', D: 'AKJ2', C: 'QJ82' }, call: '3NT', qualifies: true },
+    { name: 'C natural game below minimum', entry: '1H Pass 1NT 2S Pass', east: { S: '54', H: 'K83', D: 'AKT2', C: 'QJ82' }, call: '3NT', qualifies: false, boundary: true },
+    { name: 'C game both actual opposing suits stopped', entry: '1H Pass 1NT 2D 2S', east: { S: 'QJ83', H: 'K83', D: 'AKJ2', C: '82' }, call: '3NT', qualifies: true },
+    { name: 'C game missing second-suit stopper', entry: '1H Pass 1NT 2D 2S', east: { S: '9873', H: 'KQ3', D: 'AKJ2', C: 'J2' }, call: '3NT', qualifies: false },
+    { name: 'no ten-HCP ceiling on Pass', entry: quiet, east: { S: '84', H: 'AKJ82', D: 'QJ6', C: '932' }, call: 'Pass', qualifies: true, boundary: false },
+    { name: 'unknown opener action boundary', entry: '1C Pass 1H 1S Double', east: { S: '843', H: '842', D: '8762', C: '932' }, call: 'Pass', qualifies: false, boundary: true },
+  ];
+  for (const test of cases) {
+    const auction = test.entry.split(' ') as Call[];
+    const system = { ...defaultBiddingSystem, ...test.settings };
+    const board = makeBoard(test.east);
+    const result = getRulesForCurrentContext(board, auction, system);
+    const supported = getApplicableCandidateCalls(result);
+    check(supported.some((item) => item.call === test.call) === test.qualifies, test.name);
+    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.east, true), auction, system)),
+      `${test.name}: private earlier-hand invariance`);
+    if (test.boundary !== undefined) check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary') === test.boundary,
+      `${test.name}: judgment boundary`);
+    if (test.fit !== undefined) {
+      const candidate = result.ruleDiagnostics.flatMap(({ candidates }) => candidates)
+        .find((item) => item.call === test.call && item.ruleApplies);
+      const fit = candidate?.callEvidence?.requirements?.find((item) => item.kind === 'guaranteedFit');
+      check(fit?.kind === 'guaranteedFit' && fit.partnerMinimum === test.fit[0] && fit.combinedMinimum === test.fit[1],
+        `${test.name}: public guaranteed fit`);
+    }
+    check(!supported.some((item) => item.call !== 'Pass') || !supported.some((item) => item.call === 'Pass'),
+      `${test.name}: fallback suppression`);
+    check(supported.length === 0 || !result.applicableRules.some((rule) => rule.kind === 'scopeBoundary'),
+      `${test.name}: boundary suppression`);
+    if (test.name === 'A 1NT and fit both qualify') check(supported.some((item) => item.call === '2S'), 'fit is independent of NT');
+  }
+  const nonforcing: Call[] = ['1H', 'Pass', '1S', '2C', 'Pass', '2D', 'Pass'];
+  check(getUnmodeledContinuationForce('N', nonforcing, defaultBiddingSystem) === null, 'sandwich new-suit advance is nonforcing');
+  const reverse: Call[] = ['1C', 'Pass', '1H', '1S', '2D', '2S'];
+  check(getUnmodeledContinuationForce('N', reverse, defaultBiddingSystem) === null, 'natural advance interrupts opener reverse force');
+  const practice = RULE_TEST_DEAL_BUCKETS.flatMap((bucket) => bucket.deals).filter((deal) =>
+    deal.expectedAdvanceCalls?.some(({ ruleIds }) => ruleIds.some((id) => id.startsWith('advance-sandwich-suit-'))));
+  for (const deal of practice) {
+    const board = makeRuleTestBoard(deal).board;
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, call] of deal.practiceAuction.entries()) check(
+      getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), system))
+        .some((item) => item.call === call), `practice ${deal.description}: ${index} ${call}`);
+  }
+  console.log(`${failures} ***FAILURES***. Natural sandwich suit advances: ${entries.length} public inventories, ` +
+    `${cases.length} threshold hands, ${practice.length} complete practice setups, and force checks.`);
   return failures;
 }
 

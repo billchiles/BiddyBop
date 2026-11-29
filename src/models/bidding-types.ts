@@ -310,6 +310,10 @@ export type SandwichResponseKind = 'naturalOneLevelNewSuit' | 'naturalNonjumpTwo
   'naturalSimpleRaise' | 'naturalInvitation' | 'naturalWeakJumpShift' |
   'higherGameForcingResponse' | 'naturalGamePlacement' | 'otherResponse';
 
+/// Opener's second call, classified only as needed for sandwich advancing.
+/// Other includes artificial, unknown and ambiguous public meanings.
+export type SandwichOpenerRebidKind = 'pass' | 'naturalSuit' | 'naturalNotrump' | 'other';
+
 /// AuctionContext decides whether a rule belongs to the current auction, not whether the hand qualifies or which call wins.
 export interface AuctionContext {
   // stage selects the bidding phase in which the rule can apply.
@@ -343,6 +347,8 @@ export interface AuctionContext {
   sandwichResponseKind?: SandwichResponseKind | SandwichResponseKind[];
   // Requires a known public response with (true) or without (false) an established game force.
   sandwichResponseGameForcing?: boolean;
+  // At sandwich advancing, constrain the public meaning of opener's actual second call.
+  sandwichOpenerRebidKind?: SandwichOpenerRebidKind | SandwichOpenerRebidKind[];
   // Ordinary opener-rebid rules must opt in before they can be reused after opponent interference.
   // Explicit competitive opener-rebid rules instead declare their interference context directly.
   openerRebidAfterInterference?: boolean;
@@ -459,6 +465,9 @@ export interface CallEvidence {
     // Suit and actual are absent for an unresolved target or a failed either-suit test.
     // For category tests, testedLengths retains both measured suits.
     | { kind: 'partnerSupport'; suit?: Suit; actual?: number; min?: number; max?: number; passed: boolean }
+    // Guaranteed fit uses only the acting hand and partner's public minimum, not partner's actual cards.
+    | { kind: 'guaranteedFit'; suit: Suit; ownLength: number; partnerMinimum: number;
+        combinedMinimum: number; required: number; passed: boolean }
     | { kind: 'suitLength'; suit?: Suit; suitGroup?: 'major' | 'minor';
         testedLengths?: { suit: Suit; actual: number }[];
         actual?: number; exact?: number; min?: number; max?: number; passed: boolean }
