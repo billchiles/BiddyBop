@@ -808,6 +808,15 @@ export interface CallEvidence {
     featureSuit: Suit | null;
     featureHonor: 'A' | 'K' | null;
   };
+  // Actual fourth-seat competition for the reviewed opener continuations after 1NT,
+  // two-level responses and higher responses. Lengths and HCP are observations only.
+  openerSandwichContinuation?: {
+    action: Call;
+    response: Call;
+    openingSuit: Suit;
+    lengths: HandFacts['lengths'];
+    hcp: number;
+  };
   // First rebid after a one-level suit opening and a 1NT response. The evaluator
   // records auction and hand facts; rule-specific tested thresholds remain in requirements.
   openerOneNtRebid?: {

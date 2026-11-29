@@ -168,11 +168,13 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
     ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
   }
   if (context.stage === 'openerRebid' &&
-      getSandwichCallForOpenerRebid(context.dealer, context.auction) !== null &&
-      getSandwichResponseInfo(context, system)?.kind === 'naturalOneLevelNewSuit') {
+      getSandwichCallForOpenerRebid(context.dealer, context.auction) !== null) {
+    const response = getSandwichResponseInfo(context, system);
     const interference = getSandwichInterference(context, system);
-    // All modeled opener Passes in this interrupted one-round-force context are fallbacks.
-    if (interference === 'suitOvercall' || interference === 'takeoutDouble' || interference === 'ntOvercall') {
+    // Every modeled Pass in these reviewed competitive opener contexts is a fallback.
+    // Quiet signoffs and invitation decisions retain their own independent semantics.
+    if (response !== null && !response.categories.includes('gameForcing') &&
+        (interference === 'suitOvercall' || interference === 'takeoutDouble' || interference === 'ntOvercall')) {
       ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
     }
   }
@@ -529,7 +531,8 @@ export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
     }
     const mechanicallyAvailable = rule.calls.filter((candidate) =>
       isCallAvailableInAuction(candidate, context.auction));
-    const available = filterReusedOpenerRebidPublicCalls(mechanicallyAvailable,
+    const available = filterReusedOpenerRebidPublicCalls(
+      filterOpenerGameForceCompetitionCalls(rule, mechanicallyAvailable, context, system),
       getReusedOpenerRebidOpponentSuits(rule, context, system));
     if (!available.includes(call)) continue;
     const derive = rule.deriveCallPublicMeaning;
@@ -647,6 +650,7 @@ function getRuleCalls (rule: BidRule, context: RuleEvalContext,
 /// second/help suit, and a natural notrump rebid requires a basic stopper in that suit.
 function filterReusedOpenerRebidCalls (rule: BidRule, calls: Call[],
                                        context: RuleEvalContext, system: BiddingSystem): Call[] {
+  calls = filterOpenerGameForceCompetitionCalls(rule, calls, context, system);
   const opponentSuits = getReusedOpenerRebidOpponentSuits(rule, context, system);
   if (opponentSuits.length === 0) {
     return calls;
@@ -655,6 +659,28 @@ function filterReusedOpenerRebidCalls (rule: BidRule, calls: Call[],
     const bid = parseSuitBid(call);
     return bid === null || bid.strain !== 'NT' ||
       opponentSuits.every((suit) => hasBasicSuitStopper(context, suit));
+  });
+}
+
+/// An unsupported intervention against a natural game force is not thereby a known
+/// natural overcall. Reuse only reviewed unchanged shape descriptions after Double or
+/// an economical side-suit contract through three; exclude its printed denomination
+/// conservatively. This is an auction-only guard shared by public and private evaluation.
+function filterOpenerGameForceCompetitionCalls (rule: BidRule, calls: Call[],
+    context: AuctionEvalContext, system: BiddingSystem): Call[] {
+  if (context.stage !== 'openerRebid' || rule.auctionContext?.openerRebidAfterInterference !== true) return calls;
+  const action = getSandwichCallForOpenerRebid(context.dealer, context.auction);
+  if (action === null || getSandwichInterference(context, system) !== 'other') return calls;
+  const info = getSandwichResponseInfo(context, system);
+  if (info === null || !info.categories.includes('gameForcing') ||
+      !info.categories.includes('natural') || info.categories.includes('conventional')) return [];
+  const bid = parseSuitBid(action);
+  if (action !== 'Double' && (bid === null || bid.strain === 'NT' || bid.level > 3 ||
+      bid.strain === info.opened.strain || bid.strain === info.responded.strain ||
+      cheapestBidInStrainAfter(info.responded, bid.strain) !== action)) return [];
+  return calls.filter((call) => {
+    const candidate = parseSuitBid(call);
+    return candidate !== null && candidate.strain !== 'NT' && candidate.strain !== bid?.strain;
   });
 }
 

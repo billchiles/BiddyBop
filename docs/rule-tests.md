@@ -122,6 +122,14 @@ substantive competition. Thirteen complete practice auctions in the existing ope
 interference bucket validate all preceding calls, including the original 1C–P–1H–1S–2H deal
 and the independent repeat/second-suit alternatives.
 
+Remaining sandwich opener rebids have 35 independent public-call inventories under both
+DONT settings and 16 focused threshold hands. Check real versus implied stoppers, voluntary
+versus displaced repeats, guaranteed nine-card minor fits, Standard reverse versus 2/1
+shape-first second suits, game-force preservation, and fallback/boundary suppression. Twenty-six
+complete practice auctions in the existing opener-after-interference bucket validate every
+preceding call. Unsupported initial interference against an established game force is tested
+with focused legal contexts, not by inventing a supported West overcall practice expectation.
+
 Seven `overcall-simple` practice deals fix North's opening hand and East's overcall hand,
 with North dealer. The 15-HCP seven-diamond regression deal establishes that 17 HCP is the maximum
 for simple suit overcalls even when length-adjusted points exceed 17, while 18+ HCP hands are
