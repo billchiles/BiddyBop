@@ -130,6 +130,17 @@ complete practice auctions in the existing opener-after-interference bucket vali
 preceding call. Unsupported initial interference against an established game force is tested
 with focused legal contexts, not by inventing a supported West overcall practice expectation.
 
+Natural sandwich suit advances have 29 independent public-call inventories under both
+DONT settings and 39 focused threshold hands. Verify actual opener-rebid classification,
+ordinary versus displaced economical raises, different A/C/B/D/E support requirements,
+public five- versus six-card promises and guaranteed fit, nonforcing independent new suits,
+all actual opposing stoppers, competing fit/NT alternatives, fallback Pass without a fixed
+HCP ceiling, and judgment boundaries rather than unmodeled level promotions. Verify both
+positive and forbidden calls, private-hand redistribution invariance and historical-force
+isolation. Fourteen complete practice auctions (six extended existing deals and eight new
+ones in existing topical buckets) validate every preceding call. The frozen replay retains
+its original inputs; no permanent wording snapshots or synthetic failed-setup practice deals.
+
 Seven `overcall-simple` practice deals fix North's opening hand and East's overcall hand,
 with North dealer. The 15-HCP seven-diamond regression deal establishes that 17 HCP is the maximum
 for simple suit overcalls even when length-adjusted points exceed 17, while 18+ HCP hands are

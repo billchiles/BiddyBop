@@ -1216,6 +1216,63 @@ no independent signoffs elsewhere change. Record the physical interference and e
 requirements in the existing evidence/explanation pipeline, without using an earlier bidder's
 private hand. Historical force tracking remains unchanged.
 
+### Sandwich advancer after a natural suit overcall
+
+At physical +5, partner's reviewed natural sandwich suit overcall is nonforcing. Advancer
+already passed directly over the opening; both opponents may have shown values. Use the
+actual latest contract and the publicly natural suits in the opening, response, and opener's
+second call, not a compact partnership auction or a private earlier hand. A physical Pass
+is distinct from a publicly natural suit/NT rebid; an unsupported, ambiguous or artificial
+opener action receives a scope boundary rather than an invented natural promise. The
+`SandwichOpenerRebidKind` matcher interprets opener's second call through the shorter public
+prefix. It is separate from the initial `SandwichResponseKind` and `SandwichInterference`.
+
+| Original response | Opener action / economical raise | Requirements |
+| --- | --- | --- |
+| One-level new suit | Pass or natural rebid; two-level raise | 3+ support, 6–10 shortage points |
+| One-level new suit or 1NT | Pass; three-level raise of two-level overcall | 3+ support, 7–10 shortage points |
+| One-level new suit or 1NT | Natural rebid; cheapest raise at three | 4+ support with 6–10 shortage points or exactly three with 8–10 |
+| Standard two-level new suit, natural invitation or weak jump shift | Pass; cheapest raise at three | 3+ support, 7–10 shortage points |
+| Same | Natural rebid; cheapest raise at three | 4+ support, 7–10 shortage points |
+| Simple raise | Pass or natural rebid; cheapest raise at three | 4+ support, 7–10 shortage points |
+
+All raises are natural and nonforcing, not invitations or voluntary weak jump raises.
+A simple raise of the opponents establishes a fit; require four trumps to guarantee at
+least nine in our partnership. The public minimum length of West's natural overcall is
+five in A/C and ordinary two-level B/D, six at three and after the selected higher
+responses (E). Guaranteed fit is the acting hand's support plus this public minimum;
+`guaranteedFitRequirement` records both lengths, combined minimum, required length and
+outcome. A qualifying actual six-card overcall need not publicly promise six if its
+agreement allows five. Do not infer partner's actual holding. Experienced players may
+compete lighter or defend depending on vulnerability and judgment.
+
+After the original one-level new-suit or natural 1NT response, an independent natural
+new-suit advance at the cheapest one or two requires 10+ HCP and a good six-card-or-longer
+suit, different from partner's and all opposing naturally named suits. It is nonforcing,
+unlike the selected direct two-level new-suit advance. An independent three-level new
+suit stays at a judgment boundary; its proposed 12-HCP good-six requirement cannot
+follow a qualifying initial direct Pass under our rules. Do not promote blocked bids.
+After a one-level sandwich overcall in A, natural 1NT requires 8–11 HCP, balanced shape
+and basic stoppers in both opposing suits. Retain a qualifying raise as an independent
+alternative and explain the fit preference. In C, natural 3NT game requires balanced
+14–17 HCP and stoppers in all opposing naturally named suits; a valid complete deal
+with an eight-card overcall, long-heart minimum opener and six-HCP responder illustrates
+this relatively rare treatment. A later natural second suit also needs stopping for NT.
+No routine NT invitations, independent side suits in B/D/E, strong-support cuebids,
+responsive Doubles, voluntary jump raises or automatic four-level raises.
+
+Fallback Pass has no fixed HCP cap. Without a qualifying constructive action, the
+judgment boundary covers 3+ support and 11+ shortage points; sound otherwise applicable
+fit support displaced to four or higher; a good six-card-or-longer unbid side suit with
+10+ HCP at the original one/two-level cost or 12+ at three or higher; or balanced stopped
+NT values at least 12 HCP opposite a one-level overcall or 11 opposite a two/three-level
+overcall. A blocked two-level side-suit action may also warrant judgment; do not promote
+it. These are scope indicators, not extra bids. A qualifying constructive action suppresses
+both the fallback Pass and judgment boundary; otherwise the boundary takes precedence over
+Pass. Suppression is specific to natural sandwich suit advances, not compulsory takeout
+or quiet natural NT conventions. Public call interpretation does not use the evaluated
+hand, and no direct rule, forcing meaning, or suppression changes.
+
 ## Responder after an opponent's natural suit overcall
 
 For one-level suit openings, `AuctionContext.interference` classifies the first opponent's

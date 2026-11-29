@@ -1,10 +1,10 @@
 /// Functions for advancer after partner's overcall or takeout double.
 
 import { type AppliesWhenResult, type Call, type CallEvidence, type CallRefinementResult,
-         type AuctionEvalContext, type RuleEvalContext } from './bidding-types';
+         type AuctionEvalContext, type RuleEvalContext, type SuitBid } from './bidding-types';
 import { cheapestBidInStrainAfter, getDirectInterference, getOpeningCallInfo,
-         parseSuitBid, isCallAvailableInAuction, type ParsedSuitBid } from './auction';
-import { getNegativeDoubleImpliedSuits, hasBasicSuitStopper } from './common-rule-helpers';
+         parseSuitBid, isCallAvailableInAuction, responseJump, type ParsedSuitBid } from './auction';
+import { getNegativeDoubleImpliedSuits, guaranteedFitRequirement, hasBasicSuitStopper } from './common-rule-helpers';
 import { getCardsForSuit, hasPreemptSuitQuality, SUITS, type Suit } from './cards';
 
 
@@ -223,6 +223,142 @@ function getIndependentSuitQuality(context: RuleEvalContext, suit: Suit):
 }
 
 
+//// Advances after a natural sandwich suit overcall
+
+/// A sandwich raise is always economical in partner's actual strain. The declaration's
+/// allowed levels and opener-rebid constraint distinguish ordinary and competitive raises.
+export function refineSandwichSuitAdvanceRaise (calls: Call[], context: AuctionEvalContext): CallRefinementResult {
+  const info = getNaturalSuitOvercallForSandwichAdvancer(context);
+  return { calls: info === null ? [] : calls.filter((call) =>
+    cheapestBidInStrainAfter(info.latestContract, info.overcall.strain) === call), telemetryLines: [] };
+}
+
+/// Evaluate the selected support/strength policy and the public minimum fit. The higher
+/// three-card floor applies only to a competitive A/C three-level raise.
+export function sandwichSuitAdvanceRaiseApplies (_call: Call, context: RuleEvalContext,
+    minSupport: number, minPoints: number, threeCardMinPoints = minPoints): AppliesWhenResult {
+  const info = getNaturalSuitOvercallForSandwichAdvancer(context);
+  if (info === null) return { success: false, telemetryLines: ['FAIL: missing sandwich suit advance context.'] };
+  const suit = info.overcall.strain as Suit;
+  const support = context.handFacts.lengths[suit];
+  const points = context.handFacts.totalPointsWShortage;
+  const minimum = support === 3 ? threeCardMinPoints : minPoints;
+  const fit = guaranteedFitRequirement(context, suit, info.partnerMinimum, minSupport + info.partnerMinimum);
+  const requirements: NonNullable<CallEvidence['requirements']> = [
+    { kind: 'partnerSupport', suit, actual: support, min: minSupport, passed: support >= minSupport },
+    { kind: 'totalPoints', actual: points, min: minimum, max: 10, valuation: 'shortage',
+      passed: points >= minimum && points <= 10 },
+    fit,
+  ];
+  return { success: requirements.every((check) => check.passed), callEvidence: { requirements },
+    telemetryLines: [`Sandwich raise: ${support} trumps, ${points} shortage points, guaranteed ${fit.combinedMinimum} trumps.`] };
+}
+
+/// The public new-suit meaning is independent of the acting hand. Exclude every naturally
+/// named opposing suit, including opener's subsequent natural second suit, and partner's suit.
+export function refineSandwichSuitAdvanceNewSuit (calls: Call[], context: AuctionEvalContext): CallRefinementResult {
+  const info = getNaturalSuitOvercallForSandwichAdvancer(context);
+  return { calls: info === null ? [] : calls.filter((call) =>
+    getAdvanceNewSuitCandidate(call, info.latestContract,
+      [...info.opposingSuits, info.overcall.strain])?.economical === true), telemetryLines: [] };
+}
+
+/// Unlike the direct two-/three-level advance, the sandwich new suit is nonforcing.
+export function sandwichSuitAdvanceNewSuitApplies (call: Call, context: RuleEvalContext): AppliesWhenResult {
+  const bid = parseSuitBid(call);
+  if (bid === null || bid.strain === 'NT') return { success: false, telemetryLines: [] };
+  const suit = bid.strain;
+  const length = context.handFacts.lengths[suit];
+  const hcp = context.handFacts.hcp;
+  const minimum = 10;
+  const good = hasPreemptSuitQuality(context.hand, suit);
+  const requirements: NonNullable<CallEvidence['requirements']> = [
+    { kind: 'hcp', actual: hcp, min: minimum, passed: hcp >= minimum },
+    { kind: 'suitLength', suit, actual: length, min: 6, passed: length >= 6 },
+    { kind: 'goodSuitQuality', suit, passed: good },
+  ];
+  return { success: requirements.every((check) => check.passed), callEvidence: { requirements,
+      advanceNewSuitQuality: { considered: [{ call, length, economical: true, qualityPassed: good,
+        ...getAdvancingSuitHonorEvidence(context, suit, true, good) }] } },
+    telemetryLines: [`Sandwich new suit: ${hcp} HCP, ${length} cards, good suit ${good}.`] };
+}
+
+/// Natural NT after the reviewed sandwich overcall and opener action must stop all opposing
+/// natural suits. A further natural NT call names no additional suit.
+export function sandwichSuitAdvanceNtApplies (call: Call, context: RuleEvalContext): AppliesWhenResult {
+  const info = getNaturalSuitOvercallForSandwichAdvancer(context);
+  if (info === null) return { success: false, telemetryLines: [] };
+  const range = call === '1NT' && info.overcall.level === 1 ? { min: 8, max: 11 } :
+    call === '3NT' && info.overcall.level === 2 ? { min: 14, max: 17 } : null;
+  return evaluateNaturalAdvanceNtRequirements(context, range, info.opposingSuits);
+}
+
+/// Do not turn a substantial unsupported hand into automatic Pass. These are scope
+/// indicators, not bids or a second evaluation of the constructive rules. A qualifying
+/// concrete action takes precedence over the boundary in cross-rule suppression.
+export function sandwichSuitAdvanceBoundary (context: RuleEvalContext): AppliesWhenResult {
+  const info = getNaturalSuitOvercallForSandwichAdvancer(context);
+  if (info === null) return { success: false, telemetryLines: [] };
+  const facts = context.handFacts;
+  const support = facts.lengths[info.overcall.strain as Suit];
+  const points = facts.totalPointsWShortage;
+  const cheapest = cheapestBidInStrainAfter(info.latestContract, info.overcall.strain);
+  const cheapestLevel = cheapest === null ? 8 : parseSuitBid(cheapest)!.level;
+  const strongSupport = support >= 3 && points >= 11;
+  // Displaced fit competition is substantial even when values are not invitational.
+  const lowerResponse = info.response.level === 1;
+  const opponentsRaised = info.response.strain === info.opening.strain && info.response.level === 2;
+  const minimumSupport = opponentsRaised || (!lowerResponse && info.openerAction !== 'Pass') ? 4 : 3;
+  const minimumPoints = lowerResponse && info.openerAction !== 'Pass' ? (support === 3 ? 8 : 6) : 7;
+  const displacedFit = cheapestLevel >= 4 && support >= minimumSupport && points >= minimumPoints;
+  const longSuit = SUITS.some((suit) => {
+    if (info.opposingSuits.includes(suit) || suit === info.overcall.strain) return false;
+    // Use the earlier economical cost as well: an otherwise sound ten-HCP side suit
+    // can be displaced beyond the selected two-level treatment by opener's actual rebid.
+    const originallyCheapest = cheapestBidInStrainAfter(info.overcall, suit);
+    const level = originallyCheapest === null ? 8 : parseSuitBid(originallyCheapest)!.level;
+    return facts.lengths[suit] >= 6 && hasPreemptSuitQuality(context.hand, suit) &&
+      facts.hcp >= (level <= 2 ? 10 : 12);
+  });
+  const strongNt = facts.balanced && facts.hcp >= (info.overcall.level === 1 ? 12 : 11) &&
+    info.opposingSuits.every((suit) => hasBasicSuitStopper(context, suit));
+  return { success: strongSupport || displacedFit || longSuit || strongNt,
+    telemetryLines: [`Unsupported competitive advance: strong support ${strongSupport}, displaced fit ${displacedFit}, ` +
+      `long suit ${longSuit}, strong stopped NT ${strongNt}.`] };
+}
+
+/// Extract the physical calls for already matched natural sandwich rules. The matcher
+/// establishes the initial public response/overcall and the opener-rebid meaning; this
+/// helper never assumes natural meaning for an unsupported or artificial call.
+/// The public minimum is six at three or following a selected higher response (weak
+/// jump shift or natural invitation); all other selected two-level bids may show five.
+function getNaturalSuitOvercallForSandwichAdvancer (context: AuctionEvalContext): {
+    opening: ParsedSuitBid; response: ParsedSuitBid; overcall: ParsedSuitBid; openerAction: Call;
+    latestContract: ParsedSuitBid; opposingSuits: Suit[]; partnerMinimum: number } | null {
+  const openingInfo = getOpeningCallInfo(context.dealer, context.auction);
+  if (context.stage !== 'sandwichAdvancing' || openingInfo === null ||
+      context.auction.length !== openingInfo.index + 5) return null;
+  const responseCall = context.auction[openingInfo.index + 2];
+  const overcallCall = context.auction[openingInfo.index + 3];
+  const openerAction = context.auction[openingInfo.index + 4];
+  const opening = parseSuitBid(openingInfo.call);
+  const response = responseCall === undefined ? null : parseSuitBid(responseCall);
+  const overcall = overcallCall === undefined ? null : parseSuitBid(overcallCall);
+  if (opening === null || opening.strain === 'NT' || response === null || overcall === null ||
+      overcall.strain === 'NT' || openerAction === undefined) return null;
+  const rebid = parseSuitBid(openerAction);
+  if (openerAction !== 'Pass' && rebid === null) return null;
+  const opposingSuits: Suit[] = [opening.strain];
+  for (const bid of [response, rebid]) {
+    if (bid !== null && bid.strain !== 'NT' && !opposingSuits.includes(bid.strain)) opposingSuits.push(bid.strain);
+  }
+  const higherResponse = responseJump(openingInfo.call, responseCall as SuitBid) > 0 ||
+    (response.strain === 'NT' && response.level === 2);
+  return { opening, response, overcall, openerAction, latestContract: rebid ?? overcall, opposingSuits,
+    partnerMinimum: overcall.level >= 3 || higherResponse ? 6 : 5 };
+}
+
+
 //// Advances after a natural one-level suit overcall
 
 /// Partner's natural suit overcall is not forcing.  With limited values and no
@@ -390,14 +526,21 @@ function evaluateNaturalNotrumpAdvance (call: Call, context: RuleEvalContext,
       call === '3NT' ? { min: 15, max: 18 } : null) :
     (call === '2NT' ? { min: 11, max: 13 } :
       call === '3NT' ? { min: 14, max: 17 } : null);
+  return evaluateNaturalAdvanceNtRequirements(context, range, [info.opening.strain as Suit]);
+}
+
+/// Share the actual HCP, balance and stopper tests between direct and sandwich NT advances.
+function evaluateNaturalAdvanceNtRequirements (context: RuleEvalContext,
+    range: { min: number; max: number } | null, stopperSuits: Suit[]): AppliesWhenResult {
   const hcp = context.handFacts.hcp;
   const balanced = context.handFacts.balanced;
-  const openingSuit = info.opening.strain as Suit;
-  const stopper = hasBasicSuitStopper(context, openingSuit);
+  const stoppers = stopperSuits.map((suit) => ({ kind: 'stopper' as const, suit,
+    passed: hasBasicSuitStopper(context, suit) }));
+  const stopper = stoppers.every((check) => check.passed);
   const strength = range !== null && hcp >= range.min && hcp <= range.max;
   const requirements: NonNullable<CallEvidence['requirements']> = [
     { kind: 'balanced', actual: balanced, passed: balanced },
-    { kind: 'stopper', suit: openingSuit, passed: stopper },
+    ...stoppers,
   ];
   if (range !== null) {
     requirements.unshift({ kind: 'hcp', actual: hcp, min: range.min,
@@ -406,7 +549,9 @@ function evaluateNaturalNotrumpAdvance (call: Call, context: RuleEvalContext,
   const success = strength && balanced && stopper;
   return { success, callEvidence: { requirements },
     telemetryLines: [success ? 'PASS: natural NT advance with range, shape, and stopper.' :
-      'FAIL: natural NT advance needs the proper HCP, balanced shape, and opening-suit stopper.'] };
+      stopperSuits.length === 1 ?
+        'FAIL: natural NT advance needs the proper HCP, balanced shape, and opening-suit stopper.' :
+        'FAIL: natural NT advance needs the proper HCP, balanced shape, and all opposing-suit stoppers.'] };
 }
 
 /// Advancer after a natural, non-jump suit overcall of the given level, with the

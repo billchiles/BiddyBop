@@ -1,6 +1,6 @@
 /// Shared Auction and Valuation Helpers: refiners, applicability checks, and related helpers.
 
-import { type AuctionEvalContext, type RuleEvalContext, type Call } from './bidding-types';
+import { type AuctionEvalContext, type RuleEvalContext, type CallEvidence, type Call } from './bidding-types';
 import { getCardsForSuit, SUITS, type Suit } from './cards';
 import { getOpeningCallInfo, getPartnerOpeningCall, getResponderCall, parseSuitBid, 
          type ParsedSuitBid } from './auction';
@@ -50,6 +50,17 @@ export function getOpenerOpeningBid (context: AuctionEvalContext): ParsedSuitBid
 export function getPartnerOpeningBid (context: AuctionEvalContext): ParsedSuitBid | null {
   const opening = getPartnerOpeningCall(context.dealer, context.auction, context.seat);
   return opening === null ? null : parseSuitBid(opening);
+}
+
+/// Record the guaranteed combined trump length from the bidder's cards and a reviewed
+/// public partner promise supplied by the caller. Never inspect the partner's hand.
+export function guaranteedFitRequirement (context: RuleEvalContext, suit: Suit,
+    partnerMinimum: number, required: number):
+    Extract<NonNullable<CallEvidence['requirements']>[number], { kind: 'guaranteedFit' }> {
+  const ownLength = context.handFacts.lengths[suit];
+  const combinedMinimum = ownLength + partnerMinimum;
+  return { kind: 'guaranteedFit', suit, ownLength, partnerMinimum, combinedMinimum, required,
+    passed: combinedMinimum >= required };
 }
 
 /// hasBasicSuitStopper uses one conservative, shared approximation for natural NT actions.
