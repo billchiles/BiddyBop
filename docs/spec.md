@@ -331,9 +331,11 @@ not exact wording.
 - `sandwichResponseKind` constrains the actual first response after a one-level suit opening
   and a physical opposing Pass. Unlike the structural `responderCall` constraint, it checks
   agreement-dependent public meaning: `naturalOneLevelNewSuit`, `naturalNonjumpTwoLevelNewSuit`, `naturalOneNt`,
-  `naturalSimpleRaise`, or `otherResponse` (including artificial higher responses). The kind
-  alone does not make an intervention permissible; public force and natural/artificial
-  distinctions still matter. Unknown or ambiguous responses do not enter a kind.
+  `naturalSimpleRaise`, `naturalInvitation`, `naturalWeakJumpShift`, `higherGameForcingResponse`,
+  `naturalGamePlacement`, or `otherResponse` (known but unsupported, currently direct Blackwood).
+  The constraint accepts one kind or an array. `sandwichResponseGameForcing` separately requires
+  a known public response with or without a game force; an unknown or ambiguous meaning does not
+  satisfy either condition. The kind alone does not make an intervention permissible.
   The matcher and `getSandwichInterference` share `getSandwichResponseInfo`, which interprets
   the actual response using the strictly shorter prefix and never the earlier bidder's hand.
   This is a rule-declaration constraint, not another stored auction state.
@@ -996,8 +998,11 @@ The economical suit calculation is shared by direct and sandwich natural overcal
 the differing hand-qualification policies remain separate. The shared natural NT
 check applies the appropriate HCP range and stopper requirements. Evidence retains
 actual honor quality, HCP, both stoppers or both unbid-suit lengths as appropriate.
-The initial sandwich rules are in `OvercallRules`; later sandwich continuations and
-initial actions after nonjump two-level new-suit and other responses are not yet taught.
+The initial sandwich rules are in `OvercallRules`; later sandwich continuations are not yet taught.
+At the initial sandwich stage every qualifying Pass is a fallback. Cross-rule evaluation suppresses
+Pass if any constructive candidate or judgment boundary qualifies, without recognizing individual
+rule IDs. A constructive candidate then suppresses the scope boundary. Neither rule declaration
+order nor candidate order affects this decision; other stages retain their selective suppressors.
 
 ### Initial sandwich competition after a natural 1NT response
 
@@ -1043,6 +1048,47 @@ Takeout Double: 0–2 opener suit, 3+ each of three unbid suits, 4+ unbid major;
 Actual legal takeout cost: after clubs all at two, hearts may force minors to three, spades all at three. Seven-card diamond minimum is not a maximum. No shape-breaking strong Double. Overlap example 12 HCP KQ975/4/AJ86/Q94 after 1H–P–2H qualifies 2S and Double; retain both. Eight HCP AKJ95/64/862/973 does not qualify and Pass supported.
 
 Fallback Pass qualifies through 17 HCP unless constructive competition or a judgment boundary applies. The scope boundary covers 18+ HCP or an exceptional five-card suit at an economical three level with the applicable strength and shortness but insufficient suit length. Constructive action suppresses both fallback Pass and boundary; otherwise the exceptional-hand boundary takes precedence over Pass.
+
+### Initial sandwich competition after a natural nonjump two-level new-suit response
+
+| Entry | Cheapest unbid natural suits |
+| --- | --- |
+| 1D–P–2C | 2H, 2S |
+| 1H–P–2C | 2D, 2S |
+| 1H–P–2D | 3C, 2S |
+| 1S–P–2C | 2D, 2H |
+| 1S–P–2D | 3C, 2H |
+| 1S–P–2H | 3C, 3D |
+
+Standard: normally 11+ HCP, one-round force, not GF. 1D–2C and 1S–2H normally show five cards, other natural two-level responses four, but newSuitThenRaise can use a three-card minor fallback; do not infer stronger public promise or private intended GF. 2/1 with unpassed responder: normally 13+ HCP and established GF, including 1D–2C under app agreement. Later West interference does not cancel historical GF. Standard immediate force may be interrupted.
+
+Standard natural intervention: economical two-level good 6+ with 13+ HCP or exceptional five with 16+ HCP; economical three-level good 6+ with 15+ HCP. Objective honor test; no additional subjective playing-strength evaluator. No positive Double, NT or established-GF natural intervention. Greater strength is appropriate against two opponents showing values. Ordinary fallback Pass and exceptional-hand boundaries are described below.
+
+### Initial sandwich competition after higher responses
+
+| Response | Public meaning | Selected West positive intervention |
+| --- | --- | --- |
+| 1m–3m | 11–12 HCP, 5+ C or 4+ D limit raise | Good 6+, 15+ HCP at economical three |
+| 1M–3M | 11–12 shortage points, 4+ support; existing exceptional 13-point/6+ fit path | Same |
+| 1m–2NT | Natural balanced 11–12 HCP, no four-card major, invitation | Same |
+| Weak single jump shift | Natural 4–7 HCP, 6+ suit, nonforcing | Good 6+, 12+ HCP at two or 15+ at three |
+| Strong single jump shift | Natural 17+ HCP good 5+, GF | Pass/boundary |
+| 1M–2NT Jacoby | Artificial 13+ shortage points, 4+ support, GF | Pass/boundary |
+| Enabled double-jump splinter | Artificial 13–15 shortage points, 4+ support, bid suit short, GF | Pass/boundary |
+| 1m–3NT | Natural balanced 13–15 HCP game placement | Pass/boundary |
+| 1M–3NT | Natural 13–15 HCP very flat, exactly three major support | Pass/boundary |
+| 1M–4M | Weak preemptive game raise, 5+ support, under 10 shortage points, not GF | Pass/boundary |
+
+Use objective good-suit test, no separate playing-strength evaluator. No positive Double, NT or four-/five-level competitive rules. 1C–3C leaves 3D/H/S; 1D–3D leaves 3H/S but clubs at four; 1H–3H leaves 3S only at three; 1S–3S no three-level intervention. Determine true jump distance rather than nominal response level (1D–2H leaves 2S; 1S–3D leaves 3H). Natural minor 2NT and artificial Jacoby 2NT differ; splinter denomination is short, not long. Historical GF after Jacoby/splinter/strong shift persists after intervention; natural game placement and artificial later Jacoby 3NT differ. Direct Blackwood is a known artificial, forcing but unsupported response, and always receives a scope boundary. Unknown or ambiguous public meanings remain unjudged, not fallback Pass.
+
+For known two-level new-suit and selected higher responses, ordinary fallback Pass has no fixed HCP maximum. Without a qualifying constructive call, the following objective indicators identify an exceptional hand requiring judgment:
+
+- At an economical two level, a good six-card or longer suit with 13+ HCP or exceptional five with 16+ HCP (including against a game force or when five cards fall short of the weak-jump-shift treatment).
+- At an economical three level, good six or longer or exceptional five with 15+ HCP.
+- When the cheapest legal call in a naturally unbid suit is at four or higher, good six or longer with 15+ HCP.
+- Concentrated defensive/lead-direction values: 13+ HCP and five or more cards meeting the exceptional honor standard in an opposing naturally named suit. A splinter's short suit does not count as a named natural suit.
+
+These are teaching-scope indicators, not positive penalty, lead-directing, sacrifice or advanced overcall recommendations. A qualifying constructive bid takes precedence over a judgment boundary and fallback Pass. With no qualifying bid or boundary, Pass is supported.
 
 ## Responder after an opponent's natural suit overcall
 

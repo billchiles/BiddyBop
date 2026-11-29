@@ -163,12 +163,9 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
       'overcall-pass-natural-vs-1nt');
   }
   if (context.stage === 'sandwichOvercalling') {
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
-      'sandwich-overcall-pass-after-one-level-new-suit');
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
-      'sandwich-overcall-pass-after-natural-1nt');
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
-      'sandwich-overcall-pass-after-simple-raise', 'sandwich-overcall-boundary-after-simple-raise');
+    // Every initial sandwich Pass is a fallback; the matched scope boundaries are
+    // specifically for this auction. No rule IDs or ordering are needed to reconcile them.
+    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
   }
   // When responding to a natural notrump opening, a preferred suit action makes direct Pass/notrump
   // only a fallback bid.  Derive partner's opening only for this response-stage behavior.
@@ -725,27 +722,31 @@ function evaluateCandidateCall (rule: BidRule, call: Call, context: RuleEvalCont
 /// A stage-specific Pass fallback must not compete with an already evaluated constructive call.
 /// This avoids duplicating the suit, support, and convention requirements in each Pass rule.
 function maybeSuppressPassWithoutOtherAction (ruleDiagnostics: RuleEvalResult[],
-                                              passRuleId: string, boundaryRuleId?: string): RuleEvalResult[] {
-  const passResult = ruleDiagnostics.find((result) =>
-    result.rule.id === passRuleId && result.ruleApplies);
-  if (passResult === undefined) return ruleDiagnostics;
+                                              passRuleId?: string): RuleEvalResult[] {
+  // Omit the ID only in the initial sandwich stage, where all Pass candidates are fallbacks.
+  const passResults = ruleDiagnostics.filter((result) => result.ruleApplies &&
+    (passRuleId === undefined ? result.candidates.some((candidate) =>
+      candidate.call === 'Pass' && candidate.ruleApplies) : result.rule.id === passRuleId));
+  if (passResults.length === 0) return ruleDiagnostics;
   const constructiveCallApplies = ruleDiagnostics.some((result) =>
     result.candidates.some((candidate) => candidate.ruleApplies && candidate.call !== 'Pass'));
   // A selected judgment boundary must also outrank the ordinary fallback Pass.
-  const boundaryApplies = boundaryRuleId !== undefined && ruleDiagnostics.some((result) =>
-    result.rule.id === boundaryRuleId && result.ruleApplies);
+  const boundaryApplies = passRuleId === undefined && ruleDiagnostics.some((result) =>
+    result.rule.kind === 'scopeBoundary' && result.ruleApplies);
   if (!constructiveCallApplies && !boundaryApplies) return ruleDiagnostics;
   const suppressionLine = constructiveCallApplies ?
     'SUPPRESSED: a constructive call qualifies instead of fallback Pass.' :
     'SUPPRESSED: the hand requires competitive judgment instead of fallback Pass.';
-  for (const candidate of passResult.candidates) {
-    if (candidate.ruleApplies) {
-      candidate.ruleApplies = false;
-      candidate.telemetryLines.push(suppressionLine);
+  for (const passResult of passResults) {
+    for (const candidate of passResult.candidates) {
+      if (candidate.call === 'Pass' && candidate.ruleApplies) {
+        candidate.ruleApplies = false;
+        candidate.telemetryLines.push(suppressionLine);
+      }
     }
+    passResult.ruleApplies = passResult.candidates.some((candidate) => candidate.ruleApplies);
+    passResult.telemetryLines.push(`  ${suppressionLine}`);
   }
-  passResult.ruleApplies = false;
-  passResult.telemetryLines.push(`  ${suppressionLine}`);
   return ruleDiagnostics;
 }
 
@@ -1487,9 +1488,15 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
     const actual = getSandwichInterference(evalContext, system);
     if (sandwich === 'present' ? actual === 'none' : actual !== sandwich) return false;
   }
-  if (ruleContext.sandwichResponseKind !== undefined &&
-      getSandwichResponseInfo(evalContext, system)?.kind !== ruleContext.sandwichResponseKind) {
-    return false;
+  if (ruleContext.sandwichResponseKind !== undefined || ruleContext.sandwichResponseGameForcing !== undefined) {
+    const info = getSandwichResponseInfo(evalContext, system);
+    if (info === null) return false;
+    const kinds = ruleContext.sandwichResponseKind;
+    if (kinds !== undefined && (Array.isArray(kinds) ? !kinds.includes(info.kind) : kinds !== info.kind)) {
+      return false;
+    }
+    if (ruleContext.sandwichResponseGameForcing !== undefined &&
+        info.categories.includes('gameForcing') !== ruleContext.sandwichResponseGameForcing) return false;
   }
   if (ruleContext.partnerNaturalOneNt === true) {
     return matchesPartnerNaturalOneNt(evalContext);
@@ -1628,7 +1635,7 @@ export function getSandwichInterference (context: AuctionEvalContext,
   const info = getSandwichResponseInfo(context, system);
   if (info === null || !info.categories.includes('natural') ||
       info.categories.includes('conventional') || info.categories.includes('gameForcing')) return 'other';
-  const { kind, categories, opened, responded, jump, newSuit } = info;
+  const { kind, opened, responded } = info;
   const twoLevelCompetition = kind === 'naturalOneLevelNewSuit' || kind === 'naturalOneNt';
   if (action === 'Double') return twoLevelCompetition || kind === 'naturalSimpleRaise'
     ? 'takeoutDouble' : 'other';
@@ -1638,12 +1645,9 @@ export function getSandwichInterference (context: AuctionEvalContext,
       bid.strain === responded.strain || cheapestBidInStrainAfter(responded, bid.strain) !== action) return 'other';
   if (twoLevelCompetition) return bid.level <= 2 ? 'suitOvercall' : 'other';
   if (kind === 'naturalNonjumpTwoLevelNewSuit' || kind === 'naturalSimpleRaise') return bid.level <= 3 ? 'suitOvercall' : 'other';
-  // E permits only the selected invitations and weak single jump shifts, at economical levels.
-  const invitation = categories.includes('invitational') &&
-    (responded.strain === opened.strain && responded.level === 3 ||
-     responded.strain === 'NT' && responded.level === 2 && ['C', 'D'].includes(opened.strain));
-  const weakShift = newSuit && jump === 1 && categories.includes('signoff');
-  return (invitation && bid.level === 3 || weakShift && bid.level <= 3) ? 'suitOvercall' : 'other';
+  // Only selected natural invitations and weak single jump shifts permit these interventions.
+  return (kind === 'naturalInvitation' && bid.level === 3 ||
+    kind === 'naturalWeakJumpShift' && bid.level <= 3) ? 'suitOvercall' : 'other';
 }
 
 /// Interpret responder's actual first contract against its shorter physical auction prefix.
@@ -1670,7 +1674,15 @@ export function getSandwichResponseInfo (context: AuctionEvalContext, system: Bi
     else if (newSuit && responded.level === 2 && jump === 0) kind = 'naturalNonjumpTwoLevelNewSuit';
     else if (response === '1NT') kind = 'naturalOneNt';
     else if (responded.strain === opened.strain && responded.level === 2) kind = 'naturalSimpleRaise';
+    else if (meaning.categories.includes('invitational') &&
+        (responded.strain === opened.strain && responded.level === 3 ||
+         response === '2NT' && (opened.strain === 'C' || opened.strain === 'D'))) kind = 'naturalInvitation';
+    else if (newSuit && jump === 1 && meaning.categories.includes('signoff')) kind = 'naturalWeakJumpShift';
+    else if (meaning.categories.includes('signoff') && (response === '3NT' ||
+        responded.level === 4 && responded.strain === opened.strain &&
+        (opened.strain === 'H' || opened.strain === 'S'))) kind = 'naturalGamePlacement';
   }
+  if (kind === 'otherResponse' && meaning.categories.includes('gameForcing')) kind = 'higherGameForcingResponse';
   return { kind, categories: meaning.categories, opened, responded, jump, newSuit };
 }
 

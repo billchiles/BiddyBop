@@ -6,7 +6,7 @@ import {
 } from './bidding-types';
 import { getCardsForSuit, hasPreemptSuitQuality, hasExceptionalFiveCardSuitQuality, SUITS, type Suit } from './cards';
 import { cheapestBidInStrainAfter, getOpeningCallInfo, isCallAvailableInAuction,
-         parseSuitBid, getResponderCall } from './auction';
+         parseSuitBid, getResponderCall, responseJump, isContractBid } from './auction';
 import { hasBasicSuitStopper } from './common-rule-helpers';
 
 ///
@@ -163,6 +163,19 @@ export function sandwichSuitOvercallApplies (call: Call, context: RuleEvalContex
       naturalOvercallStrength: { hcp, passed: enoughHcp, min },
     } };
   }
+  if (kind === 'naturalNonjumpTwoLevelNewSuit' || kind === 'naturalInvitation' || kind === 'naturalWeakJumpShift') {
+    const { min, requiredLength, sixCardsRequired } = sandwichHigherSuitRequirements(kind, bid.level, length, exceptionalFive);
+    const passed = good && length >= requiredLength;
+    const enoughHcp = hcp >= min;
+    return { success: passed && enoughHcp, telemetryLines: [
+      `${passed ? 'PASS' : 'FAIL'}: ${call} requires ${sixCardsRequired ? 'a good 6+ suit' : 'a good 6+ or exceptional five-card suit'}; actual ${length}.`,
+      `${enoughHcp ? 'PASS' : 'FAIL'}: ${call} requires ${min}+ HCP; actual ${hcp}.`,
+    ], callEvidence: {
+      naturalOvercallSuit: [{ call, level: bid.level, length, good, passed, exceptionalFive,
+        requiredLength, sixCardsRequired, ...honors }],
+      naturalOvercallStrength: { hcp, passed: enoughHcp, min },
+    } };
+  }
   const opening = getOpeningCallInfo(context.dealer, context.auction);
   const opened = opening === null ? null : parseSuitBid(opening.call);
   if (opened === null || opened.strain === 'NT' ||
@@ -215,6 +228,59 @@ export function sandwichSimpleRaiseBoundaryApplies (context: RuleEvalContext): A
 /// A three-level overcall after a simple raise costs more with two cards in opener's suit.
 function sandwichThreeLevelRaiseMinimum (openingSuit: Suit, openerLength: number): number {
   return (openingSuit === 'H' ? 12 : 13) + (openerLength >= 2 ? 1 : 0);
+}
+
+/// Judgment boundary for known two-level new-suit and selected higher responses.
+/// The matching declaration establishes their public meaning. Single new-suit jumps are
+/// natural here; double jumps are splinters and do not name a naturally held suit.
+/// The Standard requirements are also indicators of unusual hands against an established
+/// game force, not positive intervention criteria in those auctions.
+export function sandwichHigherResponseBoundaryApplies (context: RuleEvalContext): AppliesWhenResult {
+  const opening = getOpeningCallInfo(context.dealer, context.auction);
+  const response = getResponderCall(context.dealer, context.auction);
+  const opened = opening === null ? null : parseSuitBid(opening.call);
+  const responded = response === null ? null : parseSuitBid(response);
+  if (opening === null || response === null || !isContractBid(opening.call) || !isContractBid(response) ||
+      opened === null || opened.strain === 'NT' || responded === null) {
+    return { success: false, telemetryLines: ['FAIL: requires a known sandwich response.'] };
+  }
+  const opposingSuits: Suit[] = [opened.strain];
+  if (responded.strain !== 'NT' && responded.strain !== opened.strain && responseJump(opening.call, response) <= 1) {
+    opposingSuits.push(responded.strain);
+  }
+  const { hcp, lengths } = context.handFacts;
+  const exceptionalDefense = hcp >= 13 && opposingSuits.some((suit) => lengths[suit] >= 5 &&
+    hasExceptionalFiveCardSuitQuality(context.hand, suit));
+  const substantialCompetition = SUITS.some((suit) => {
+    if (opposingSuits.includes(suit)) return false;
+    const cheapest = cheapestBidInStrainAfter(responded, suit);
+    if (cheapest === null) return false;
+    const bid = parseSuitBid(cheapest);
+    if (bid === null) return false;
+    const length = lengths[suit];
+    const good = hasPreemptSuitQuality(context.hand, suit);
+    const exceptional = hasExceptionalFiveCardSuitQuality(context.hand, suit);
+    if (bid.level === 2) {
+      const { min, requiredLength } = sandwichHigherSuitRequirements('naturalNonjumpTwoLevelNewSuit', 2, length, exceptional);
+      return good && length >= requiredLength && hcp >= min;
+    }
+    if (bid.level === 3) return hcp >= 15 && (good && length >= 6 || exceptional && length === 5);
+    return bid.level >= 4 && hcp >= 15 && good && length >= 6;
+  });
+  return { success: exceptionalDefense || substantialCompetition,
+    telemetryLines: [
+      `${exceptionalDefense ? 'PASS' : 'FAIL'}: concentrated honors in an opposing natural suit may warrant defensive judgment.`,
+      `${substantialCompetition ? 'PASS' : 'FAIL'}: substantial suit strength may warrant competition outside the selected treatments.`,
+    ] };
+}
+
+/// Only called for the declared economical levels of the two-level response and higher natural treatments.
+function sandwichHigherSuitRequirements (kind: SandwichResponseKind, level: number, length: number,
+                                          exceptionalFive: boolean) {
+  const sixCardsRequired = level === 3 || kind !== 'naturalNonjumpTwoLevelNewSuit';
+  const requiredLength = sixCardsRequired || !exceptionalFive ? 6 : 5;
+  const min = level === 3 ? 15 : kind === 'naturalWeakJumpShift' ? 12 : length === 5 ? 16 : 13;
+  return { min, requiredLength, sixCardsRequired };
 }
 
 /// Record which honors were held when the existing suitability check ran.

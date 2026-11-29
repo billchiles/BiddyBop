@@ -1242,7 +1242,8 @@ function balancingNtEvidence(result: BidEvalResult) {
 const DIRECT_OVERCALL_PASS_ID = 'overcall-pass-no-qualifying-action';
 const SANDWICH_PASS_ID = 'sandwich-overcall-pass-after-one-level-new-suit';
 const SANDWICH_PASS_IDS = [SANDWICH_PASS_ID, 'sandwich-overcall-pass-after-natural-1nt',
-  'sandwich-overcall-pass-after-simple-raise'];
+  'sandwich-overcall-pass-after-simple-raise', 'sandwich-overcall-pass-after-two-level-new-suit',
+  'sandwich-overcall-pass-after-higher-response'];
 const NATURAL_ONE_NT_DEFENSE_PASS_ID = 'overcall-pass-natural-vs-1nt';
 const NATURAL_ONE_NT_DEFENSE_SUIT_ID = 'overcall-natural-suit-vs-1nt';
 
@@ -1257,7 +1258,11 @@ export function getDirectOvercallPassSupportLine(result: BidEvalResult, rule: Bi
   if (candidate?.ruleApplies !== true || getApplicableCandidateCalls(result).some(
       (item) => item.call !== 'Pass')) return null;
   const hcp = candidate.callEvidence?.requirements?.find((item) => item.kind === 'hcp');
-  if (hcp?.kind !== 'hcp' || !hcp.passed) return null;
+  if (hcp?.kind !== 'hcp' || !hcp.passed) {
+    if (!SANDWICH_PASS_IDS.includes(rule.id)) return null;
+    return `Your hand has no suitable competitive action in this treatment. ` +
+      `Pass is supported; partner has not bid, so you are not obliged to compete [${rule.id}].`;
+  }
   return `With ${hcp.actual} HCP, none of the evaluated competitive actions qualifies ` +
     `for your hand. Pass is supported; partner has not bid, so you are not obliged ` +
     `to compete [${rule.id}].`;
@@ -1322,6 +1327,8 @@ const SANDWICH_SUIT_OVERCALL_IDS = [
   'sandwich-overcall-simple-suit-at-one-level', 'sandwich-overcall-simple-suit-at-two-level',
   'sandwich-overcall-suit-after-natural-1nt', 'sandwich-overcall-suit-at-two-after-simple-raise',
   'sandwich-overcall-suit-at-three-after-simple-raise',
+  'sandwich-overcall-suit-at-two-after-two-level-new-suit', 'sandwich-overcall-suit-at-three-after-two-level-new-suit',
+  'sandwich-overcall-suit-after-natural-invitation', 'sandwich-overcall-suit-after-weak-jump-shift',
 ];
 const SIMPLE_OVERCALL_SUIT_QUALITY = 'two of A/K/Q or three of A/K/Q/J/10';
 
@@ -1473,7 +1480,8 @@ export function getNaturalOvercallFailureLines(result: BidEvalResult): string[] 
     if (check === undefined) continue;
     const lines: string[] = [];
     if (!check.passed) {
-      const standard = ruleId.endsWith('simple-raise') ?
+      const standard = check.sixCardsRequired === true ? 'a good six-card or longer suit' :
+        ruleId.endsWith('simple-raise') ?
         (check.level === 3 ? 'a good six-card or longer suit' :
           'a good six-card or longer suit, or a good five-card suit including an ace or king') :
         check.level === 1 ? `a good five-card or longer suit (${SIMPLE_OVERCALL_SUIT_QUALITY})` :
