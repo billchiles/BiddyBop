@@ -167,9 +167,14 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
     // specifically for this auction. No rule IDs or ordering are needed to reconcile them.
     ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
   }
-  if (context.stage === 'sandwichAdvancing' && getSandwichInterference(context, system) === 'suitOvercall') {
-    // Only natural suit advances have ordinary fallback Passes; takeout and NT advances differ.
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
+  if (context.stage === 'sandwichAdvancing') {
+    const interference = getSandwichInterference(context, system);
+    if (interference === 'takeoutDouble') ruleDiagnostics = maybeSuppressMinimumTakeoutAdvance(ruleDiagnostics);
+    // Only these reviewed optional advances have fallback Passes; outstanding Doubles
+    // do not declare a Pass, and quiet NT convention completions have other semantics.
+    if (interference === 'suitOvercall' || interference === 'takeoutDouble') {
+      ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
+    }
   }
   if (context.stage === 'openerRebid' &&
       getSandwichCallForOpenerRebid(context.dealer, context.auction) !== null) {
@@ -792,6 +797,25 @@ function maybeSuppressPassWithoutOtherAction (ruleDiagnostics: RuleEvalResult[],
     passResult.ruleApplies = passResult.candidates.some((candidate) => candidate.ruleApplies);
     passResult.telemetryLines.push(`  ${suppressionLine}`);
   }
+  return ruleDiagnostics;
+}
+
+/// A qualifying sandwich single-jump invitation replaces the compulsory minimum
+/// fallback. Use evaluated candidates, not a duplicate strength/fit predicate.
+function maybeSuppressMinimumTakeoutAdvance (ruleDiagnostics: RuleEvalResult[]): RuleEvalResult[] {
+  const invitation = ruleDiagnostics.find(({ rule }) => rule.id === 'advance-sandwich-takeout-invitational-jump');
+  if (invitation?.candidates.some((candidate) => candidate.ruleApplies) !== true) return ruleDiagnostics;
+  const minimum = ruleDiagnostics.find(({ rule }) => rule.id === 'advance-sandwich-takeout-minimum-suit');
+  if (minimum === undefined || !minimum.ruleApplies) return ruleDiagnostics;
+  const line = 'SUPPRESSED: a qualifying single-jump invitation replaces the compulsory minimum fallback.';
+  for (const candidate of minimum.candidates) {
+    if (candidate.ruleApplies) {
+      candidate.ruleApplies = false;
+      candidate.telemetryLines.push(line);
+    }
+  }
+  minimum.ruleApplies = false;
+  minimum.telemetryLines.push(`  ${line}`);
   return ruleDiagnostics;
 }
 
