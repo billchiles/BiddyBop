@@ -585,29 +585,48 @@ function getNaturalSuitOvercallForAdvancer (context: AuctionEvalContext, level: 
 
 //// Advances after a takeout Double and responder Pass
 
+/// Public facts shared by ordinary and sandwich takeout suit advances. The direct
+/// shape is not used as a guarantee (a strong direct Double can be off-shape).
+type TakeoutDoubleAdvanceInfo = {
+  opening: ParsedSuitBid;
+  // Responder’s contract is doubled in a sandwich auction.
+  doubledContract: ParsedSuitBid;
+  latestContract: ParsedSuitBid;
+  // Publicly promised suits still unbid after opener’s second action.
+  unbidSuits: Suit[];
+  // Individual guaranteed minima, not the doubler's actual hand or a guessed major.
+  promisedMinimum: Record<Suit, number>;
+  // Opener Passes (or responder Passes in the direct auction).
+  outstanding: boolean;
+  sandwich: boolean;
+};
+
 /// Select an unbid suit at the cheapest level (jump=0), or exactly one level
 /// above it (jump=1). A weak three-card fallback is allowed only when there
 /// is no four-card unbid suit; a jump always requires four cards.
 export function refineTakeoutDoubleSuitAdvance (calls: Call[], context: RuleEvalContext,
                                                 jump: 0 | 1): CallRefinementResult {
-  const opening = getTakeoutDoubleForAdvancer(context);
-  if (opening === null) {
-    return { calls: [], telemetryLines: [] };
-  }
-  const unbidSuits = SUITS.filter((suit) => suit !== opening.strain);
+  const info = getTakeoutDoubleForAdvancer(context);
+  if (info === null) return { calls: [], telemetryLines: [] };
+  const { opening, latestContract, unbidSuits, outstanding, sandwich } = info;
   const hasFourCardUnbidSuit = unbidSuits.some((suit) => context.handFacts.lengths[suit] >= 4);
-  const considered = calls.map((call) => {
+  const considered = calls.filter((call) => {
+    if (!sandwich) return true;
+    const bid = parseSuitBid(call);
+    return bid !== null && bid.strain !== 'NT' && unbidSuits.includes(bid.strain);
+  }).map((call) => {
     const bid = parseSuitBid(call);
     const suit = bid?.strain;
     const length = suit !== undefined && suit !== 'NT'
       ? context.handFacts.lengths[suit] : 0;
     const cheapest = suit !== undefined && suit !== 'NT'
-      ? cheapestBidInStrainAfter(opening, suit) : null;
+      ? cheapestBidInStrainAfter(latestContract, suit) : null;
     const parsedCheapest = cheapest === null ? null : parseSuitBid(cheapest);
     const eligible = bid !== null && bid.strain !== 'NT' &&
-      bid.strain !== opening.strain &&
-      (length >= 4 || (jump === 0 && !hasFourCardUnbidSuit && length === 3)) &&
-      parsedCheapest !== null && bid.level === parsedCheapest.level + jump;
+      unbidSuits.includes(bid.strain) &&
+      (length >= 4 || (outstanding && jump === 0 && !hasFourCardUnbidSuit && length === 3)) &&
+      parsedCheapest !== null && bid.level === parsedCheapest.level + jump &&
+      (outstanding || bid.level <= 2);
     return { call, length, cheapest, eligible };
   });
   const qualifying = considered.filter((item) => item.eligible).map((item) => item.call);
@@ -617,26 +636,34 @@ export function refineTakeoutDoubleSuitAdvance (calls: Call[], context: RuleEval
     const rightSuit = parseSuitBid(right)!.strain as Suit;
     const lengthDifference = context.handFacts.lengths[rightSuit] - context.handFacts.lengths[leftSuit];
     if (lengthDifference !== 0) return lengthDifference;
+    if (sandwich && jump === 1) {
+      const leftMajor = leftSuit === 'H' || leftSuit === 'S';
+      const rightMajor = rightSuit === 'H' || rightSuit === 'S';
+      if (leftMajor !== rightMajor) return leftMajor ? -1 : 1;
+    }
     if (leftSuit === 'H' && rightSuit === 'S') return context.handFacts.lengths.H >= 5 ? 1 : -1;
     if (leftSuit === 'S' && rightSuit === 'H') return context.handFacts.lengths.S >= 5 ? -1 : 1;
     return 0;
   });
   return { calls: qualifying, telemetryLines: [], callEvidence: {
     takeoutSuitSelection: { jump, openingLevel: opening.level, hasFourCardUnbidSuit,
-      considered, retainedCalls: qualifying },
+      considered, retainedCalls: qualifying,
+      ...(sandwich ? { sandwich: {
+        doubledContract: `${info.doubledContract.level}${info.doubledContract.strain}` as SuitBid, outstanding } } : {}) },
   } };
 }
 
 /// Without Lebensohl, a direct three-level suit after a weak-two Double can be forced by
 /// bidding space, so allow 9-11 as well as 0-8 when the cheapest suit action is already at three.
+/// Sandwich minimums also allow 9-11 as fallback when no invitation qualifies.
 export function takeoutDoubleMinimumSuitAdvanceApplies (call: Call, context: RuleEvalContext):
     AppliesWhenResult {
-  const opening = getTakeoutDoubleForAdvancer(context);
+  const info = getTakeoutDoubleForAdvancer(context);
   const bid = parseSuitBid(call);
   const points = context.handFacts.totalPointsWLength;
-  const directThreeLevel = opening?.level === 2 && bid?.level === 3;
-  const success = opening !== null && points <= (directThreeLevel ? 11 : 8);
-  const max = directThreeLevel ? 11 : 8;
+  const directThreeLevel = info?.opening.level === 2 && bid?.level === 3;
+  const max = info?.sandwich === true || directThreeLevel ? 11 : 8;
+  const success = info !== null && info.outstanding && points <= max;
   return { success, callEvidence: { requirements: [
     { kind: 'totalPoints', actual: points, hcp: context.handFacts.hcp,
       min: 0, max, valuation: 'length', passed: success },
@@ -647,14 +674,16 @@ export function takeoutDoubleMinimumSuitAdvanceApplies (call: Call, context: Rul
 
 export function refineTakeoutDoubleCuebid (calls: Call[], context: AuctionEvalContext):
     CallRefinementResult {
-  const opening = getTakeoutDoubleForAdvancer(context);
+  const info = getTakeoutDoubleForAdvancer(context);
+  const opening = info?.sandwich === false ? info.opening : null;
   return { calls: opening === null ? [] : calls.filter((call) =>
     cheapestBidInStrainAfter(opening, opening.strain) === call), telemetryLines: [] };
 }
 
 export function refineTakeoutDoubleMajorGame (calls: Call[], context: RuleEvalContext):
     CallRefinementResult {
-  const opening = getTakeoutDoubleForAdvancer(context);
+  const info = getTakeoutDoubleForAdvancer(context);
+  const opening = info?.sandwich === false ? info.opening : null;
   if (opening === null) return { calls: [], telemetryLines: [] };
   const considered = calls.map((call) => {
     const bid = parseSuitBid(call);
@@ -673,7 +702,8 @@ export function refineTakeoutDoubleMajorGame (calls: Call[], context: RuleEvalCo
 /// and require a balanced hand with a stopper in the opponents' opening suit.
 export function naturalTakeoutDoubleNotrumpAdvanceApplies (call: Call, context: RuleEvalContext):
     AppliesWhenResult {
-  const opening = getTakeoutDoubleForAdvancer(context);
+  const info = getTakeoutDoubleForAdvancer(context);
+  const opening = info?.sandwich === false ? info.opening : null;
   const hcp = context.handFacts.hcp;
   const weakTwoOpening = opening?.level === 2;
   const range = call === '1NT' && !weakTwoOpening ? { min: 8, max: 11 } :
@@ -696,23 +726,94 @@ export function naturalTakeoutDoubleNotrumpAdvanceApplies (call: Call, context: 
     'and a stopper.'] };
 }
 
-/// Advancer may act after a takeout double of a one-level suit or weak-two opening when
-/// responder passes.  Other doubles and competitive continuations are excluded.
-///
-function getTakeoutDoubleForAdvancer (context: AuctionEvalContext): ParsedSuitBid | null {
-  if (context.stage !== 'advancing' ||
-      getDirectInterference(context.dealer, context.auction) !== 'takeoutDouble') {
-    return null;
+/// Public suit advances are selected by economy and actual named suits, without the
+/// private hand's point count, fit or three-card fallback qualification.
+export function refineSandwichTakeoutAdvancePublicMeaning (calls: Call[], context: AuctionEvalContext,
+    jump: 0 | 1): CallRefinementResult {
+  const info = getTakeoutDoubleForAdvancer(context);
+  return { calls: info === null || !info.sandwich ? [] : calls.filter((call) => {
+    const bid = parseSuitBid(call);
+    if (bid === null || bid.strain === 'NT' || !info.unbidSuits.includes(bid.strain)) return false;
+    const cheapest = cheapestBidInStrainAfter(info.latestContract, bid.strain);
+    return cheapest !== null && bid.level === parseSuitBid(cheapest)!.level + jump &&
+      (info.outstanding || bid.level <= 2);
+  }), telemetryLines: [] };
+}
+
+/// A/C invitations and constructive free advances require a fit guaranteed by the
+/// doubler's public shape. The HCP floor applies only to the invitation.
+export function sandwichTakeoutFitAdvanceApplies (call: Call, context: RuleEvalContext,
+    invitation: boolean): AppliesWhenResult {
+  const info = getTakeoutDoubleForAdvancer(context);
+  const bid = parseSuitBid(call);
+  if (info === null || !info.sandwich || bid === null || bid.strain === 'NT' ||
+      !info.unbidSuits.includes(bid.strain) || info.outstanding !== invitation) {
+    return { success: false, telemetryLines: [] };
   }
+  const points = context.handFacts.totalPointsWLength;
+  const hcp = context.handFacts.hcp;
+  const min = invitation ? 9 : 6;
+  const max = invitation ? 11 : 10;
+  const fit = guaranteedFitRequirement(context, bid.strain, info.promisedMinimum[bid.strain], 8);
+  const requirements: NonNullable<CallEvidence['requirements']> = [
+    { kind: 'totalPoints', actual: points, min, max, valuation: 'length', passed: points >= min && points <= max },
+    fit,
+  ];
+  if (invitation) requirements.push({ kind: 'hcp', actual: hcp, min: 8, passed: hcp >= 8 });
+  return { success: requirements.every((check) => check.passed), callEvidence: { requirements },
+    telemetryLines: [`Sandwich takeout ${invitation ? 'invitation' : 'free advance'}: ${points} length points, ${hcp} HCP, guaranteed ${fit.combinedMinimum} trumps.`] };
+}
+
+/// An outstanding Double demands a response, but a strong hand or no three-card
+/// option requires further judgment. Once displaced, recognize substantial hands
+/// and otherwise constructive fits forced beyond our economical level coverage.
+export function sandwichTakeoutAdvanceBoundary (context: RuleEvalContext): AppliesWhenResult {
+  const info = getTakeoutDoubleForAdvancer(context);
+  if (info === null || !info.sandwich) return { success: false, telemetryLines: [] };
+  const points = context.handFacts.totalPointsWLength;
+  const noSuit = info.unbidSuits.every((suit) => context.handFacts.lengths[suit] < 3);
+  const displacedFit = !info.outstanding && points >= 6 && points <= 10 && info.unbidSuits.some((suit) => {
+    const cheapest = cheapestBidInStrainAfter(info.latestContract, suit);
+    return (cheapest === null || parseSuitBid(cheapest)!.level > 2) &&
+      context.handFacts.lengths[suit] + info.promisedMinimum[suit] >= 8;
+  });
+  const strong = points >= (info.outstanding ? 12 : 11);
+  return { success: strong || (info.outstanding && noSuit) || displacedFit,
+    telemetryLines: [`Sandwich takeout boundary: strong ${strong}, no three-card suit ${noSuit}, displaced fit ${displacedFit}.`] };
+}
+
+/// Extract physical calls after the auction matcher establishes their public meanings.
+/// The sandwich matcher excludes artificial/unsupported responder and opener actions.
+function getTakeoutDoubleForAdvancer (context: AuctionEvalContext): TakeoutDoubleAdvanceInfo | null {
   const openingInfo = getOpeningCallInfo(context.dealer, context.auction);
-  if (openingInfo === null || context.auction.length !== openingInfo.index + 3 ||
-      context.auction[openingInfo.index + 1] !== 'Double' ||
-      context.auction[openingInfo.index + 2] !== 'Pass') {
-    return null;
-  }
+  if (openingInfo === null) return null;
   const opening = parseSuitBid(openingInfo.call);
   if (opening === null || opening.strain === 'NT') return null;
-  return opening.level === 1 || ['2D', '2H', '2S'].includes(openingInfo.call) ? opening : null;
+  const promisedMinimum: Record<Suit, number> = { C: 0, D: 0, H: 0, S: 0 };
+  if (context.stage === 'advancing') {
+    if (getDirectInterference(context.dealer, context.auction) !== 'takeoutDouble' ||
+        context.auction.length !== openingInfo.index + 3 ||
+        context.auction[openingInfo.index + 1] !== 'Double' || context.auction[openingInfo.index + 2] !== 'Pass' ||
+        (opening.level !== 1 && !['2D', '2H', '2S'].includes(openingInfo.call))) return null;
+    return { opening, doubledContract: opening, latestContract: opening,
+      unbidSuits: SUITS.filter((suit) => suit !== opening.strain), promisedMinimum,
+      outstanding: true, sandwich: false };
+  }
+  if (context.stage !== 'sandwichAdvancing' || opening.level !== 1 ||
+      context.auction.length !== openingInfo.index + 5 ||
+      context.auction[openingInfo.index + 1] !== 'Pass' || context.auction[openingInfo.index + 3] !== 'Double') return null;
+  const response = parseSuitBid(context.auction[openingInfo.index + 2]!);
+  const action = context.auction[openingInfo.index + 4]!;
+  const rebid = parseSuitBid(action);
+  if (response === null || (action !== 'Pass' && rebid === null)) return null;
+  const twoUnbid = response.strain !== 'NT' && response.strain !== opening.strain;
+  const unbidSuits = SUITS.filter((suit) => suit !== opening.strain && suit !== response.strain && suit !== rebid?.strain);
+  for (const suit of unbidSuits) {
+    const otherMajor = (opening.strain === 'H' && suit === 'S') || (opening.strain === 'S' && suit === 'H');
+    promisedMinimum[suit] = twoUnbid || otherMajor ? 4 : 3;
+  }
+  return { opening, doubledContract: response, latestContract: rebid ?? response, unbidSuits,
+    promisedMinimum, outstanding: action === 'Pass', sandwich: true };
 }
 
 
