@@ -688,6 +688,8 @@ export interface CallEvidence {
     hasFourCardUnbidSuit: boolean;
     considered: { call: Call; length: number; cheapest: Call | null; eligible: boolean }[];
     retainedCalls: Call[];
+    // Present only for sandwich advances; the actual doubled contract may be responder’s.
+    sandwich?: { doubledContract: SuitBid; outstanding: boolean };
   };
   takeoutMajorGame?: {
     considered: { call: Call; length: number; eligible: boolean }[];
