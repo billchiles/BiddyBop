@@ -5,7 +5,7 @@ import { type AdvancerCallContext, type AuctionContext, type BidRule, type Call,
          type HandConstraint, type PointRange, type TotalPointsRange, type SuitLengthConstraint,
          type BiddingSystem, type HandShapeConstraint, type AuctionEvalContext, type RuleEvalContext,
          type CallRefinementResult, type CallCategory,
-         type SandwichInterference, type SandwichResponseKind, type SandwichOpenerRebidKind, type AppliesWhenResult, type CallEvidence, type BidStage, type ResponderCallContext, oneNtResponseHcpShift }
+         type SandwichInterference, type SandwichResponseKind, type SandwichOpenerRebidKind, type SandwichAdvancerCallKind, type AppliesWhenResult, type CallEvidence, type BidStage, type ResponderCallContext, oneNtResponseHcpShift }
   from './bidding-types';
 import { getHandFacts, type Board, type HandFacts, type Suit, type Seat } from './cards';
 import { auctionIsComplete, getNextBiddingRuleStage, getNextSeat, getOpeningCallInfo,
@@ -186,6 +186,10 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
         (interference === 'suitOvercall' || interference === 'takeoutDouble' || interference === 'ntOvercall')) {
       ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
     }
+  }
+  if (context.stage === 'responderRebid' && getSandwichInterference(context, system) !== 'none') {
+    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
+      'responder-rebid-sandwich-pass-after-opener-pass');
   }
   // When responding to a natural notrump opening, a preferred suit action makes direct Pass/notrump
   // only a fallback bid.  Derive partner's opening only for this response-stage behavior.
@@ -540,9 +544,9 @@ export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
     }
     const mechanicallyAvailable = rule.calls.filter((candidate) =>
       isCallAvailableInAuction(candidate, context.auction));
-    const available = filterReusedOpenerRebidPublicCalls(
+    const available = filterSandwichResponderPublicCalls(filterReusedOpenerRebidPublicCalls(
       filterOpenerGameForceCompetitionCalls(rule, mechanicallyAvailable, context, system),
-      getReusedOpenerRebidOpponentSuits(rule, context, system));
+      getReusedOpenerRebidOpponentSuits(rule, context, system)), context, system);
     if (!available.includes(call)) continue;
     const derive = rule.deriveCallPublicMeaning;
     if (derive !== undefined) {
@@ -641,7 +645,8 @@ function getRuleCalls (rule: BidRule, context: RuleEvalContext,
   const removed = rule.calls.filter((call) => ! mechanicallyAvailable.includes(call));
   const telemetryLines = removed.length === 0 ? [] :
     [`Unavailable in this auction: ${removed.join(', ')}.`];
-  const available = filterReusedOpenerRebidCalls(rule, mechanicallyAvailable, context, system);
+  const available = filterSandwichResponderPublicCalls(
+    filterReusedOpenerRebidCalls(rule, mechanicallyAvailable, context, system), context, system);
   if (rule.callRefinement === undefined || available.length === 0) {
     return { calls: available, telemetryLines };
   }
@@ -718,6 +723,34 @@ function filterReusedOpenerRebidPublicCalls (calls: Call[], opponentSuits: Suit[
   });
 }
 
+/// Natural responder continuations must not treat a naturally named opposing suit as
+/// a new suit. The public filter never evaluates a stopper or any private requirement.
+function filterSandwichResponderPublicCalls (calls: Call[], context: AuctionEvalContext,
+    system: BiddingSystem): Call[] {
+  const suits = getSandwichResponderOpponentSuits(context, system);
+  return filterReusedOpenerRebidPublicCalls(calls, suits);
+}
+
+/// Include the later natural advance, but not printed artificial denominations or
+/// suits merely implied by a takeout Double.
+function getSandwichResponderOpponentSuits (context: AuctionEvalContext, system: BiddingSystem): Suit[] {
+  if (context.stage !== 'responderRebid') return [];
+  const interference = getSandwichInterference(context, system);
+  if (interference === 'none') return [];
+  const opening = getOpeningCallInfo(context.dealer, context.auction);
+  if (opening === null) return [];
+  const suits: Suit[] = [];
+  if (interference === 'suitOvercall') {
+    const bid = parseSuitBid(context.auction[opening.index + 3]!);
+    if (bid !== null && bid.strain !== 'NT') suits.push(bid.strain);
+  }
+  if (getSandwichAdvancerCallKind(context, system) === 'naturalSuit') {
+    const bid = parseSuitBid(context.auction[opening.index + 5]!);
+    if (bid !== null && bid.strain !== 'NT' && !suits.includes(bid.strain)) suits.push(bid.strain);
+  }
+  return suits;
+}
+
 //// Agreement filtering
 /// Returns the rules enabled by the current bidding agreements.  Rules without an agreement are
 /// always enabled.  The bidding evaluator should receive this active rule set rather than decide
@@ -749,6 +782,17 @@ function evaluateCandidateCall (rule: BidRule, call: Call, context: RuleEvalCont
     result = appliesWhen(call, context, system);
   } else {
     result = evaluateHandConstraint(appliesWhen, call, context, system);
+  }
+  if (context.stage === 'responderRebid' && parseSuitBid(call)?.strain === 'NT' &&
+      getSandwichInterference(context, system) !== 'none') {
+    const checks = getSandwichResponderOpponentSuits(context, system).map((suit) =>
+      ({ kind: 'stopper' as const, suit, passed: hasBasicSuitStopper(context, suit) }));
+    if (checks.length > 0) {
+      result = { ...result, success: result.success && checks.every((check) => check.passed),
+        telemetryLines: [...result.telemetryLines, ...checks.map((check) =>
+          `${check.passed ? 'PASS' : 'FAIL'}: basic stopper in opposing ${check.suit}.`)],
+        callEvidence: { ...result.callEvidence, requirements: [...(result.callEvidence?.requirements ?? []), ...checks] } };
+    }
   }
   telemetryLines.push(...result.telemetryLines);
   if (appliesWhen !== undefined) {
@@ -1571,8 +1615,23 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
   }
   if (ruleContext.sandwichOpenerRebidKind !== undefined) {
     const kinds = ruleContext.sandwichOpenerRebidKind;
-    const actual = getOpenerRebidKindForSandwichAdvance(evalContext, system);
+    const actual = getSandwichOpenerRebidKind(evalContext, system);
     if (actual === null || (Array.isArray(kinds) ? !kinds.includes(actual) : actual !== kinds)) return false;
+  }
+  if (ruleContext.sandwichAdvancerCallKind !== undefined) {
+    const kinds = ruleContext.sandwichAdvancerCallKind;
+    const actual = getSandwichAdvancerCallKind(evalContext, system);
+    if (actual === null || (Array.isArray(kinds) ? !kinds.includes(actual) : actual !== kinds)) return false;
+  }
+  if (ruleContext.responderRebidAfterSandwich !== undefined &&
+      getSandwichInterference(evalContext, system) !== 'none') {
+    const openerKind = getSandwichOpenerRebidKind(evalContext, system);
+    if ((openerKind !== 'naturalSuit' && openerKind !== 'naturalNotrump') ||
+        getSandwichAdvancerCallKind(evalContext, system) !== 'pass') return false;
+    const response = getSandwichResponseInfo(evalContext, system);
+    // The agreement setting alone cannot establish a game force (e.g. a passed responder).
+    if (response === null || response.categories.includes('gameForcing') !==
+        (ruleContext.responderRebidAfterSandwich === 'gameForcing')) return false;
   }
   if (ruleContext.partnerNaturalOneNt === true) {
     return matchesPartnerNaturalOneNt(evalContext);
@@ -1694,25 +1753,56 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
   return true;
 }
 
-/// Interpret opener's actual second call for the subsequent sandwich advancer.
-/// The shorter public prefix prevents recursion into the current advancing turn.
-/// A legal but unsupported or ambiguous bid is not assumed to be natural.
-export function getOpenerRebidKindForSandwichAdvance (context: AuctionEvalContext,
+/// Interpret opener's actual second call for subsequent sandwich decisions.
+/// Each public interpretation uses a strictly shorter prefix, never a private hand.
+export function getSandwichOpenerRebidKind (context: AuctionEvalContext,
     system: BiddingSystem): SandwichOpenerRebidKind | null {
   const opening = getOpeningCallInfo(context.dealer, context.auction);
-  if (context.stage !== 'sandwichAdvancing' || opening === null ||
-      context.auction.length !== opening.index + 5) return null;
-  const index = opening.index + 4;
+  if (opening === null || context.auction[opening.index + 1] !== 'Pass' ||
+      context.auction[opening.index + 3] === 'Pass' || (context.stage !== 'sandwichAdvancing' && context.stage !== 'responderRebid') ||
+      context.auction.length !== opening.index + (context.stage === 'sandwichAdvancing' ? 5 : 6)) return null;
+  return getSandwichContinuationCallKind(context, system, opening.index + 4);
+}
+
+/// Advancer's physical action at +5 is interpreted at responder's subsequent turn.
+export function getSandwichAdvancerCallKind (context: AuctionEvalContext,
+    system: BiddingSystem): SandwichAdvancerCallKind | null {
+  const opening = getOpeningCallInfo(context.dealer, context.auction);
+  if (opening === null || context.auction[opening.index + 1] !== 'Pass' ||
+      context.auction[opening.index + 3] === 'Pass' || context.stage !== 'responderRebid' ||
+      context.auction.length !== opening.index + 6) return null;
+  return getSandwichContinuationCallKind(context, system, opening.index + 5);
+}
+
+// A +6 evaluation may inspect the same two historical calls for many rule declarations.
+// Memoize only the public classification for the lifetime of an evaluation context;
+// the snapshot key also protects callers that reuse a mutable auction or system object.
+const sandwichContinuationKinds = new WeakMap<AuctionEvalContext, {
+  key: string; kinds: Map<number, SandwichOpenerRebidKind>;
+}>();
+
+function getSandwichContinuationCallKind (context: AuctionEvalContext, system: BiddingSystem,
+    index: number): SandwichOpenerRebidKind | null {
   const call = context.auction[index];
   if (call === undefined) return null;
   if (call === 'Pass') return 'pass';
   const bid = parseSuitBid(call);
   if (bid === null) return 'other';
+  const key = `${context.dealer}:${context.auction.join(',')}:${JSON.stringify(system)}`;
+  let cached = sandwichContinuationKinds.get(context);
+  if (cached === undefined || cached.key !== key) {
+    cached = { key, kinds: new Map() };
+    sandwichContinuationKinds.set(context, cached);
+  }
+  const previous = cached.kinds.get(index);
+  if (previous !== undefined) return previous;
   const meaning = getCallPublicMeaning(call,
     makeAuctionPublicContext(context.dealer, context.auction.slice(0, index), system), system);
-  if (meaning.status !== 'known' || !meaning.categories.includes('natural') ||
-      meaning.categories.includes('conventional')) return 'other';
-  return bid.strain === 'NT' ? 'naturalNotrump' : 'naturalSuit';
+  const kind = meaning.status !== 'known' || !meaning.categories.includes('natural') ||
+    meaning.categories.includes('conventional') ? 'other' :
+    bid.strain === 'NT' ? 'naturalNotrump' : 'naturalSuit';
+  cached.kinds.set(index, kind);
+  return kind;
 }
 
 /// Classify the actual fourth-seat call by public auction facts, independent of hand eligibility.

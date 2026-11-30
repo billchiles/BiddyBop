@@ -7,7 +7,7 @@ import { compareSuitBids, getAdvancerCallKindForOpenerRebid, getNextBiddingRuleS
          getDirectInterference, getPartnerOneNtSuitInterference,
          getRecordedPracticeCorrection, getNextSeat, getSeatForCallIndex, isPracticeSequenceComplete, isCallAvailableInAuction, auctionIsComplete, parseSuitBid, responseJump }
   from '../src/models/auction';
-import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getOpenerRebidKindForSandwichAdvance, getRulesForCurrentContext, getBiddingTurnStatus, getUnmodeledContinuationForce, getUnfulfilledGameForceAtAuctionEnd,
+import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getSandwichOpenerRebidKind, getRulesForCurrentContext, getBiddingTurnStatus, getUnmodeledContinuationForce, getUnfulfilledGameForceAtAuctionEnd,
          getUnfulfilledForceAtAuctionEnd, normalizeCallInput,
          type CandidateCallMatch } from '../src/models/biddingEvaluation';
 import { getHandFacts, makeRuleTestBoard, type Suit, type Board } from '../src/models/cards';
@@ -145,6 +145,7 @@ function runAllRuleTests (): void {
     runSandwichRemainingOpenerTests,
     runSandwichSuitAdvanceTests,
     runSandwichTakeoutAdvanceTests,
+    runSandwichResponderRebidTests,
     runCompetitionBoundaryTests,
     runResponderInterferenceScopeBoundaryTests,
     runCompetitiveOpenerRebidBoundaryTests,
@@ -522,6 +523,7 @@ function runSandwichInfrastructureTests (): number {
             (test.interference === 'suitOvercall' || test.interference === 'takeoutDouble');
           const initial = test.stage === 'sandwichOvercalling' && responseKind !== undefined;
           const responseInfo = getSandwichResponseInfo(context, system);
+          const responder = test.stage === 'responderRebid' && responseInfo !== null;
           const opener = test.stage === 'openerRebid' && responseKind !== undefined &&
             (['suitOvercall', 'takeoutDouble', 'ntOvercall'].includes(test.interference) ||
              responseInfo?.categories.includes('gameForcing') === true ||
@@ -533,6 +535,8 @@ function runSandwichInfrastructureTests (): number {
               if (advance) return rule.auctionContext?.stage !== 'sandwichAdvancing' ||
                 rule.auctionContext.sandwichInterference !== test.interference;
               if (initial) return !kindMatches || rule.auctionContext?.stage !== 'sandwichOvercalling';
+              if (responder) return rule.auctionContext?.stage !== 'responderRebid' ||
+                !rule.id.startsWith('responder-rebid-sandwich-');
               if (opener && rule.auctionContext?.stage === 'openerRebid') {
                 const interference = rule.auctionContext.sandwichInterference;
                 const reused = Array.isArray(interference) && interference.includes('none') &&
@@ -543,7 +547,7 @@ function runSandwichInfrastructureTests (): number {
               }
               return true;
             }) ||
-              (!initial && !opener && !advance && result.applicableRules.length !== 0)) {
+              (!initial && !opener && !advance && !responder && result.applicableRules.length !== 0)) {
             failures++;
             console.error(`FAIL existing rule leaked into sandwich context ${test.auction.join(' ')}.`);
           }
@@ -1447,7 +1451,7 @@ function runSandwichSuitAdvanceTests (): number {
       const system = { ...defaultBiddingSystem, ...settings, dont };
       const context = makeAuctionPublicContext('N', auction, system);
       check(context.stage === 'sandwichAdvancing' &&
-        getOpenerRebidKindForSandwichAdvance(context, system) === openerKind, `${entry}: physical/public opener action`);
+        getSandwichOpenerRebidKind(context, system) === openerKind, `${entry}: physical/public opener action`);
       for (const call of universe) {
         const meaning = getCallPublicMeaning(call, context, system);
         const categories = call === 'Pass' ? ['signoff'] : call === '3NT' ? ['natural', 'signoff'] : ['natural'];
@@ -1678,6 +1682,113 @@ function runSandwichTakeoutAdvanceTests (): number {
   return failures;
 }
 
+
+//// Responder's natural continuations after sandwich interference
+function runSandwichResponderRebidTests (): number {
+  let failures = 0;
+  const check = (condition: boolean, label: string) => {
+    if (!condition) { failures++; console.error(`FAIL sandwich responder: ${label}`); }
+  };
+  const a = '1C Pass 1H 1S 2H 2S';
+  const quiet = '1C Pass 1H 1S 2H Pass';
+  const diamonds = '1C Pass 1D 1S 2D Pass';
+  const repeat = '1D Pass 1S Double Pass 2C';
+  const delayed = '1H Pass 1NT Double 2D 2S';
+  const d = '1H Pass 2H 2S Pass Pass';
+  const system = defaultBiddingSystem;
+  const publicCases: [string, Call, CallCategory[]][] = [
+    [a, '3H', ['natural']], [a, '4H', []], [quiet, '3H', ['natural', 'invitational']],
+    [quiet, '4H', ['natural', 'signoff']], [diamonds, '3D', ['natural', 'invitational']],
+    [diamonds, '2NT', ['natural', 'invitational']], [repeat, '2S', ['natural']],
+    [repeat, 'Pass', ['signoff']], ['1D Pass 1S Double Pass Pass', 'Pass', []],
+    [delayed, '3H', ['natural']], ['1H Pass 1NT Double Pass Pass', '2H', []],
+    [d, '3H', ['natural']], ['1H Pass 2H 2S 3H Pass', 'Pass', ['signoff']],
+    ['1C Pass 1S 2D 3C 3D', '4C', []], ['1C Pass 1H 1S 2D 2S', 'Double', []],
+    ['1C Pass 1H Double Redouble Pass', '2H', []],
+  ];
+  for (const [entry, call, categories] of publicCases) {
+    for (const dont of [false, true]) {
+      const agreements = { ...system, dont };
+      const context = makeAuctionPublicContext('N', entry.split(' ') as Call[], agreements);
+      const meaning = getCallPublicMeaning(call, context, agreements);
+      check(categories.length === 0 ? meaning.status === 'unknown' : meaning.status === 'known' &&
+        JSON.stringify([...meaning.categories].sort()) === JSON.stringify([...categories].sort()),
+        `${entry} -> ${call}: public meaning`);
+    }
+  }
+  const source = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = [source.deal.N, source.deal.E, source.deal.S, source.deal.W].flatMap((hand) => hand.cards);
+  const makeBoard = (south: Record<Suit, string>, reverse = false): Board => {
+    const cards = deck.filter((card) => south[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !south[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid sandwich responder threshold hand');
+    if (reverse) remaining.reverse();
+    return { dealer: 'N', deal: { S: { cards }, N: { cards: remaining.slice(0, 13) },
+      E: { cards: remaining.slice(13, 26) }, W: { cards: remaining.slice(26) } } };
+  };
+  const fiveHearts = { S: '2', H: 'K8742', D: '6432', C: 'A92' };
+  const fourHearts = { S: '82', H: 'K874', D: '6432', C: 'A92' };
+  const goodSix = { S: 'KQJT87', H: '82', D: '643', C: '92' };
+  const threeHearts = { S: '82', H: 'Q87', D: 'A643', C: 'KJ92' };
+  const cases: { entry: string; south: Record<Suit, string>; yes: Call[]; no: Call[];
+    settings?: Partial<BiddingSystem>; fit?: [Call, number, number]; boundary?: boolean }[] = [
+    { entry: a, south: fiveHearts, yes: ['3H'], no: ['4H'], fit: ['3H', 4, 9] },
+    { entry: a, south: fourHearts, yes: [], no: ['3H', '4H'], boundary: true },
+    { entry: quiet, south: fiveHearts, yes: ['Pass'], no: ['3H', '4H'] },
+    { entry: repeat, south: goodSix, yes: ['2S'], no: ['Pass', '3S'] },
+    { entry: '1D Pass 1S Double Pass 3C', south: goodSix, yes: [], no: ['Pass', '3S'], boundary: true },
+    { entry: '1D Pass 1S Double Pass Pass', south: goodSix, yes: [], no: ['Pass', '2S'], boundary: true },
+    { entry: delayed, south: threeHearts, yes: ['3H'], no: ['4H'], fit: ['3H', 5, 8] },
+    { entry: delayed, south: { S: '862', H: 'Q7', D: 'A643', C: 'KJ92' }, yes: [], no: ['3H'], boundary: true },
+    { entry: d, south: fourHearts, yes: ['3H'], no: ['Pass'], fit: ['3H', 5, 9] },
+    { entry: d, south: { S: '862', H: 'K87', D: '6432', C: 'A92' }, yes: ['Pass'], no: ['3H'] },
+    { entry: '1H Pass 2H 2S 3H Pass', south: fourHearts, yes: ['Pass'], no: ['4H'] },
+    { entry: '1S Pass 1NT Double 2C Pass', south: { S: 'Q2', H: 'J87', D: 'Q985', C: 'K842' },
+      settings: { majorOneNtResponse: 'forcing' }, yes: ['Pass'], no: [] },
+    { entry: '1C Pass 1S 2D 3C Pass', south: { S: 'K8642', H: 'A743', D: 'J3', C: '86' },
+      yes: ['Pass'], no: ['4C'], fit: ['Pass', 6, 8] },
+    { entry: '1C Pass 1S 2D 3C 3D', south: { S: 'K8642', H: 'A743', D: 'J3', C: '86' },
+      yes: [], no: ['4C'], boundary: true },
+    { entry: diamonds, south: { S: 'K82', H: 'Q87', D: 'AJ64', C: 'J92' }, yes: ['2NT', '3D'], no: ['3NT'] },
+    { entry: diamonds, south: { S: '842', H: 'KQ7', D: 'AJ64', C: 'J92' }, yes: ['3D'], no: ['2NT', '3NT'] },
+  ];
+  for (const test of cases) {
+    const auction = test.entry.split(' ') as Call[];
+    const agreements = { ...system, ...test.settings };
+    const result = getRulesForCurrentContext(makeBoard(test.south), auction, agreements);
+    const candidates = getApplicableCandidateCalls(result);
+    const calls = candidates.map((item) => item.call);
+    check(test.yes.every((call) => calls.includes(call)) && test.no.every((call) => !calls.includes(call)),
+      `${test.entry}: expected ${test.yes.join(', ')}; forbidden ${test.no.join(', ')}; actual ${calls.join(', ')}`);
+    if (test.boundary === true) check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary'), `${test.entry}: scope boundary`);
+    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.south, true), auction, agreements)),
+      `${test.entry}: private earlier-hand invariance`);
+    if (test.fit !== undefined) {
+      const [call, partnerMinimum, combined] = test.fit;
+      const fit = candidates.find((item) => item.call === call)?.callEvidence?.requirements?.find((item) => item.kind === 'guaranteedFit');
+      check(fit?.kind === 'guaranteedFit' && fit.partnerMinimum === partnerMinimum && fit.combinedMinimum === combined,
+        `${test.entry}: guaranteed fit`);
+    }
+  }
+  check(getUnmodeledContinuationForce('N', '1C Pass 1H 1S 2D Pass'.split(' ') as Call[], system)?.kind === 'oneRoundForce', 'reverse remains forcing');
+  check(getUnmodeledContinuationForce('N', '1C Pass 1H 1S 2D 2S'.split(' ') as Call[], system) === null, 'reverse force interrupted');
+  const gf = '1H Pass 2C 2S 3C Pass'.split(' ') as Call[];
+  const gfSystem = { ...system, twoLevelNewSuitResponse: 'twoOverOne' as const };
+  check(getUnmodeledContinuationForce('N', gf, gfSystem, true)?.kind === 'gameForce', 'historical 2/1 game force');
+  check(getCallPublicMeaning('Pass', makeAuctionPublicContext('N', gf, gfSystem), gfSystem).status === 'unknown', 'no game-force signoff below game');
+  const practice = RULE_TEST_DEAL_BUCKETS.flatMap((bucket) => bucket.deals).filter((deal) =>
+    deal.expectedResponderRebidCalls?.some(({ ruleIds }) => ruleIds.some((id) => id.startsWith('responder-rebid-sandwich-'))));
+  for (const deal of practice) {
+    const board = makeRuleTestBoard(deal).board;
+    const agreements = { ...system, ...deal.requiredSystem };
+    for (const [index, call] of deal.practiceAuction.entries()) check(
+      getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), agreements))
+        .some((item) => item.call === call), `practice ${deal.description}: ${index} ${call}`);
+  }
+  console.log(`${failures} ***FAILURES***. Sandwich responder rebids: ${publicCases.length} public meanings, ` +
+    `${cases.length} threshold hands, ${practice.length} complete practice setups, and force checks.`);
+  return failures;
+}
 
 //// Public call meaning
 /// Public interpretation has no Board argument. Exercise actual historical calls, including
@@ -8596,7 +8707,7 @@ function runResponderSecondSuitContextTests (): number {
     { auction: ['1H', 'Pass', '1S', 'Pass', '2H', 'Pass'], expected: false },
     { auction: ['1H', 'Pass', '1NT', 'Pass', '2C', 'Pass'], expected: false },
     { auction: ['1H', 'Pass', '2C', 'Pass', '2D', 'Pass'], expected: false },
-    { auction: ['1C', 'Pass', '1H', 'Double', '1S', 'Pass'], expected: false },
+    { auction: ['1C', 'Pass', '1H', 'Double', '1S', 'Pass'], expected: true },
   ];
   let failures = 0;
   for (const testCase of cases) {
@@ -8631,7 +8742,7 @@ function runResponderStrongSecondSuitContextTests (): number {
     { auction: ['1S', 'Pass', '1NT', 'Pass', '2H', 'Pass'], expected: null },
     { auction: ['1S', 'Pass', '2C', 'Pass', '2H', 'Pass'], expected: null },
     { auction: ['1H', 'Pass', '1S', 'Pass', '2H', 'Pass'], expected: null },
-    { auction: ['1C', 'Pass', '1S', 'Double', '2H', 'Pass'], expected: null },
+    { auction: ['1C', 'Pass', '1S', 'Double', '2H', 'Pass'], expected: 'reverse' },
   ];
   let failures = 0;
   for (const testCase of cases) {
@@ -8640,12 +8751,14 @@ function runResponderStrongSecondSuitContextTests (): number {
     const result = evaluateUserCall('Pass', board, testCase.auction, defaultBiddingSystem);
     const boundaries = result.applicableRules.filter((rule) =>
       rule.id === 'responder-rebid-boundary-after-reverse' ||
+      rule.id === 'responder-rebid-sandwich-boundary-reverse' ||
       rule.id === 'responder-rebid-boundary-after-strong-opener-jump-shift');
     const hasConcreteStrongCall = getApplicableCandidateCalls(result).some(({ rule }) =>
       rule.id === 'responder-rebid-strong-second-suit-major-game' ||
       rule.id === 'responder-rebid-strong-second-suit-3nt');
     const expectedBoundary = hasConcreteStrongCall ? null :
-      testCase.expected === 'reverse' ? 'responder-rebid-boundary-after-reverse' :
+      testCase.expected === 'reverse' ? (testCase.auction[3] === 'Pass' ?
+        'responder-rebid-boundary-after-reverse' : 'responder-rebid-sandwich-boundary-reverse') :
       testCase.expected === 'jumpShift' ?
       'responder-rebid-boundary-after-strong-opener-jump-shift' : null;
     const passOffered = getApplicableCandidateCalls(result).some(({ call }) => call === 'Pass');
@@ -8701,7 +8814,7 @@ function runResponderStrongTwoNtContextTests (): number {
     { auction: ['1C', 'Pass', '1NT', 'Pass', '2NT', 'Pass'], expected: false },
     { auction: ['1C', 'Pass', '2D', 'Pass', '2NT', 'Pass'], expected: false },
     { auction: ['1C', 'Pass', '1H', 'Pass', '1NT', 'Pass'], expected: false },
-    { auction: ['1C', 'Pass', '1H', 'Double', '2NT', 'Pass'], expected: false },
+    { auction: ['1C', 'Pass', '1H', 'Double', '2NT', 'Pass'], expected: true },
   ];
   let failures = 0;
   for (const testCase of cases) {
@@ -8752,7 +8865,7 @@ function runResponderMajorOneNtContextTests (): number {
     { auction: ['1S', 'Pass', '1NT', 'Pass', '3C', 'Pass'], recognized: true },
     { auction: ['1D', 'Pass', '1NT', 'Pass', '2C', 'Pass'], recognized: false },
     { auction: ['1S', 'Pass', '2C', 'Pass', '2D', 'Pass'], recognized: false },
-    { auction: ['1S', 'Pass', '1NT', 'Double', '2C', 'Pass'], recognized: false },
+    { auction: ['1S', 'Pass', '1NT', 'Double', '2C', 'Pass'], recognized: true },
   ];
   let failures = 0;
   for (const testCase of cases) {
@@ -8920,7 +9033,7 @@ function runResponderMinorOneNtAndPassedHandTests (): number {
     { auction: ['1D', 'Pass', '1NT', 'Pass', '2H', 'Pass'], applicable: false },
     { auction: ['1D', 'Pass', '1H', 'Pass', '2D', 'Pass'], applicable: false },
     { auction: ['1S', 'Pass', '1NT', 'Pass', '2S', 'Pass'], applicable: false },
-    { auction: ['1D', 'Pass', '1NT', 'Double', '2D', 'Pass'], applicable: false },
+    { auction: ['1D', 'Pass', '1NT', 'Double', '2D', 'Pass'], applicable: true },
   ];
   for (const testCase of cases) {
     const result = evaluateUserCall('Pass', board, testCase.auction, defaultBiddingSystem);
@@ -9366,9 +9479,9 @@ function runResponderAfterStrongJumpShiftTests (): number {
     { name: 'Double jump is not a classic single strong jump shift',
       north: clubOpener, south: strongHearts,
       auction: ['1C', 'Pass', '3H', 'Pass', '4H', 'Pass'], expected: [] },
-    { name: 'Competitor intervened: do not inherit uncontested response meaning',
+    { name: 'Reviewed natural strong-shift raise after interference retains game force',
       north: clubOpener, south: strongHearts,
-      auction: ['1C', 'Pass', '2H', 'Double', '3H', 'Pass'], expected: [] },
+      auction: ['1C', 'Pass', '2H', 'Double', '3H', 'Pass'], expected: ['4H'] },
   ];
   const gameId = 'responder-rebid-game-after-strong-responder-jump-shift';
   const boundaryId = 'responder-rebid-boundary-after-strong-responder-jump-shift';

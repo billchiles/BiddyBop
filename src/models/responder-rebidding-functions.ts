@@ -5,8 +5,223 @@ import { hasPreemptSuitQuality } from './cards';
 import { cheapestBidInStrainAfter, compareSuitBids, getOpeningCallInfo, getOpeningPartnershipCalls,
          getResponderCall, isCallAvailableInAuction, isContractBid, getStrainFromSuitBid, openerRebidIsReverse, parseSuitBid, responseJump,
          responderPreviouslyPassed } from './auction';
-import { hasBasicSuitStopper } from './common-rule-helpers';
+import { hasBasicSuitStopper, guaranteedFitRequirement } from './common-rule-helpers';
 import type { Suit } from './cards';
+
+//// Responder's selected natural decisions after sandwich interference
+
+type SandwichResponderDecision = 'competitiveMajor' | 'diamondPass' | 'diamondInvite' |
+  'diamondInviteNt' | 'diamondGameNt' | 'repeatMinorPass' | 'repeatMajorPass' | 'repeatAfterPass' |
+  'passAfterPass' | 'delayedMajor' | 'simpleRaisePass' | 'simpleRaiseCompete' |
+  'acceptInvitationGame';
+
+/// Only the explicitly reviewed natural levels and strains qualify publicly. The same
+/// calculation is used for candidate selection and historical interpretation.
+export function refineSandwichResponderRebid (calls: Call[], context: AuctionEvalContext,
+    decision: SandwichResponderDecision): CallRefinementResult {
+  const info = getSandwichResponderRebidInfo(context);
+  if (info === null) return { calls: [], telemetryLines: ['Not a physical sandwich responder rebid.'] };
+  const { openingSuit, response, responseBid, rebid, rebidBid, advance, latest } = info;
+  const major = responseBid.strain === 'H' || responseBid.strain === 'S';
+  const openingMajor = openingSuit === 'H' || openingSuit === 'S';
+  const cheapestOpening = cheapestBidInStrainAfter(latest, openingSuit);
+  const cheapestResponse = cheapestBidInStrainAfter(latest, responseBid.strain);
+  const economicalSecond = rebidBid !== null && rebidBid.strain !== 'NT' &&
+    rebidBid.strain !== openingSuit && rebidBid.level === 2 &&
+    !(openingSuit === 'H' && rebidBid.strain === 'S');
+  let wanted: Call[] = [];
+  switch (decision) {
+    case 'competitiveMajor':
+      if (major && rebid === `2${responseBid.strain}` && advance !== 'Pass' &&
+          cheapestResponse === `3${responseBid.strain}`) wanted = [cheapestResponse];
+      break;
+    case 'diamondPass': case 'diamondInvite': case 'diamondInviteNt': case 'diamondGameNt':
+      if (info.opening === '1C' && response === '1D' && rebid === '2D' && advance === 'Pass') {
+        wanted = [decision === 'diamondPass' ? 'Pass' : decision === 'diamondInvite' ? '3D' :
+          decision === 'diamondInviteNt' ? '2NT' : '3NT'];
+      }
+      break;
+    case 'repeatMinorPass':
+      // A competitive repeat at three is not the voluntary 17–18-point jump repeat.
+      if (!openingMajor && advance === 'Pass' && rebidBid?.strain === openingSuit &&
+          (rebidBid.level === 2 || (rebidBid.level === 3 &&
+            parseSuitBid(info.overcall)?.level === 2 &&
+            cheapestBidInStrainAfter(parseSuitBid(info.overcall)!, openingSuit) === rebid))) wanted = ['Pass'];
+      break;
+    case 'repeatAfterPass':
+      if (rebid === 'Pass' && responseBid.strain !== 'NT' && cheapestResponse === `2${responseBid.strain}` &&
+          cheapestResponse !== null && !(info.overcall === 'Double' && advance === 'Pass')) wanted = [cheapestResponse];
+      break;
+    case 'passAfterPass':
+      if (rebid === 'Pass' && !(info.overcall === 'Double' && advance === 'Pass')) wanted = ['Pass'];
+      break;
+    case 'delayedMajor':
+      // Do not reinterpret an undisplaced voluntary raise of a repeated major as competitive.
+      // A reverse or a strong NT invitation has its own strength/force meaning.
+      if (openingMajor && response === '1NT' && cheapestOpening !== null &&
+          !(info.overcall === 'Double' && rebid === 'Pass' && advance === 'Pass') &&
+          (cheapestOpening === `2${openingSuit}` || cheapestOpening === `3${openingSuit}`) &&
+          (rebid === 'Pass' || economicalSecond ||
+            (rebid === `2${openingSuit}` && advance !== 'Pass'))) wanted = [cheapestOpening];
+      break;
+    case 'simpleRaisePass':
+      if (openingMajor && rebid === `3${openingSuit}` && advance === 'Pass') wanted = ['Pass'];
+      break;
+    case 'simpleRaiseCompete':
+      if (openingMajor && rebid === 'Pass' && advance === 'Pass' &&
+          cheapestOpening === `3${openingSuit}`) wanted = [cheapestOpening];
+      break;
+    case 'repeatMajorPass':
+      if (openingMajor && advance === 'Pass' && rebid === `2${openingSuit}`) wanted = ['Pass'];
+      break;
+    case 'acceptInvitationGame':
+      if (advance === 'Pass' && (rebid === '3NT' || rebid === `4${openingSuit}` && openingMajor ||
+          rebid === `5${openingSuit}` && !openingMajor)) wanted = ['Pass'];
+      break;
+  }
+  return { calls: calls.filter((call) => wanted.includes(call)),
+    telemetryLines: [`Reviewed natural sandwich responder ${decision}: ${wanted.join(', ') || 'none'}.`] };
+}
+
+/// Evaluate the actual responder's hand. Fit checks use the public minimum promised by
+/// the specific preceding treatment, not the earlier bidder's actual cards.
+export function sandwichResponderRebidApplies (call: Call, context: RuleEvalContext,
+    decision: SandwichResponderDecision): AppliesWhenResult {
+  const info = getSandwichResponderRebidInfo(context);
+  if (info === null) return { success: false, telemetryLines: ['Not a physical sandwich responder rebid.'] };
+  const f = context.handFacts;
+  const opening = info.openingSuit;
+  const response = info.responseBid.strain === 'NT' ? null : info.responseBid.strain;
+  const rebid = info.rebidBid?.strain === 'NT' ? null : info.rebidBid?.strain ?? null;
+  const requirements: NonNullable<CallEvidence['requirements']> = [];
+  const points = (min: number, max: number, valuation: 'length' | 'shortage') => {
+    const actual = valuation === 'length' ? f.totalPointsWLength : f.totalPointsWShortage;
+    requirements.push({ kind: 'totalPoints', actual, min, max, valuation, passed: actual >= min && actual <= max });
+  };
+  const hcp = (min: number, max: number) => requirements.push({ kind: 'hcp', actual: f.hcp,
+    min, max, passed: f.hcp >= min && f.hcp <= max });
+  const length = (suit: Suit, min: number, max?: number) => requirements.push({ kind: 'suitLength', suit,
+    actual: f.lengths[suit], min, max, passed: f.lengths[suit] >= min &&
+      (max === undefined || f.lengths[suit] <= max) });
+  const fit = (suit: Suit, partnerMinimum: number, required: number) =>
+    requirements.push(guaranteedFitRequirement(context, suit, partnerMinimum, required));
+  const balanced = () => requirements.push({ kind: 'balanced', actual: f.balanced, passed: f.balanced });
+  let displacedAction = false;
+  switch (decision) {
+    case 'competitiveMajor':
+      if (response === null) break;
+      fit(response, 4, 9); points(8, 12, 'shortage'); break;
+    case 'diamondPass': case 'diamondInvite':
+      fit('D', 4, 8); points(decision === 'diamondPass' ? 6 : 11, decision === 'diamondPass' ? 10 : 12, 'shortage'); break;
+    case 'diamondInviteNt': case 'diamondGameNt':
+      balanced(); hcp(decision === 'diamondInviteNt' ? 11 : 13, decision === 'diamondInviteNt' ? 12 : 16); break;
+    case 'repeatMinorPass': case 'repeatMajorPass': {
+      const repeat = responderMinimumRepeatedSuitPassApplies(call, context, true);
+      requirements.push(...(repeat.callEvidence?.requirements ?? []));
+      break;
+    }
+    case 'repeatAfterPass':
+      if (response !== null) requirements.push(...sandwichResponderRepeatRequirements(context, response));
+      break;
+    case 'passAfterPass':
+      // A minimum responder has already described the hand. Further action is optional;
+      // no partner support or advancer strength is assumed.
+      if (info.response === `2${opening}`) {
+        if (opening === 'H' || opening === 'S') {
+          length(opening, 3); points(6, 10, 'shortage');
+          const cheapest = cheapestBidInStrainAfter(info.latest, opening);
+          displacedAction = (cheapest === null || parseSuitBid(cheapest)!.level > 3) &&
+            guaranteedFitRequirement(context, opening, 5, 9).passed && f.totalPointsWShortage >= 8;
+        }
+        else { length(opening, opening === 'C' ? 5 : 4); hcp(6, 10); }
+      } else if (info.response === '1NT' && (opening === 'H' || opening === 'S') &&
+          f.lengths[opening] === 3 && f.totalPointsWShortage >= 11) {
+        // Do not let the ordinary minimum Pass conceal a delayed limit raise.
+        points(6, 10, 'shortage');
+      } else if (info.response === '1NT') hcp(6, 10);
+      else if (info.responseBid.level === 1) {
+        points(6, 10, 'length');
+        if (response !== null) {
+          const cheapest = cheapestBidInStrainAfter(info.latest, response);
+          displacedAction = (cheapest === null || parseSuitBid(cheapest)!.level > 2) &&
+            sandwichResponderRepeatRequirements(context, response).every((check) => check.passed);
+        }
+      }
+      else if (info.responseBid.strain === 'NT') { hcp(11, 12); balanced(); }
+      else if (info.responseBid.strain === opening) {
+        if (opening === 'H' || opening === 'S') points(11, 12, 'shortage'); else hcp(11, 12);
+      } else if (responseJump(info.opening as SuitBid, info.response) === 1) hcp(4, 7);
+      else hcp(11, 12);
+      break;
+    case 'delayedMajor':
+      length(opening, 3, 3); fit(opening, 5, 8); points(11, 12, 'shortage');
+      if (opening === 'H') length('S', 0, 3);
+      break;
+    case 'simpleRaisePass':
+      length(opening, 3); points(6, 10, 'shortage'); break;
+    case 'simpleRaiseCompete':
+      fit(opening, 5, 9); points(8, 10, 'shortage'); break;
+    case 'acceptInvitationGame':
+      if (info.response === '2NT') { hcp(11, 12); balanced(); }
+      else if (opening === 'H' || opening === 'S') { points(11, 12, 'shortage'); length(opening, 4); }
+      else { hcp(11, 12); length(opening, opening === 'C' ? 5 : 4); }
+      break;
+  }
+  const success = !displacedAction && requirements.length > 0 && requirements.every((check) => check.passed);
+  return { success, telemetryLines: [`${success ? 'PASS' : 'FAIL'}: ${decision}; ${f.hcp} HCP, ` +
+    `${f.totalPointsWLength} length points, ${f.totalPointsWShortage} shortage points.` +
+    (displacedAction ? ' An otherwise qualifying action is displaced beyond the reviewed level.' : '')],
+    callEvidence: { requirements, naturalResponderRebid: {
+      family: 'sandwich', decision, hcp: f.hcp, lengthPoints: f.totalPointsWLength,
+      supportPoints: f.totalPointsWShortage, balanced: f.balanced, openingSuit: opening,
+      responseSuit: response, rebidSuit: rebid, openingLength: f.lengths[opening],
+      responseLength: response === null ? 0 : f.lengths[response], rebidLength: rebid === null ? 0 : f.lengths[rebid],
+      openerRebid: info.rebid, sandwichCall: info.overcall, sandwichAdvance: info.advance, displacedAction, success,
+    } } };
+}
+
+/// The same independent long-suit check identifies a qualifying economical repeat
+/// and the judgment boundary when that repeat has been displaced beyond two.
+function sandwichResponderRepeatRequirements (context: RuleEvalContext, suit: Suit):
+    NonNullable<CallEvidence['requirements']> {
+  const length = context.handFacts.lengths[suit];
+  const points = context.handFacts.totalPointsWLength;
+  return [
+    { kind: 'suitLength', suit, actual: length, min: 6, passed: length >= 6 },
+    { kind: 'totalPoints', actual: points, min: 8, max: 12, valuation: 'length', passed: points >= 8 && points <= 12 },
+    { kind: 'goodSuitQuality', suit, passed: hasPreemptSuitQuality(context.hand, suit) },
+  ];
+}
+
+/// An actual reverse remains at its original descriptive level. This helper is used
+/// only after the public matcher has established a natural opener rebid.
+export function sandwichResponderReverse (context: AuctionEvalContext): boolean {
+  const info = getSandwichResponderRebidInfo(context);
+  return info !== null && info.rebidBid !== null && info.rebidBid.strain !== 'NT' &&
+    info.rebidBid.strain !== info.openingSuit && info.rebidBid.strain !== info.responseBid.strain &&
+    cheapestBidInStrainAfter(info.responseBid, info.rebidBid.strain) === info.rebid &&
+    openerRebidIsReverse(parseSuitBid(info.opening)!, info.responseBid, info.rebidBid);
+}
+
+/// Actual physical calls, including Passes. The matching declarations establish the
+/// public meanings before these calculations run; no prior bidder's hand is consulted.
+export function getSandwichResponderRebidInfo (context: AuctionEvalContext) {
+  const opening = getOpeningCallInfo(context.dealer, context.auction);
+  if (context.stage !== 'responderRebid' || opening === null ||
+      !/^1[CDHS]$/.test(opening.call) || context.auction.length !== opening.index + 6 ||
+      context.auction[opening.index + 1] !== 'Pass') return null;
+  const i = opening.index;
+  const response = context.auction[i + 2];
+  const overcall = context.auction[i + 3];
+  const rebid = context.auction[i + 4];
+  const advance = context.auction[i + 5];
+  const latest = [...context.auction].reverse().find(isContractBid);
+  if (response === undefined || !isContractBid(response) || overcall === undefined ||
+      overcall === 'Pass' || rebid === undefined || advance === undefined || latest === undefined) return null;
+  return { opening: opening.call, openingSuit: opening.call[1] as Suit, response,
+    responseBid: parseSuitBid(response)!, overcall, rebid, rebidBid: parseSuitBid(rebid),
+    advance, latest: parseSuitBid(latest)! };
+}
 
 //// Other natural responder rebids after one-level suit responses
 
@@ -39,7 +254,8 @@ export function responderSevenSpadeGameApplies (_call: Call, context: RuleEvalCo
 /// to rebid. A minor repeat can now be five cards in a forced awkward rebid, so require
 /// three-card minor support for a guaranteed eight-card fit. A single card can still be
 /// acceptable opposite a known six-card major in this selected natural treatment.
-export function responderMinimumRepeatedSuitPassApplies (_call: Call, context: RuleEvalContext):
+export function responderMinimumRepeatedSuitPassApplies (_call: Call, context: RuleEvalContext,
+    sandwich = false):
     AppliesWhenResult {
   const opening = getOpeningCallInfo(context.dealer, context.auction)?.call;
   const response = getResponderCall(context.dealer, context.auction);
@@ -48,12 +264,23 @@ export function responderMinimumRepeatedSuitPassApplies (_call: Call, context: R
   const responseSuit = response !== null && isContractBid(response)
     ? getStrainFromSuitBid(response) : 'NT';
   const lengths = context.handFacts.lengths;
-  const fitMinimum = openerSuit === 'H' || openerSuit === 'S' ? 1 : 3;
+  const major = openerSuit === 'H' || openerSuit === 'S';
+  const fitMinimum = major ? 1 : sandwich ? 2 : 3;
   const success = openerSuit !== 'NT' && responseSuit !== 'NT' &&
     lengths[openerSuit] >= fitMinimum && lengths[responseSuit] >= 4 &&
     lengths[responseSuit] <= 5 && context.handFacts.totalPointsWLength >= 6 &&
     context.handFacts.totalPointsWLength <= 10;
-  return { success, telemetryLines: [
+  // A reviewed competitive minor repeat promises six, unlike the quiet fallback.
+  const requirements: NonNullable<CallEvidence['requirements']> | undefined =
+    sandwich && openerSuit !== 'NT' && responseSuit !== 'NT' ? [
+      major ? { kind: 'suitLength', suit: openerSuit, actual: lengths[openerSuit], min: fitMinimum,
+        passed: lengths[openerSuit] >= fitMinimum } : guaranteedFitRequirement(context, openerSuit, 6, 8),
+      { kind: 'suitLength', suit: responseSuit, actual: lengths[responseSuit], min: 4, max: 5,
+        passed: lengths[responseSuit] >= 4 && lengths[responseSuit] <= 5 },
+      { kind: 'totalPoints', actual: context.handFacts.totalPointsWLength, min: 6, max: 10, valuation: 'length',
+        passed: context.handFacts.totalPointsWLength >= 6 && context.handFacts.totalPointsWLength <= 10 },
+    ] : undefined;
+  return { success, ...(requirements === undefined ? {} : { callEvidence: { requirements } }), telemetryLines: [
     `${success ? 'PASS' : 'FAIL'}: minimum preference for opener's repeated suit; ` +
     `opener suit ${openerSuit}, response suit ${responseSuit}, ` +
     `length points ${context.handFacts.totalPointsWLength}.`,
@@ -251,7 +478,9 @@ export function responderStrongSecondSuitGamePublicMeaning (calls: Call[], conte
 /// Neither the printed suit combination nor the opponent's intervening Passes define the family.
 export function getResponderStrongSecondSuit (context: AuctionEvalContext):
     { kind: 'reverse' | 'jumpShift'; opening: Suit; response: Suit; second: Suit } | null {
-  const continuation = getUncontestedThreeCallContinuation(context);
+  const sandwich = getSandwichResponderRebidInfo(context);
+  const continuation = getUncontestedThreeCallContinuation(context) ??
+    (sandwich?.advance === 'Pass' ? sandwich : null);
   if (continuation === null || !/^1[CDHS]$/.test(continuation.opening) ||
       !/^1[CDHS]$/.test(continuation.response)) return null;
   const opening = parseSuitBid(continuation.opening);
@@ -267,7 +496,7 @@ export function getResponderStrongSecondSuit (context: AuctionEvalContext):
     openerRebidIsReverse(opening, response, rebid);
   const jumpShift = rebid.level === cheapestParsed.level + 1 &&
     ! openerRebidIsReverse(opening, response, cheapestParsed);
-  if (!reverse && !jumpShift) return null;
+  if (!reverse && (!jumpShift || sandwich !== null)) return null;
   return { kind: reverse ? 'reverse' : 'jumpShift', opening: opening.strain as Suit,
            response: response.strain as Suit, second: rebid.strain as Suit };
 }
@@ -385,7 +614,11 @@ export function responderAfterMajorOneNtApplies (call: Call, context: RuleEvalCo
   const facts = context.handFacts;
   const majorLength = facts.lengths[info.opening];
   const suitLength = facts.lengths[info.rebid];
-  const minimum = facts.hcp >= 6 && facts.hcp <= 10;
+  const sandwich = getSandwichResponderRebidInfo(context);
+  const delayedSupport = sandwich !== null && majorLength === 3 &&
+    (info.opening !== 'H' || facts.lengths.S <= 3) &&
+    facts.totalPointsWShortage >= 11 && facts.totalPointsWShortage <= 12;
+  const minimum = facts.hcp >= 6 && facts.hcp <= 10 && !delayedSupport;
   let success = false;
   switch (decision) {
     case 'passMajor':
@@ -400,7 +633,7 @@ export function responderAfterMajorOneNtApplies (call: Call, context: RuleEvalCo
       break;
     case 'passSecond':
       success = info.kind === 'second' && minimum &&
-        suitLength >= (info.rebid === 'H' || system.majorOneNtResponse === 'nonForcing' ||
+        suitLength >= (sandwich !== null || info.rebid === 'H' || system.majorOneNtResponse === 'nonForcing' ||
                        responderPreviouslyPassed(context.dealer, context.auction) ? 4 :
                        info.rebid === 'C' ? 6 : 5);
       break;
@@ -421,19 +654,22 @@ export function responderAfterMajorOneNtApplies (call: Call, context: RuleEvalCo
         facts.hcp <= 12 && majorLength <= 2;
       break;
   }
+  const fit = sandwich !== null && decision === 'passSecond' && info.kind === 'second'
+    ? guaranteedFitRequirement(context, info.rebid, 4, 8) : undefined;
   return { success, telemetryLines: [
     `${success ? 'PASS' : 'FAIL'}: ${decision} after ${info.kind} of ${info.rebid}; ` +
     `HCP ${facts.hcp}, major length ${majorLength}, second length ${suitLength}, ` +
     `forcing 1NT ${system.majorOneNtResponse === 'forcing'}.`,
-  ], callEvidence: { naturalResponderRebid: {
+  ], callEvidence: { ...(fit === undefined ? {} : { requirements: [fit] }), naturalResponderRebid: {
       family: 'majorOneNt', decision: decision, hcp: facts.hcp,
       lengthPoints: facts.totalPointsWLength,
       supportPoints: facts.totalPointsWShortage,
       balanced: facts.balanced,
       openingSuit: info.opening, responseSuit: null, rebidSuit: info.rebid,
       openingLength: majorLength, responseLength: 0, rebidLength: suitLength,
-      forcingOneNt: system.majorOneNtResponse === 'forcing' &&
+      forcingOneNt: sandwich === null && system.majorOneNtResponse === 'forcing' &&
         !responderPreviouslyPassed(context.dealer, context.auction),
+      ...(sandwich === null ? {} : { sandwichCall: sandwich.overcall, sandwichAdvance: sandwich.advance }),
       success,
     } } };
 }
@@ -559,9 +795,13 @@ export function getResponderAfterMinorJumpRepeat (context: AuctionEvalContext):
       context.auction.length !== opening.index + 6) return null;
   const start = opening.index;
   const response = context.auction[start + 2];
+  const sandwich = getSandwichResponderRebidInfo(context);
+  const prior = sandwich === null ? null : parseSuitBid(sandwich.overcall);
+  const jumpStillVoluntary = sandwich === null || prior === null ||
+    cheapestBidInStrainAfter(prior, opening.call[1] as Suit) === `2${opening.call[1]}`;
   if ((response !== '1H' && response !== '1S') ||
       context.auction[start + 1] !== 'Pass' ||
-      context.auction[start + 3] !== 'Pass' ||
+      !jumpStillVoluntary ||
       context.auction[start + 4] !== `3${opening.call[1]}` ||
       context.auction[start + 5] !== 'Pass') return null;
   return { opening: opening.call[1] as 'C' | 'D', response: response[1] as 'H' | 'S' };
@@ -1160,7 +1400,8 @@ export function responderStrongJumpShiftGamePublicMeaning (calls: Call[], contex
 /// checked by the rules that use this helper.
 export function getResponderAfterStrongJumpShift (context: AuctionEvalContext):
     { opening: Suit; response: Suit; rebid: Call; kind: 'raise' | 'repeat' | 'secondSuit' | 'notrump' } | null {
-  const seq = getUncontestedThreeCallContinuation(context);
+  const sandwich = getSandwichResponderRebidInfo(context);
+  const seq = getUncontestedThreeCallContinuation(context) ?? (sandwich?.advance === 'Pass' ? sandwich : null);
   if (seq === null || ! /^1[CDHS]$/.test(seq.opening)) return null;
   const response = parseSuitBid(seq.response);
   const rebid = parseSuitBid(seq.rebid);
@@ -1279,7 +1520,8 @@ export function refineResponderSupportMajorGame (calls: Call[], context: Auction
 export function getResponderMajorSupportConvention (context: AuctionEvalContext,
     system: BiddingSystem):
     { kind: 'jacoby2NT' | 'splinter'; major: Suit; rebid: Call } | null {
-  const seq = getUncontestedThreeCallContinuation(context);
+  const sandwich = getSandwichResponderRebidInfo(context);
+  const seq = getUncontestedThreeCallContinuation(context) ?? (sandwich?.advance === 'Pass' ? sandwich : null);
   if (seq === null || (seq.opening !== '1H' && seq.opening !== '1S')) return null;
   const major = seq.opening[1] as Suit;
   if (seq.response === '2NT' && system.majorGameForceWithSupport === 'jacoby2NT' &&
