@@ -34,8 +34,16 @@ complete specification.
   many later judgment-heavy competitive continuations are deliberately not taught.
   Omitted coverage is not a claim that those bids are unsound or nonstandard.
 
-When guidance and fixed thresholds differ from general bridge practice, explanations
-should distinguish the app's chosen treatment from broader partnership judgment.
+Distinguish partnership agreements (such as a selected 15–17 HCP 1NT range),
+commonly taught guidelines, and BiddyBop-specific executable teaching constraints.
+For the latter, explain the selected strength, shape, suit-quality and fit requirements
+without presenting precise numerical boundaries as universal bridge laws. Where relevant,
+acknowledge that actual playing strength, suit texture, honor concentration, distribution,
+vulnerability and the competitive auction can justify shading a threshold or choosing Pass.
+This applies equally to supported and rejected calls: a call outside the selected treatment
+is not necessarily bad bridge. Use general rule guidance to convey shared qualifications
+rather than appending repetitive disclaimers to every hand-specific explanation. Scope
+boundaries explain why the decision needs more judgment, not that an unmodeled bid is wrong.
 Do not create additional SAYC-versus-modern settings or classification properties
 merely to document these differences.
 
@@ -1269,9 +1277,60 @@ NT values at least 12 HCP opposite a one-level overcall or 11 opposite a two/thr
 overcall. A blocked two-level side-suit action may also warrant judgment; do not promote
 it. These are scope indicators, not extra bids. A qualifying constructive action suppresses
 both the fallback Pass and judgment boundary; otherwise the boundary takes precedence over
-Pass. Suppression is specific to natural sandwich suit advances, not compulsory takeout
-or quiet natural NT conventions. Public call interpretation does not use the evaluated
+Pass. Suppression here is specific to natural sandwich suit advances; outstanding takeout Doubles
+and quiet natural NT conventions have distinct obligations. Public call interpretation does not use the evaluated
 hand, and no direct rule, forcing meaning, or suppression changes.
+
+### Sandwich advancer after a takeout Double
+
+At physical +5, after an initial natural one-level new suit, natural 1NT or natural
+simple raise, interpret partner's takeout Double from the public auction. Responder's
+actual contract is doubled, not necessarily opener's. After a one-level new suit (A),
+partner promises at least four cards in each of the two unbid suits. After 1NT (C)
+or a simple raise (D), partner promises three in all three unbid suits and four in
+at least one unbid major. After a major opening the other major specifically promises
+four; after a minor opening neither individual major necessarily promises four.
+Use these public minima, never the doubler's private cards.
+
+If opener actually Passes, advancer normally must respond even with zero HCP. Choose
+a cheapest legal unbid suit with four or more cards; allow a three-card suit only when
+no four-card unbid suit exists. A cheapest three-level bid after a two-level raise is
+compulsory, not a jump. In A/C a single-jump invitation requires 9–11 length points,
+8+ actual HCP and a guaranteed eight-card fit. Prefer a major when suit lengths are
+comparable, retaining independently qualifying alternatives. Independently evaluate
+the economical minimum (0–11 length points), then explicitly suppress it when any
+invitation qualifies. This preserves the compulsory minimum when the HCP or fit test
+fails. D has no modeled invitational jump; an economical advance with up to 11 length
+points remains appropriate within this teaching treatment. A strong hand (12+ length
+points), extraordinary absence of a three-card unbid suit, or penalty conversion needs
+judgment; there is no ordinary Pass rule while the Double remains outstanding.
+
+A reviewed natural opener rebid displaces the Double. An economical one-/two-level
+natural free bid requires 6–10 length points and a guaranteed eight-card fit in a
+still-unbid suit. No jump or automatic three-level free advance. D uses this same
+calculation only if a reviewed economical action is available; the supported substantive
+opener rebids over a simple raise generally leave no such action. With no qualifying
+constructive free advance, ordinary fallback Pass is available unless 11+ length points
+or an otherwise qualifying fit displaced beyond two indicates a judgment boundary.
+A constructive free advance or minimum/jump response is nonforcing. Pass remains a
+real-world judgment option after interference. Unsupported/artificial/ambiguous opener
+actions have a separate scope boundary rather than an invented natural meaning.
+
+The familiar compulsory response, invitational jump and constructive free bid are
+established bridge instruction (e.g. Larry Cohen, [Takeout Doubles](https://www.larryco.com/bridge-articles/takeout-doubles-774),
+and Karen Walker, [Overcalls and Takeout Doubles](https://kwbridge.com/comp.htm)).
+The exact length-point valuation, HCP floor, guaranteed fit and restricted level/strength
+boundaries are selected teaching constraints, not universal requirements. Playing strength,
+suit quality and vulnerability can justify different choices. Do not teach a new strong-doubler,
+responsive-Double or penalty-conversion system here.
+
+Direct and sandwich takeout advances share the suit selection and context calculations.
+The public-only calculation selects economical or single-jump calls without applying
+private shape or strength checks; a later doubler cannot infer the actual strength or
+four-card length of a compulsory minimum. The direct cuebid, NT and major-game
+advances remain direct-only, including their existing weak-two and strong off-shape
+doubler caveats. Suppression uses evaluated candidates, not declaration order. Preserve
+historical force interpretation and direct/weak-two/DONT behavior.
 
 ## Responder after an opponent's natural suit overcall
 
