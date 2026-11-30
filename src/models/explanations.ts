@@ -533,6 +533,12 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
   lines.push(...getOpenerTwoLevelNewSuitRebidLines(result, rule));
   lines.push(...getOpenerOneLevelNewSuitRebidLines(result, rule));
   lines.push(...getNaturalResponderRebidLines(result, rule, handFacts));
+  if (rule.auctionContext?.responderRebidAfterSandwich !== undefined) {
+    const stoppers = competitiveOpener?.callEvidence?.requirements?.filter((check) =>
+      check.kind === 'stopper' && check.passed) ?? [];
+    if (stoppers.length > 0) lines.push(`Your hand also has the basic stopper${stoppers.length === 1 ? '' : 's'} ` +
+      `required in the naturally bid opposing suit${stoppers.length === 1 ? '' : 's'} [${rule.id}].`);
+  }
   lines.push(...getConventionalResponderRebidLines(result, rule));
   lines.push(...getResponderSimpleRaiseSupportLines(result, rule, handFacts));
   lines.push(...getOpenerRaiseRebidLines(result, rule, handFacts));
@@ -550,7 +556,11 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
     // Do not repeat the ID when the hand-specific explanation already identifies this rule.
     const hasRuleId = lines.slice(firstEvidenceLine).some((line) =>
       line.includes(`[${rule.id}]`));
-    appendRuleExplanation(lines, rule, handFacts, auctionLength, !hasRuleId);
+    const guidanceRule = competitiveOpener?.callEvidence?.naturalResponderRebid?.sandwichCall !== undefined &&
+      rule.id === 'responder-rebid-pass-second-suit-after-major-1nt'
+      ? { ...rule, guidance: ['The opponent’s intervention released the original one-round force. ' +
+        'This reviewed natural second suit promises four cards, even with forcing 1NT enabled.'] } : rule;
+    appendRuleExplanation(lines, guidanceRule, handFacts, auctionLength, !hasRuleId);
   }
 }
 
@@ -7805,6 +7815,33 @@ export function getNaturalResponderRebidLines(
   if (candidate?.ruleApplies !== true) return [];
   const e = candidate.callEvidence?.naturalResponderRebid;
   const id = `[${rule.id}]`;
+  const opposingStoppers = candidate.callEvidence?.requirements?.filter((check) => check.kind === 'stopper') ?? [];
+  if (e?.family === 'sandwich' && e.success) {
+    const fit = minorRequirement(candidate, 'guaranteedFit');
+    const fitText = fit === undefined ? '' : ` Partner promises at least ${fit.partnerMinimum} cards; ` +
+      `your ${fit.ownLength} give at least ${fit.combinedMinimum} combined trumps.`;
+    const stopped = opposingStoppers.length === 0 ? '' : ` You have the required basic opposing-suit stopper${opposingStoppers.length === 1 ? '' : 's'}.`;
+    switch (e.decision) {
+      case 'competitiveMajor': case 'simpleRaiseCompete':
+        return [`With ${e.supportPoints} total points with shortage, ${result.normalizedCall} competes for the partscore, not an invitation.${fitText} ${id}`];
+      case 'diamondPass': case 'diamondInvite':
+        return [`Your ${e.supportPoints} total points with shortage support ${e.decision === 'diamondPass' ? 'stopping in diamonds' : 'a voluntary diamond invitation'}.${fitText} ${id}`];
+      case 'diamondInviteNt': case 'diamondGameNt':
+        return [`Your balanced ${e.hcp}-HCP hand ${e.decision === 'diamondInviteNt' ? 'invites notrump game' : 'places game in notrump'}.${stopped} ${id}`];
+      case 'repeatMinorPass': case 'repeatMajorPass':
+        return [`With ${e.lengthPoints} total points with length, you can accept opener’s six-card suit.${fitText} ${id}`];
+      case 'repeatAfterPass':
+        return [`Opener has not promised support. Your ${e.responseLength}-card original suit has concentrated honors and you have ${e.lengthPoints} total points with length; the economical repeat is natural and nonforcing ${id}.`];
+      case 'passAfterPass':
+        return [`Opener actually Passed, making no further suit or strength promise. Your limited values do not justify a selected further competitive action, so you can Pass ${id}.`];
+      case 'delayedMajor':
+        return [`You have ${e.openingLength} cards in opener’s major and ${e.supportPoints} total points with shortage. The initial 1NT concealed limit-raise support; this economical competitive action is nonforcing, not a voluntary jump invitation.${fitText} ${id}`];
+      case 'simpleRaisePass':
+        return [`Your ${e.supportPoints} total points with shortage are minimum raise values. Opener competed to three; Pass accepts the contract rather than declining an invitation ${id}.`];
+      case 'acceptInvitationGame':
+        return [`Opener accepted your invitation and placed a natural game. With your ordinary invitational values, Pass accepts the contract ${id}.`];
+    }
+  }
   if (e !== undefined && e.success) {
     switch (e.family) {
       case 'economical':
@@ -7834,7 +7871,9 @@ export function getNaturalResponderRebidLines(
           case 'preferMajor':
             return [`After your 1NT response, ${e.hcp} HCP and ${e.openingLength} cards in opener's major support preferring that suit to the new minor.${e.forcingOneNt ? ' Under the forcing-1NT agreement, opener may have manufactured a shorter minor rather than showing a four-card suit.' : ''} ${id}`];
           case 'passSecond':
-            return [`With ${e.hcp} HCP and ${e.rebidLength} cards in opener's second suit, you have the fit required by the selected 1NT-response agreement to Pass ${id}.`];
+            return [e.sandwichCall !== undefined
+              ? `Competition interrupted the original 1NT obligation. Opener’s natural second suit promises four or more; your ${e.rebidLength} cards and ${e.hcp} HCP support accepting the known fit ${id}.`
+              : `With ${e.hcp} HCP and ${e.rebidLength} cards in opener's second suit, you have the fit required by the selected 1NT-response agreement to Pass ${id}.`];
           case 'inviteMajor': case 'delayedLimitRaise':
             return [`Your ${e.supportPoints} support points show invitational strength with opener's major. This is not a game force; opener may decline ${id}.`];
           case 'longMinor':
@@ -7970,13 +8009,33 @@ export function getNaturalResponderRebidLines(
 /// Explain only the specific requirement of a tested, rejected natural rebid.
 export function getNaturalResponderRebidFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
+  if (result.normalizedCall === 'Double' && result.ruleDiagnostics.some(({ rule }) =>
+      rule.id.startsWith('responder-rebid-sandwich-'))) {
+    return ['Reopening Doubles in this sandwich auction require partnership and defensive judgment. ' +
+      'A cooperative takeout Double and a penalty-oriented Double can have different meanings; BiddyBop does not evaluate this choice.'];
+  }
   for (const diagnostic of result.ruleDiagnostics) {
     if (!diagnostic.rule.id.startsWith('responder-rebid-')) continue;
     const candidate = diagnostic.candidates.find((item) => item.call === result.normalizedCall);
     if (candidate === undefined || candidate.ruleApplies) continue;
     const e = candidate.callEvidence?.naturalResponderRebid;
-    if (e === undefined) continue;
     const id = `[${diagnostic.rule.id}]`;
+    const failedStopper = candidate.callEvidence?.requirements?.find((check) => check.kind === 'stopper' && !check.passed);
+    if (failedStopper?.kind === 'stopper' && failedStopper.suit !== undefined) {
+      return [`This competitive notrump treatment requires a basic stopper in ${suitPlural(`1${failedStopper.suit}` as Call)}; your hand lacks one ${id}.`];
+    }
+    if (e?.family === 'sandwich') {
+      if (e.displacedAction === true) return [`Your hand may justify further competition, but the economical action is no longer available at the reviewed level. Further judgment is needed ${id}.`];
+      const fit = minorRequirement(candidate, 'guaranteedFit');
+      if (fit !== undefined && !fit.passed) return [`Partner’s public minimum and your ${fit.ownLength} cards guarantee only ${fit.combinedMinimum} trumps. BiddyBop uses a known ${fit.required}-card fit for this treatment. Experienced players may make different competitive choices based on working honors, distribution, vulnerability and the auction ${id}.`];
+      const failed = candidate.callEvidence?.requirements?.find((check) => !check.passed);
+      if (failed?.kind === 'hcp' || failed?.kind === 'totalPoints') return [`BiddyBop uses ${strengthRange(failed, failed.kind === 'totalPoints' ? failed.valuation : undefined)} for this selected treatment; you have ${strengthValue(failed, failed.kind === 'totalPoints' ? failed.valuation : undefined)}. Borderline competitive choices depend on hand and auction judgment ${id}.`];
+      if (failed?.kind === 'suitLength') return [`This selected natural continuation requires ${failed.min === failed.max ? `exactly ${failed.min}` : failed.max === undefined ? `at least ${failed.min}` : `${failed.min}–${failed.max}`} cards in ${suitPlural(`1${failed.suit}` as Call)}; you have ${failed.actual} ${id}.`];
+      if (failed?.kind === 'goodSuitQuality') return [`BiddyBop uses concentrated honors (${PREEMPT_SUIT_QUALITY}) for an independent competitive suit repeat. Suit texture and playing strength require judgment ${id}.`];
+      if (failed?.kind === 'balanced') return [`This selected notrump continuation requires a balanced hand ${id}.`];
+      if (result.normalizedCall === 'Pass' && getApplicableCandidateCalls(result).some(({ call }) => call !== 'Pass')) return [`A constructive action qualifies instead of fallback Pass. A cautious Pass may still be reasonable in competitive bridge ${id}.`];
+    }
+    if (e === undefined) continue;
     if (e.family === 'standardTwoLevel') {
       if (e.hcp < 11) return [`This Standard continuation requires at least 11 HCP; you have ${e.hcp} ${id}.`];
       if (e.decision === 'repeatResponse' && e.responseLength < 6) {
@@ -9948,9 +10007,10 @@ function namedStopperSuit(check: Extract<Requirement, { kind: 'stopper' }>): str
 }
 
 function strengthValue(check: Extract<Requirement, { kind: 'hcp' | 'totalPoints' }>,
-                       valuation: 'length' | null = null): string {
+                       valuation: 'length' | 'shortage' | null = null): string {
   const units = check.kind === 'hcp' ? 'HCP' :
-    valuation === 'length' ? 'total points with length' : 'total points';
+    valuation === 'length' ? 'total points with length' :
+    valuation === 'shortage' ? 'total points with shortage' : 'total points';
   return `${check.actual} ${units}`;
 }
 

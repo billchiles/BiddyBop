@@ -310,9 +310,12 @@ export type SandwichResponseKind = 'naturalOneLevelNewSuit' | 'naturalNonjumpTwo
   'naturalSimpleRaise' | 'naturalInvitation' | 'naturalWeakJumpShift' |
   'higherGameForcingResponse' | 'naturalGamePlacement' | 'otherResponse';
 
-/// Opener's second call, classified only as needed for sandwich advancing.
+/// Opener's second call, classified for later sandwich decisions.
 /// Other includes artificial, unknown and ambiguous public meanings.
 export type SandwichOpenerRebidKind = 'pass' | 'naturalSuit' | 'naturalNotrump' | 'other';
+
+/// Advancer's actual second call; printed convention strains are not natural suits.
+export type SandwichAdvancerCallKind = 'pass' | 'naturalSuit' | 'naturalNotrump' | 'other';
 
 /// AuctionContext decides whether a rule belongs to the current auction, not whether the hand qualifies or which call wins.
 export interface AuctionContext {
@@ -347,8 +350,13 @@ export interface AuctionContext {
   sandwichResponseKind?: SandwichResponseKind | SandwichResponseKind[];
   // Requires a known public response with (true) or without (false) an established game force.
   sandwichResponseGameForcing?: boolean;
-  // At sandwich advancing, constrain the public meaning of opener's actual second call.
+  // At sandwich advancing or responder rebidding, constrain opener's actual second call.
   sandwichOpenerRebidKind?: SandwichOpenerRebidKind | SandwichOpenerRebidKind[];
+  // At sandwich responder rebidding, constrain advancer's actual second call.
+  sandwichAdvancerCallKind?: SandwichAdvancerCallKind | SandwichAdvancerCallKind[];
+  // Opt in to reuse after sandwich interference with a known natural opener rebid
+  // and physical advancer Pass; specify the original game-force status. Quiet meaning is unchanged.
+  responderRebidAfterSandwich?: 'nonGameForcing' | 'gameForcing';
   // Ordinary opener-rebid rules must opt in before they can be reused after opponent interference.
   // Explicit competitive opener-rebid rules instead declare their interference context directly.
   openerRebidAfterInterference?: boolean;
@@ -999,7 +1007,7 @@ export interface CallEvidence {
   // Responder rebids
   naturalResponderRebid?: {
     family: 'economical' | 'majorOneNt' | 'minorOneNt' | 'twoOverOne' |
-      'standardTwoLevel' | 'strongSecondSuit' | 'strongJumpShift';
+      'standardTwoLevel' | 'strongSecondSuit' | 'strongJumpShift' | 'sandwich';
     decision: string;
     hcp: number;
     lengthPoints: number;
@@ -1019,6 +1027,11 @@ export interface CallEvidence {
     // Responder's selected 1NT response created an actual one-round force.
     forcingOneNt?: boolean;
     openerRebid?: string;
+    // Actual opponents' actions, rather than the compact partnership auction.
+    sandwichCall?: Call;
+    sandwichAdvance?: Call;
+    // A sound economical competitive action is unavailable at its reviewed level.
+    displacedAction?: boolean;
     success: boolean;
   };
   conventionalResponderRebid?: {

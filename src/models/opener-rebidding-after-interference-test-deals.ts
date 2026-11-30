@@ -958,8 +958,9 @@ export const OPENER_REBID_AFTER_INTERFERENCE_TEST_DEALS: RuleTestDeal[] = [
   },
   //// Opener after sandwich interference following a natural one-level new suit
   {
-    description: '1C Pass 1H 1S 2H: Original motivating natural 2H raise; the overcall interrupts the force, but the four-card fit still supports a minimum raise. East raises spades economically with three-card support.',
-    practiceAuction: ['1C', 'Pass', '1H', '1S', '2H', '2S'],
+    description: '1C Pass 1H 1S 2H: Original motivating natural 2H raise; the overcall interrupts the force, but the four-card fit still supports a minimum raise. East raises spades economically with three-card support; South competes with a guaranteed nine-card heart fit.',
+    practiceAuction: ['1C', 'Pass', '1H', '1S', '2H', '2S', '3H'],
+    expectedResponderRebidCalls: [{ call: '3H', ruleIds: ['responder-rebid-sandwich-competitive-major-raise'] }],
     expectedOpeningCalls: [{ call: '1C', ruleIds: ['open-convenient-minor'] }],
     expectedResponseCalls: [{ call: '1H', ruleIds: ['respond-to-minor-w/-new-suit-one-level-priority'] }],
     expectedOvercallCalls: [{ call: '1S', ruleIds: ['sandwich-overcall-simple-suit-at-one-level'] }],
@@ -997,8 +998,9 @@ export const OPENER_REBID_AFTER_INTERFERENCE_TEST_DEALS: RuleTestDeal[] = [
     west: { S: 'Q', H: 'AKT83', D: '863', C: 'KT32' },
   },
   {
-    description: '1D Pass 1S Double Pass 3C: East has invitational values and a guaranteed eight-card club fit, so jumps.',
-    practiceAuction: ['1D', 'Pass', '1S', 'Double', 'Pass', '3C'],
+    description: '1D Pass 1S Double Pass 3C: East has invitational values and a guaranteed eight-card club fit, so jumps. South has minimum values and no independent competitive action.',
+    practiceAuction: ['1D', 'Pass', '1S', 'Double', 'Pass', '3C', 'Pass'],
+    expectedResponderRebidCalls: [{ call: 'Pass', ruleIds: ['responder-rebid-sandwich-pass-after-opener-pass'] }],
     expectedOpeningCalls: [{ call: '1D', ruleIds: ['open-convenient-minor'] }],
     expectedResponseCalls: [{ call: '1S', ruleIds: ['respond-to-minor-w/-new-suit-one-level-priority'] }],
     expectedOvercallCalls: [{ call: 'Double', ruleIds: ['sandwich-overcall-takeout-double-two-unbid-suits'] }],
@@ -1135,8 +1137,9 @@ export const OPENER_REBID_AFTER_INTERFERENCE_TEST_DEALS: RuleTestDeal[] = [
   },
   //// Opener after sandwich interference following the remaining response kinds
   {
-    description: '1H Pass 1NT 2D Pass: The forcing 1NT obligation is interrupted; a minimum opener need not manufacture a minor. East also Passes because West’s natural overcall is nonforcing.',
-    practiceAuction: ['1H', 'Pass', '1NT', '2D', 'Pass', 'Pass'],
+    description: '1H Pass 1NT 2D Pass: The forcing 1NT obligation is interrupted; a minimum opener need not manufacture a minor. East also Passes because West’s natural overcall is nonforcing; South can defend with minimum values.',
+    practiceAuction: ['1H', 'Pass', '1NT', '2D', 'Pass', 'Pass', 'Pass'],
+    expectedResponderRebidCalls: [{ call: 'Pass', ruleIds: ['responder-rebid-sandwich-pass-after-opener-pass'] }],
     requiredSystem: { majorOneNtResponse: 'forcing' },
     expectedOpeningCalls: [{ call: '1H', ruleIds: ['open-five-card-major', 'open-guideline-of-20'] }],
     expectedResponseCalls: [{ call: '1NT', ruleIds: ['respond-to-major-w/o-support-1nt-twooverone'] }],
@@ -1236,8 +1239,9 @@ export const OPENER_REBID_AFTER_INTERFERENCE_TEST_DEALS: RuleTestDeal[] = [
     west: { S: 'T5', H: '54', D: 'AJT532', C: 'AK5' },
   },
   {
-    description: '1H Pass 2H 2S 3H: Six hearts opposite a simple raise give nine or more trumps; 3H is competitive, not invitational.',
-    practiceAuction: ['1H', 'Pass', '2H', '2S', '3H'],
+    description: '1H Pass 2H 2S 3H: Six hearts opposite a simple raise give nine or more trumps; 3H is competitive, not invitational. South accepts the competitive partscore.',
+    practiceAuction: ['1H', 'Pass', '2H', '2S', '3H', 'Pass', 'Pass'],
+    expectedResponderRebidCalls: [{ call: 'Pass', ruleIds: ['responder-rebid-sandwich-pass-competitive-major-raise'] }],
     expectedOpeningCalls: [{ call: '1H', ruleIds: ['open-five-card-major', 'open-guideline-of-20'] }],
     expectedResponseCalls: [{ call: '2H', ruleIds: ['respond-to-major-w/-support-simple-raise'] }],
     expectedOvercallCalls: [{ call: '2S', ruleIds: ['sandwich-overcall-suit-at-two-after-simple-raise'] }],

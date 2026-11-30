@@ -1332,6 +1332,86 @@ advances remain direct-only, including their existing weak-two and strong off-sh
 doubler caveats. Suppression uses evaluated candidates, not declaration order. Preserve
 historical force interpretation and direct/weak-two/DONT behavior.
 
+### Responder rebids after sandwich interference
+
+At physical +6, distinguish opener's actual Pass or reviewed natural rebid and
+advancer's physical Pass, publicly natural suit/NT advance or unsupported action.
+Reuse an uncontested declaration only when opener's public meaning, original
+response's forcing status, natural descriptive level and the subsequent Pass agree.
+`responderRebidAfterSandwich` explicitly opts those declarations in; the original
+`getUncontestedThreeCallContinuation` remains strictly uncontested. `getSandwichOpenerRebidKind`
+and `getSandwichAdvancerCallKind` interpret strictly shorter public prefixes, without
+access to earlier hands. Repeated historical continuation classifications are cached
+for the lifetime of the evaluation context against the auction and agreement snapshot.
+A naturally bid opposing suit is not a natural new-suit candidate. A competitive NT
+candidate must also satisfy the basic stopper test in each actually named natural
+opposing suit; a printed artificial suit or suit merely implied by Double is not
+such a stopper requirement. Stoppers and other hand constraints do not define public meaning.
+
+After a natural one-level new-suit response:
+
+- If opener's ordinary four-card raise to 2M stands, the existing 6–10 shortage-point
+  Pass, 11–12 invitation and 13–16 game treatments apply. A genuine 17–18-point
+  jump raise retains the existing 6–7 decline and 8–14 game acceptance. An opponent's
+  natural advance displacing 2M changes the cheapest 3M to a competitive nonforcing
+  action: require 8–12 shortage points and five or more cards opposite opener's
+  four-card minimum (guaranteed nine trumps). No extra HCP or honor test.
+- After 1C–1D and opener's reviewed four-card 2D raise, advancer Pass allows 6–10
+  shortage-point Pass, 11–12 shortage-point 3D invitation, balanced 11–12 HCP 2NT
+  invitation and balanced 13–16 HCP 3NT when the natural opposing suit is stopped.
+  Suit and NT alternatives qualify independently. Displaced invitations and minor
+  game decisions remain judgment-heavy rather than automatically promoting the bid.
+- A reviewed competitive six-card minor repeat can be accepted with two cards in
+  support: eight trumps are guaranteed. Quiet five-card fallback repeats retain the
+  existing three-card support test. A competitive 3m is not a voluntary jump repeat;
+  a known eight-card fit does not justify an automatic raise to four. Reuse selected
+  natural second-suit, repeat and NT continuations only at compatible legal levels.
+- If opener actually Passes, no additional support or strength has been promised.
+  With 6–10 length points an ordinary fallback Pass is available when no qualifying
+  action competes. A cheapest two-level repeat of responder's original good six-card
+  or longer suit needs 8–12 length points and the existing good-suit honor check.
+  Strong hands and otherwise qualifying repeats displaced beyond two receive judgment
+  guidance. A compulsory takeout advance may be made with zero HCP; do not infer
+  constructive strength. If both subsequent players Pass an outstanding Double,
+  the penalty-conversion decision is unjudged rather than an ordinary signoff.
+
+After a natural 1NT response, the private three-card major limit-raise route can
+complete at the cheapest competitive 2M or 3M with exactly three cards and 11–12
+shortage points; after 1H, four spades should have been shown first. It is nonforcing,
+not a voluntary quiet invitation. Do not infer this support publicly from 1NT or
+accept incidental two-card support under this rule. Reviewed competitive economical
+second suits promise four cards even when forcing 1NT is selected; quiet manufactured
+minor exceptions remain confined to the uncontested treatment. Independently compatible
+natural continuations remain available. A reverse with an uninterrupted new force
+or a genuine strong NT invitation retains its own treatment.
+
+After a natural simple major raise, minimum 6–10 shortage points and three-card
+support allow Pass when opener's competitive 3M stands. If opener and advancer both
+Pass, the cheapest 3M requires four or more support cards (guaranteed nine opposite
+opener's five) and 8–10 shortage points. An ordinary minimum fallback Pass is suppressed
+by a qualifying competitive action, and a displaced qualifying action receives a
+boundary rather than automatic promotion. No new minor competition ladder is supplied.
+
+For Standard two-level responses, selected natural signoffs and game placements
+retain compatible existing strength and fit predicates. For natural invitations,
+ordinary invitation values can Pass after opener accepts and places a natural game.
+Other selected minimum responses can Pass after opener Passes, but neither an
+unsupported continuation nor a stronger hand creates a default Pass. A public 2/1,
+strong jump shift, Jacoby 2NT or splinter game force survives competition as a historical
+commitment; reuse selected compatible natural game placements and forcing descriptions,
+never an ordinary below-game signoff. A genuine reverse creates a new one-round force
+when advancer Passes; a substantive advance interrupts that immediate force. Reopening
+Doubles, ambiguous/artificial actions and other unmodeled competitive decisions remain
+outside positive coverage. No general +8 system is implied.
+
+The exact nine-trump and strength cutoffs are selected teaching treatments, not
+universal competitive bidding laws. Explain in positive and rejected guidance that
+working honors, suit quality, vulnerability and auction judgment can justify different
+choices, including competing on eight trumps. Preserve voluntary invitation meanings
+and ordinary agreement ranges without introducing a new preference ranking. Use
+`guaranteedFitRequirement` and existing responder-rebid evidence and explanations;
+no private earlier hand determines the public promise or the guaranteed fit.
+
 ## Responder after an opponent's natural suit overcall
 
 For one-level suit openings, `AuctionContext.interference` classifies the first opponent's

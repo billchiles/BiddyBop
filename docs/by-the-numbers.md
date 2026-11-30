@@ -18,15 +18,15 @@ and prints a short summary. It is not part of the normal build or test commands.
 
 | Measurement | Count |
 |---|---:|
-| Executable rule declarations | **717** |
-| Distinct executable rule IDs | **693** |
+| Executable rule declarations | **730** |
+| Distinct executable rule IDs | **706** |
 | Extra executable declarations from reused IDs | **24** |
-| Scope-boundary declarations | **113** |
-| Distinct scope-boundary IDs | **112** |
-| Combined executable plus scope declarations | **830** |
-| Distinct IDs including scope boundaries | **805** |
-| Distinct IDs with a nonempty meaning | **798** |
-| Distinct IDs with nonempty guidance | **494** |
+| Scope-boundary declarations | **118** |
+| Distinct scope-boundary IDs | **117** |
+| Combined executable plus scope declarations | **848** |
+| Distinct IDs including scope boundaries | **823** |
+| Distinct IDs with a nonempty meaning | **816** |
+| Distinct IDs with nonempty guidance | **505** |
 
 A rule ID can occur in more than one collection, principally responding and
 advancing. The difference between declarations and distinct IDs applies to
@@ -40,14 +40,14 @@ represent independent bidding treatments.
 | Practice buckets | **70** |
 | Distinct practice-deal definitions | **714** |
 | Practice selections | **714** |
-| Recorded auction calls across practice selections | **3,393** |
-| Calls at supported evaluator stages | **3,072** |
+| Recorded auction calls across practice selections | **3,398** |
+| Calls at supported evaluator stages | **3,077** |
 | Calls without a supported-stage classification | **321** |
 | Practice-guidance notes across selections | **32** |
-| Primary positive call/rule assertions | **1,792** |
+| Primary positive call/rule assertions | **1,796** |
 | Primary elimination assertions | **844** |
 | Primary call-order assertions | **31** |
-| Primary recorded-call checks | **1,693** |
+| Primary recorded-call checks | **1,697** |
 
 Primary assertion counts use the declared expected calls and rule IDs,
 rejected calls, ordering pairs, and tested auction positions from the practice
@@ -59,16 +59,16 @@ also runs separate regression and agreement-compatibility checks.
 
 | Distinct executable rule IDs | Count |
 |---|---:|
-| Qualified a recorded call | **563** |
-| Qualified recorded call or a different alternative | **580** |
-| Considered in evaluator diagnostics | **671** |
-| Cited in generated core feedback | **580** |
+| Qualified a recorded call | **566** |
+| Qualified recorded call or a different alternative | **583** |
+| Considered in evaluator diagnostics | **676** |
+| Cited in generated core feedback | **583** |
 | Cited when not qualifying the entered call | **126** |
-| Not represented by a qualifying call or alternative | **113** |
+| Not represented by a qualifying call or alternative | **123** |
 
-**Executable rule coverage:** 83.7%.
-**Applicable scope-boundary IDs:** 5 of 112
-(4.5%). Scope boundaries are not qualifying calls.
+**Executable rule coverage:** 82.6%.
+**Applicable scope-boundary IDs:** 5 of 117
+(4.3%). Scope boundaries are not qualifying calls.
 
 Unrepresented executable IDs are distinct from the separate scope boundaries.
 A rule considered in diagnostics may have failed an eligibility requirement;
@@ -84,7 +84,7 @@ Neither statistic alone establishes the instructional quality of a rule.
 | Overcalling / overcaller rebids | 136 | 32 | 101 | 101 | 35 | 134 |
 | Advancing | 121 | 10 | 112 | 113 | 8 | 121 |
 | Opener rebids | 235 | 42 | 174 | 188 | 47 | 217 |
-| Responder rebids | 95 | 26 | 77 | 78 | 17 | 93 |
+| Responder rebids | 108 | 31 | 80 | 81 | 27 | 98 |
 
 **Considered in diagnostics** means that during replay of a recorded decision,
 the evaluator included the rule among those it examined. The rule could have
@@ -101,7 +101,7 @@ cannot be added to obtain the distinct-ID counts above.
 | opening | 13 | 12 | 92.3% | 1 | 0 / 0 |
 | responding | 117 | 107 | 91.5% | 10 | 1 / 3 |
 | openerRebid | 235 | 188 | 80.0% | 47 | 0 / 42 |
-| responderRebid | 95 | 78 | 82.1% | 17 | 0 / 26 |
+| responderRebid | 108 | 81 | 75.0% | 27 | 0 / 31 |
 | overcalling | 21 | 21 | 100.0% | 0 | 4 / 6 |
 | balancing | 6 | 6 | 100.0% | 0 | 0 / 1 |
 | advancing | 108 | 94 | 87.0% | 14 | 0 / 6 |
@@ -118,7 +118,7 @@ To list the exact unreached executable IDs by stage, run
 
 ### Interpretation of unreached executable IDs
 
-The 113 distinct executable IDs not reached by a qualifying
+The 123 distinct executable IDs not reached by a qualifying
 call are **not** scope-boundary declarations. They include specialized slam
 choices outside the practice priorities, unexercised alternatives in bidding
 families that have qualifying sibling treatments, and other uncovered

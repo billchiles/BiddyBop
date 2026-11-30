@@ -155,6 +155,22 @@ call. The original frozen inputs remain unchanged; all 7,703 contexts and 108,64
 evaluations replay identically to the preceding reference. The frozen corpus predates
 these new practice advances; the focused tests provide the new-treatment coverage.
 
+Sandwich responder rebid tests verify 16 selected public meanings (both DONT
+settings) and 16 focused complete synthetic threshold hands. Cover ordinary invitations
+versus displaced competitive raises, guaranteed eight versus nine trumps, the six-card
+competitive minor promise, diamond fit and opposing stopper requirements, independent
+good-six repetition after opener Passes, displaced action and penalty-conversion
+boundaries, exact three-card delayed support, and minimum competitive major acceptance.
+Check that a forcing-1NT agreement does not create a manufactured minor promise in the
+reviewed competitive context. Redistribute the other hands without changing responder
+or the auction; verify current evaluation invariance. Check the genuine reverse force
+with/without subsequent intervention and the historical 2/1 force without below-game
+signoff. Four extended existing practice deals replay all preceding calls. No new
+practice bucket. The original frozen 7,703 contexts / 108,642 evaluations are compared
+with the preceding reference; seven formerly unmodeled +6 sandwich contexts now have
+positive calls or explicit boundary guidance. All other contexts are behaviorally
+unchanged after normalizing only the explicit responder-rebid reuse declaration metadata.
+
 Seven `overcall-simple` practice deals fix North's opening hand and East's overcall hand,
 with North dealer. The 15-HCP seven-diamond regression deal establishes that 17 HCP is the maximum
 for simple suit overcalls even when length-adjusted points exceed 17, while 18+ HCP hands are
