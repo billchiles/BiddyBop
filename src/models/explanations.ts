@@ -4356,10 +4356,14 @@ function guidelineOf17Explanation(facts: NonNullable<CallEvidence['weakTwoRespon
 }
 
 ///
-//// Advancing takeout Doubles after responder Pass
+//// Advancing outstanding or displaced takeout Doubles
 ///
 
 const TAKEOUT_ADVANCE_RULES = [
+  'advance-sandwich-takeout-minimum-suit',
+  'advance-sandwich-takeout-invitational-jump',
+  'advance-sandwich-takeout-free-suit',
+  'advance-sandwich-takeout-free-pass',
   'advance-takeout-double-minimum-suit',
   'advance-takeout-double-invitational-jump',
   'advance-takeout-double-strong-cuebid',
@@ -4386,12 +4390,23 @@ export function getTakeoutAdvanceLines(result: BidEvalResult, rule: BidRule): st
   const balanced = minorRequirement(candidate, 'balanced');
   const stopper = minorRequirement(candidate, 'stopper');
   const choice = diagnostic?.callEvidence?.takeoutSuitSelection;
+  if (rule.id === 'advance-sandwich-takeout-free-pass') return [
+    `Opener has displaced partner's Double, so you no longer have to bid. ` +
+    `No selected constructive free advance qualifies; Pass is reasonable ${id}.`];
+  if (rule.id === 'advance-sandwich-takeout-free-suit') {
+    const fit = minorRequirement(candidate, 'guaranteedFit');
+    if (fit === undefined || points === undefined) return [];
+    return [`You are free to Pass after opener's intervening bid. With ${points.actual} total points with length ` +
+      `and ${fit.ownLength} ${suitPlural(call)} opposite a public minimum of ${fit.partnerMinimum}, you have ` +
+      `at least ${fit.combinedMinimum} trumps. ${call} is a constructive, economical natural advance; partner may Pass ${id}.`];
+  }
   if (rule.id.endsWith('-minimum-suit')) {
     if (points === undefined || choice === undefined) return [];
     const selected = choice.considered.find((item) => item.call === call);
     if (selected === undefined) return [];
     const fallback = selected.length === 3 && !choice.hasFourCardUnbidSuit;
     const forcedThree = choice.openingLevel === 2 && call[0] === '3';
+    const sandwich = choice.sandwich;
     const base = `Partner's takeout Double normally asks you to choose a suit, even with ` +
       `no HCP. With ${points.actual} total points with length and ${selected.length} ` +
       `${suitPlural(call)}, ${call} is a natural, nonforcing response at the cheapest level; ` +
@@ -4399,7 +4414,9 @@ export function getTakeoutAdvanceLines(result: BidEvalResult, rule: BidRule): st
     const special = fallback
       ? ' No four-card unbid suit is available, so this three-card suit is a necessary fallback, ' +
         'not a promise of four cards.'
-      : forcedThree
+      : sandwich !== undefined && call[0] === '3'
+        ? ` Responder's ${sandwich.doubledContract} remains doubled; bidding space forces the minimum response to three, not an invitation.`
+        : forcedThree
         ? ' After the weak-two opening, bidding space forces this cheapest suit response to ' +
           `the three level; it can show as many as ${points.max} total points with length ` +
           'without becoming an invitation.'
@@ -4408,15 +4425,20 @@ export function getTakeoutAdvanceLines(result: BidEvalResult, rule: BidRule): st
     const preference = first !== undefined && first !== call &&
       choice.retainedCalls.includes(call) ?
       ` ${first} is also supported and is preferred by the selected suit-length/tie-breaking order.` : '';
-    return [base + special + preference];
+    const minimumFallback = sandwich !== undefined && points.actual >= 9 ?
+      ' The selected treatment has no qualifying invitation for this hand and auction; an economical response is still necessary.' : '';
+    return [base + special + preference + minimumFallback];
   }
   if (rule.id.endsWith('-invitational-jump')) {
     const selected = choice?.considered.find((item) => item.call === call);
     if (points === undefined || selected === undefined) return [];
+    const fit = minorRequirement(candidate, 'guaranteedFit');
+    const fitText = fit === undefined ? '' : ` Partner promises at least ${fit.partnerMinimum} cards in the suit, ` +
+      `guaranteeing at least ${fit.combinedMinimum} trumps.`;
     return [`With ${points.actual} total points with length and ${selected.length} ` +
       `${suitPlural(call)}, ${call} is an invitational jump above the cheapest ` +
       `${selected.cheapest ?? 'available'} response in that suit. It shows more strength ` +
-      `than the minimum response but is not forcing: partner may Pass ${id}.`];
+      `than the minimum response but is not forcing: partner may Pass ${id}.` + fitText];
   }
   if (rule.id.endsWith('-strong-cuebid')) {
     if (points === undefined) return [];
@@ -4456,6 +4478,9 @@ export function getTakeoutAdvanceFailureLines(result: BidEvalResult): string[] {
   const takeoutRules = result.ruleDiagnostics.filter(({ rule }) =>
     TAKEOUT_ADVANCE_RULES.includes(rule.id));
   if (takeoutRules.length === 0) return [];
+  if (takeoutRules.some(({ rule }) => rule.auctionContext?.sandwichInterference === 'takeoutDouble')) {
+    return getSandwichTakeoutAdvanceFailureLines(result, entered);
+  }
   if (entered === 'Pass') {
     const minimum = takeoutRules.find(({ rule }) =>
       rule.id === 'advance-takeout-double-minimum-suit');
@@ -4554,6 +4579,57 @@ export function getTakeoutAdvanceFailureLines(result: BidEvalResult): string[] {
   }
   return [];
 }
+
+/// Use the shared takeout selection and requirement evidence, but distinguish the
+/// outstanding Double from optional competition and the app's selected thresholds.
+function getSandwichTakeoutAdvanceFailureLines(result: BidEvalResult, entered: Call): string[] {
+  const rules = result.ruleDiagnostics.filter(({ rule }) => TAKEOUT_ADVANCE_RULES.includes(rule.id));
+  const minimum = rules.find(({ rule }) => rule.id === 'advance-sandwich-takeout-minimum-suit');
+  if (entered === 'Pass') {
+    if (minimum !== undefined) return [`Partner's takeout Double of responder's contract is still outstanding. ` +
+      `You normally must select a suit even with zero HCP; passing for penalties requires judgment [${minimum.rule.id}].`];
+    const free = rules.find(({ rule }) => rule.id === 'advance-sandwich-takeout-free-pass');
+    const alternative = supportedAdvanceAlternative(result);
+    return free !== undefined && alternative !== null ? [`Opener's bid removed the obligation to respond, ` +
+      `so a cautious Pass may still be reasonable. BiddyBop's selected treatment supports ${alternative.call}.${alternative.evidence} [${free.rule.id}].`] : [];
+  }
+  for (const { rule, candidates } of rules) {
+    const candidate = candidates.find((item) => item.call === entered && !item.ruleApplies);
+    if (candidate === undefined) continue;
+    const id = `[${rule.id}]`;
+    const points = minorRequirement(candidate, 'totalPoints');
+    if (points?.passed === false) return [`BiddyBop's selected ${entered} treatment uses ${strengthRange(points, 'length')}; ` +
+      `you have ${points.actual} total points with length. Actual playing strength and competitive judgment can differ ${id}.`];
+    const hcp = minorRequirement(candidate, 'hcp');
+    if (hcp?.passed === false) return [`BiddyBop's invitation requires ${hcpRangeText(hcp)} in addition to length points; ` +
+      `you have ${hcp.actual} HCP. This floor is a teaching constraint ${id}.`];
+    const fit = minorRequirement(candidate, 'guaranteedFit');
+    if (fit?.passed === false) return [`You have ${fit.ownLength} ${suitPlural(entered)} and partner promises at least ${fit.partnerMinimum}, ` +
+      `guaranteeing only ${fit.combinedMinimum} trumps. BiddyBop requires eight for this voluntary advance; ` +
+      `in practice suit quality and judgment may permit competition with less certainty ${id}.`];
+    if (rule.id === 'advance-sandwich-takeout-minimum-suit') {
+      const invitation = rules.find(({ rule: item }) => item.id === 'advance-sandwich-takeout-invitational-jump');
+      const alternative = invitation?.candidates.find((item) => item.ruleApplies);
+      if (alternative !== undefined) return [`${entered} is economical, but ${alternative.call} qualifies as an invitation, ` +
+        `so BiddyBop prefers showing your extra values ${id}.`];
+    }
+  }
+  for (const { rule, callEvidence } of rules) {
+    const choice = callEvidence?.takeoutSuitSelection;
+    const considered = choice?.considered.find((item) => item.call === entered);
+    if (choice === undefined || considered === undefined || considered.eligible || considered.cheapest === null) continue;
+    const level = Number(considered.cheapest[0]) + choice.jump;
+    if (Number(entered[0]) !== level) continue;
+    if (choice.jump === 1 || !choice.sandwich?.outstanding) {
+      return [`${entered} needs at least four cards and a guaranteed eight-card fit for this voluntary advance; ` +
+        `you have ${considered.length} ${suitPlural(entered)} [${rule.id}].`];
+    }
+    if (considered.length < 4) return [`Choose a four-card or longer unbid suit when available; ` +
+      `a three-card fallback is allowed only when no four-card unbid suit is available [${rule.id}].`];
+  }
+  return [];
+}
+
 
 ///
 //// Natural notrump partner responses and advances

@@ -130,7 +130,7 @@ complete practice auctions in the existing opener-after-interference bucket vali
 preceding call. Unsupported initial interference against an established game force is tested
 with focused legal contexts, not by inventing a supported West overcall practice expectation.
 
-Natural sandwich suit advances have 29 independent public-call inventories under both
+Natural sandwich suit advances have 28 independent public-call inventories under both
 DONT settings and 39 focused threshold hands. Verify actual opener-rebid classification,
 ordinary versus displaced economical raises, different A/C/B/D/E support requirements,
 public five- versus six-card promises and guaranteed fit, nonforcing independent new suits,
@@ -140,6 +140,20 @@ positive and forbidden calls, private-hand redistribution invariance and histori
 isolation. Fourteen complete practice auctions (six extended existing deals and eight new
 ones in existing topical buckets) validate every preceding call. The frozen replay retains
 its original inputs; no permanent wording snapshots or synthetic failed-setup practice deals.
+
+Sandwich takeout advances have 15 independent public-call inventories under both DONT
+settings and both major-1NT response treatments, and 24 focused threshold hands. Check
+compulsory zero-HCP and three-card fallback, actual three-level economy after a simple
+raise, 8-HCP invitation floor, 9–11 length points, guaranteed fit from two- or three-suit
+public promises, suppression of minimum by a qualifying jump, and minimum retained when
+no invitation qualifies. After a natural opener bid, verify 6–10 length points with a
+known eight-card fit, fallback Pass, displaced-fit and stronger-hand boundaries, no free
+jump, and no ordinary penalty Pass over an outstanding Double. Check public inventories,
+private-hand redistribution invariance and historical force. Five complete practice
+auctions (four extended existing deals, one new invitation deal) validate every preceding
+call. The original frozen inputs remain unchanged; all 7,703 contexts and 108,642 call
+evaluations replay identically to the preceding reference. The frozen corpus predates
+these new practice advances; the focused tests provide the new-treatment coverage.
 
 Seven `overcall-simple` practice deals fix North's opening hand and East's overcall hand,
 with North dealer. The 15-HCP seven-diamond regression deal establishes that 17 HCP is the maximum

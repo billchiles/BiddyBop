@@ -455,10 +455,12 @@ export const TAKEOUT_DOUBLE_TEST_DEALS: RuleTestDeal[] = [
     ],
   },
   {
-    description: "Three-suit takeout of spades asks partner to bid at least at the three level.",
-    dealer: 'N', practiceAuction: ['1S', 'Pass', '2S', 'Double'],
-    north: { S: 'AKQJ54', H: 'J9642', D: '', C: 'T6' },
-    east: { S: '98', H: 'T7', D: 'QT85', C: 'AQJ42' },
+    description: "Three-suit takeout of spades: after opener Passes, East chooses economical 3C, not a jump.",
+    dealer: 'N', practiceAuction: ['1S', 'Pass', '2S', 'Double', 'Pass', '3C'],
+    expectedOpenerRebidCalls: [{ call: 'Pass', ruleIds: ['opener-rebid-pass-after-sandwich-major-simple-raise'] }],
+    expectedAdvanceCalls: [{ call: '3C', ruleIds: ['advance-sandwich-takeout-minimum-suit'] }],
+    north: { S: 'AKQJ5', H: 'J9642', D: '8', C: 'T6' },
+    east: { S: '984', H: 'T7', D: 'QT5', C: 'AQJ42' },
     south: { S: 'T632', H: 'A3', D: 'K9732', C: '75' },
     west: { S: '7', H: 'KQ85', D: 'AJ64', C: 'K983' },
     expectedOvercallCalls: [
