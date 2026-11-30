@@ -144,6 +144,7 @@ function runAllRuleTests (): void {
     runSandwichOpenerOneLevelNewSuitTests,
     runSandwichRemainingOpenerTests,
     runSandwichSuitAdvanceTests,
+    runSandwichTakeoutAdvanceTests,
     runCompetitionBoundaryTests,
     runResponderInterferenceScopeBoundaryTests,
     runCompetitiveOpenerRebidBoundaryTests,
@@ -486,6 +487,8 @@ function runSandwichInfrastructureTests (): number {
     { auction: ['1C', 'Pass', '1H', '1NT'], stage: 'openerRebid', interference: 'ntOvercall' },
     { auction: ['1C', 'Pass', '1H', '1NT', 'Pass'], stage: 'sandwichAdvancing', interference: 'ntOvercall' },
     { auction: ['1C', 'Pass', '1H', 'Double'], stage: 'openerRebid', interference: 'takeoutDouble' },
+    { auction: ['1C', 'Pass', '1H', 'Double', 'Pass'], stage: 'sandwichAdvancing', interference: 'takeoutDouble' },
+    { auction: ['1C', 'Pass', '1H', 'Double', '2H'], stage: 'sandwichAdvancing', interference: 'takeoutDouble' },
     { auction: ['1H', 'Pass', '1NT', 'Double'], stage: 'openerRebid', interference: 'takeoutDouble', settings: { majorOneNtResponse: 'forcing' } },
     { auction: ['1H', 'Pass', '2H', 'Double'], stage: 'openerRebid', interference: 'takeoutDouble' },
     { auction: ['1C', 'Pass', '1H', '2S'], stage: 'openerRebid', interference: 'other' },
@@ -515,7 +518,8 @@ function runSandwichInfrastructureTests (): number {
         if (test.stage !== null && (test.stage.startsWith('sandwich') || test.interference !== 'none')) {
           const result = getRulesForCurrentContext({ ...board, dealer }, test.auction, system);
           const responseKind = getSandwichResponseInfo(context, system)?.kind;
-          const advance = test.stage === 'sandwichAdvancing' && test.interference === 'suitOvercall';
+          const advance = test.stage === 'sandwichAdvancing' &&
+            (test.interference === 'suitOvercall' || test.interference === 'takeoutDouble');
           const initial = test.stage === 'sandwichOvercalling' && responseKind !== undefined;
           const responseInfo = getSandwichResponseInfo(context, system);
           const opener = test.stage === 'openerRebid' && responseKind !== undefined &&
@@ -527,7 +531,7 @@ function runSandwichInfrastructureTests (): number {
               const kindMatches = responseKind !== undefined &&
                 (Array.isArray(kinds) ? kinds.includes(responseKind) : kinds === responseKind);
               if (advance) return rule.auctionContext?.stage !== 'sandwichAdvancing' ||
-                rule.auctionContext.sandwichInterference !== 'suitOvercall';
+                rule.auctionContext.sandwichInterference !== test.interference;
               if (initial) return !kindMatches || rule.auctionContext?.stage !== 'sandwichOvercalling';
               if (opener && rule.auctionContext?.stage === 'openerRebid') {
                 const interference = rule.auctionContext.sandwichInterference;
@@ -1431,7 +1435,6 @@ function runSandwichSuitAdvanceTests (): number {
     ['1D Pass 2H 2S Pass', '', 'pass', { jumpShift: 'strong' }],
     ['1C Pass 3C 3D Pass', 'Pass', 'pass'],
     ['1C Pass 2NT 3S Pass', 'Pass', 'pass'],
-    ['1C Pass 1H Double Pass', '', 'pass'],
     ['1C Pass 1H 1NT Pass', '', 'pass'],
     ['Pass Pass 1C Pass 1H 1S Pass', 'Pass 1NT 2D 2S', 'pass'],
   ];
@@ -1549,6 +1552,128 @@ function runSandwichSuitAdvanceTests (): number {
         .some((item) => item.call === call), `practice ${deal.description}: ${index} ${call}`);
   }
   console.log(`${failures} ***FAILURES***. Natural sandwich suit advances: ${entries.length} public inventories, ` +
+    `${cases.length} threshold hands, ${practice.length} complete practice setups, and force checks.`);
+  return failures;
+}
+
+
+//// Sandwich takeout advances
+
+/// Public calls are independent of the hand. Threshold boards vary only the acting hand
+/// and use complete card inventories; authored practice deals validate all setup bids.
+function runSandwichTakeoutAdvanceTests (): number {
+  let failures = 0;
+  const check = (condition: boolean, message: string) => {
+    if (!condition) { failures++; console.error(`FAIL sandwich takeout advance: ${message}`); }
+  };
+  const entries: [string, string, string][] = [
+    ['1C Pass 1H Double Pass', '1S 2D', '2S 3D'],
+    ['1D Pass 1S Double Pass', '2C 2H', '3C 3H'],
+    ['1H Pass 1NT Double Pass', '2C 2D 2S', '3C 3D 3S'],
+    ['1C Pass 1NT Double Pass', '2D 2H 2S', '3D 3H 3S'],
+    ['1S Pass 2S Double Pass', '3C 3D 3H', ''],
+    ['1C Pass 2C Double Pass', '2D 2H 2S', ''],
+    ['1C Pass 1H Double 2H', 'Pass 2S', ''],
+    ['1H Pass 1NT Double 2D', 'Pass 2S', ''],
+    ['1C Pass 1NT Double 3C', 'Pass', ''],
+    ['1S Pass 2S Double 3S', 'Pass', ''],
+    ['1C Pass 2C Double 3C', 'Pass', ''],
+    ['1C Pass 2C Double 2D', '', ''],
+    ['1C Pass 1H Double Redouble', '', ''],
+    ['1H Pass 2C Double Pass', '', ''],
+    ['Pass Pass 1C Pass 1H Double Pass', '1S 2D', '2S 3D'],
+  ];
+  const universe: Call[] = ['Pass', 'Double', 'Redouble', ...Array.from({ length: 7 }, (_, i) =>
+    ['C', 'D', 'H', 'S', 'NT'].map((strain) => `${i + 1}${strain}` as SuitBid)).flat()];
+  for (const [entry, ordinary, invitation] of entries) {
+    const auction = entry.split(' ') as Call[];
+    for (const dont of [true, false]) for (const majorOneNtResponse of ['nonForcing', 'forcing'] as const) {
+      const system = { ...defaultBiddingSystem, dont, majorOneNtResponse };
+      const context = makeAuctionPublicContext('N', auction, system);
+      for (const call of universe) {
+        const meaning = getCallPublicMeaning(call, context, system);
+        const expected = invitation.split(' ').includes(call) ? ['invitational', 'natural'] :
+          ordinary.split(' ').includes(call) ? (call === 'Pass' ? ['signoff'] : ['natural']) : [];
+        check(expected.length === 0 ? meaning.status === 'unknown' : meaning.status === 'known' &&
+          JSON.stringify([...meaning.categories].sort()) === JSON.stringify(expected), `${entry} -> ${call}: public inventory`);
+      }
+    }
+  }
+  const source = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = [source.deal.N, source.deal.E, source.deal.S, source.deal.W].flatMap((hand) => hand.cards);
+  const makeBoard = (east: Record<Suit, string>, reverse = false): Board => {
+    const cards = deck.filter((card) => east[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !east[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid sandwich takeout advance threshold hand');
+    if (reverse) remaining.reverse();
+    return { dealer: 'N', deal: { E: { cards }, N: { cards: remaining.slice(0, 13) },
+      S: { cards: remaining.slice(13, 26) }, W: { cards: remaining.slice(26) } } };
+  };
+  const a = '1C Pass 1H Double Pass';
+  const cMajor = '1H Pass 1NT Double Pass';
+  const cMinor = '1C Pass 1NT Double Pass';
+  const d = '1S Pass 2S Double Pass';
+  const free = '1H Pass 1NT Double 2D';
+  const cases: { name: string; entry: string; east: Record<Suit, string>;
+    calls: Call[]; boundary?: boolean; fit?: [Call, number, number] }[] = [
+    { name: 'zero HCP mandatory, both four-card suits', entry: a, east: { S: '8765', H: '84', D: '9762', C: '932' }, calls: ['1S', '2D'] },
+    { name: 'three-card fallback', entry: a, east: { S: '843', H: '87654', D: '92', C: '763' }, calls: ['1S'] },
+    { name: 'no three-card suit', entry: a, east: { S: '84', H: '87654', D: '92', C: '8763' }, calls: [], boundary: true },
+    { name: 'four-card suit outranks three-card cheaper suit', entry: a, east: { S: '843', H: '8765', D: '9762', C: '93' }, calls: ['2D'] },
+    { name: 'eight points minimum', entry: a, east: { S: 'KQ84', H: '842', D: 'K762', C: '93' }, calls: ['1S', '2D'] },
+    { name: 'nine length eight HCP invitation and alternatives', entry: a, east: { S: 'KQ843', H: '84', D: 'K762', C: '93' }, calls: ['2S', '3D'], fit: ['2S', 4, 9] },
+    { name: 'seven HCP nine length fallback', entry: a, east: { S: 'KQ8432', H: '84', D: 'Q76', C: '93' }, calls: ['1S'] },
+    { name: 'eleven length invitation', entry: a, east: { S: 'AK843', H: '84', D: 'K762', C: '93' }, calls: ['2S', '3D'] },
+    { name: 'twelve length boundary', entry: a, east: { S: 'AK843', H: '84', D: 'KJ62', C: '93' }, calls: [], boundary: true },
+    { name: 'C other major guaranteed four, minor three', entry: cMajor, east: { S: 'KQ84', H: '84', D: 'KJ62', C: '932' }, calls: ['3S'], fit: ['3S', 4, 8] },
+    { name: 'C minor opening no individual major guaranteed four', entry: cMinor, east: { S: 'KQ84', H: '84', D: 'KJ62', C: '932' }, calls: ['2D', '2S'] },
+    { name: 'C minor opening five cards guarantees eight', entry: cMinor, east: { S: 'KQ843', H: '84', D: 'K762', C: '93' }, calls: ['3S'], fit: ['3S', 3, 8] },
+    { name: 'D zero HCP three-level compulsory', entry: d, east: { S: '84', H: '8765', D: '9762', C: '932' }, calls: ['3D', '3H'] },
+    { name: 'D eleven length points economical not jump', entry: d, east: { S: '84', H: 'AK843', D: 'K762', C: '93' }, calls: ['3D', '3H'] },
+    { name: 'D twelve length boundary', entry: d, east: { S: '84', H: 'AK843', D: 'KJ62', C: '93' }, calls: [], boundary: true },
+    { name: 'free advance six points with guaranteed fit', entry: free, east: { S: 'KJ84', H: '84', D: 'Q762', C: '932' }, calls: ['2S'], fit: ['2S', 4, 8] },
+    { name: 'free five points Pass', entry: free, east: { S: 'KJ84', H: '84', D: 'J762', C: '932' }, calls: ['Pass'] },
+    { name: 'free ten points', entry: free, east: { S: 'AQ84', H: '84', D: 'KJ62', C: '932' }, calls: ['2S'] },
+    { name: 'free eleven points boundary', entry: free, east: { S: 'AK84', H: '84', D: 'KJ62', C: '932' }, calls: [], boundary: true },
+    { name: 'free zero HCP Pass', entry: free, east: { S: '8765', H: '84', D: '9762', C: '932' }, calls: ['Pass'] },
+    { name: 'free three-card no guarantee', entry: free, east: { S: 'KJ8', H: '84', D: 'Q762', C: '9632' }, calls: ['Pass'] },
+    { name: 'fit displaced beyond two', entry: '1C Pass 1H Double 3H', east: { S: 'KJ84', H: '84', D: 'Q762', C: '932' }, calls: [], boundary: true },
+    { name: 'D free Pass rather than compulsory three', entry: '1S Pass 2S Double 3S', east: { S: '84', H: '8765', D: '9762', C: '932' }, calls: ['Pass'] },
+    { name: 'unsupported opener action', entry: '1C Pass 1H Double Redouble', east: { S: '8765', H: '84', D: '9762', C: '932' }, calls: [], boundary: true },
+  ];
+  for (const test of cases) {
+    const auction = test.entry.split(' ') as Call[];
+    const system = defaultBiddingSystem;
+    const board = makeBoard(test.east);
+    const result = getRulesForCurrentContext(board, auction, system);
+    const supported = getApplicableCandidateCalls(result);
+    check(JSON.stringify(supported.map((item) => item.call).sort()) === JSON.stringify([...test.calls].sort()),
+      `${test.name}: expected ${test.calls.join(', ')}, got ${supported.map((item) => item.call).join(', ')}`);
+    check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary') === (test.boundary === true), `${test.name}: boundary`);
+    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.east, true), auction, system)),
+      `${test.name}: private earlier-hand invariance`);
+    if (test.fit !== undefined) {
+      const [call, partnerMinimum, combined] = test.fit;
+      const fit = supported.find((item) => item.call === call)?.callEvidence?.requirements?.find((item) => item.kind === 'guaranteedFit');
+      check(fit?.kind === 'guaranteedFit' && fit.partnerMinimum === partnerMinimum && fit.combinedMinimum === combined,
+        `${test.name}: public guaranteed fit`);
+    }
+  }
+  // An outstanding Double is compulsory but the resulting natural bid is not forcing.
+  check(getUnmodeledContinuationForce('N', a.split(' ') as Call[], defaultBiddingSystem)?.kind === 'oneRoundForce', 'outstanding Double');
+  check(getUnmodeledContinuationForce('N', free.split(' ') as Call[], defaultBiddingSystem) === null, 'displaced Double');
+  for (const bid of ['1S', '2S'] as Call[]) check(getUnmodeledContinuationForce('N', [...a.split(' ') as Call[], bid, 'Pass'],
+    defaultBiddingSystem) === null, `${bid}: nonforcing advance`);
+  const practice = RULE_TEST_DEAL_BUCKETS.flatMap((bucket) => bucket.deals).filter((deal) =>
+    deal.expectedAdvanceCalls?.some(({ ruleIds }) => ruleIds.some((id) => id.startsWith('advance-sandwich-takeout-'))));
+  for (const deal of practice) {
+    const board = makeRuleTestBoard(deal).board;
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, call] of deal.practiceAuction.entries()) check(
+      getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), system))
+        .some((item) => item.call === call), `practice ${deal.description}: ${index} ${call}`);
+  }
+  console.log(`${failures} ***FAILURES***. Sandwich takeout advances: ${entries.length} public inventories, ` +
     `${cases.length} threshold hands, ${practice.length} complete practice setups, and force checks.`);
   return failures;
 }
