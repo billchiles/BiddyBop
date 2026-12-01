@@ -171,6 +171,21 @@ with the preceding reference; seven formerly unmodeled +6 sandwich contexts now 
 positive calls or explicit boundary guidance. All other contexts are behaviorally
 unchanged after normalizing only the explicit responder-rebid reuse declaration metadata.
 
+Sandwich overcaller rebid tests verify 23 public meanings under both DONT settings
+and with/without a pre-opening Pass, plus 24 focused complete synthetic threshold
+hands. Distinguish voluntary major invitation/game from competitive 3M with six
+trumps and a guaranteed nine-card fit, exact shortage/HCP thresholds, constructive
+nonforcing side-suit support versus the good-six repeat, NT invitation and ordinary
+Pass. Verify compulsory minimum including economical three-level response, genuine
+single-jump invitation, free takeout advance, penalty-conversion and unsupported
+boundaries, and the previously passed advancer's lack of a fit promise. Redistribute
+all earlier bidders' cards while preserving the acting hand, public auction and
+agreements. Eight complete practice setups (seven extended existing deals and one
+new complete own-suit-repeat deal) validate every preceding call. No new practice
+bucket. All six frozen output files (7,703 contexts / 108,642 call evaluations) are
+byte-for-byte identical to the preceding reference; the original frozen corpus does
+not exercise these new +7 paths.
+
 Seven `overcall-simple` practice deals fix North's opening hand and East's overcall hand,
 with North dealer. The 15-HCP seven-diamond regression deal establishes that 17 HCP is the maximum
 for simple suit overcalls even when length-adjusted points exceed 17, while 18+ HCP hands are

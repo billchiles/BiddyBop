@@ -252,6 +252,7 @@ function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts): st
     ...getCompetitiveNaturalAdvanceFailureLines(result),
     ...getNegativeDoubleAdvanceFailureLines(result),
     ...getNaturalSuitOvercallerRebidFailureLines(result),
+    ...getSandwichOvercallerRebidFailureLines(result),
     ...getOvercallerForcingAdvancePassFailureLines(result),
     ...getContestedSuitOvercallerRebidFailureLines(result),
     ...getTakeoutDoublerRebidFailureLines(result),
@@ -521,6 +522,7 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
   lines.push(...getNegativeDoubleAdvanceLines(result, rule));
   lines.push(...getNaturalOneNtDefenseRebidLines(result, rule));
   lines.push(...getNaturalSuitOvercallerRebidLines(result, rule));
+  lines.push(...getSandwichOvercallerRebidLines(result, rule));
   lines.push(...getContestedSuitOvercallerRebidLines(result, rule));
   lines.push(...getTakeoutDoublerRebidLines(result, rule));
   lines.push(...getTakeoutDoublerAlternativeLines(result, rule));
@@ -6526,6 +6528,66 @@ export function getOvercallerForcingAdvancePassFailureLines(result: BidEvalResul
     if (obligation !== null) {
       return [`${obligation} ${selected.call} is an available descriptive reply; ` +
         `Pass does not answer partner's request [${id}].`];
+    }
+  }
+  return [];
+}
+
+/// Sandwich rebids use the recorded requirements and advance meaning, not a direct
+/// new-suit force or a strong shape-breaking takeout Double.
+function getSandwichOvercallerRebidLines (result: BidEvalResult, rule: BidRule): string[] {
+  const candidate = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
+    ?.candidates.find((item) => item.call === result.normalizedCall);
+  const e = candidate?.callEvidence?.sandwichOvercallerRebid;
+  if (candidate?.ruleApplies !== true || e === undefined) return [];
+  const id = `[${rule.id}]`;
+  const fit = minorRequirement(candidate, 'guaranteedFit');
+  const fitText = fit === undefined ? '' : ` Partner promises at least ${fit.partnerMinimum} cards in the suit; ` +
+    `your ${fit.ownLength} guarantee at least ${fit.combinedMinimum} combined trumps.`;
+  switch (e.treatment) {
+    case 'competeMajor': return [`With ${e.shortagePoints} total points with shortage, ${result.normalizedCall} competes rather than invites.${fitText} ${id}`];
+    case 'inviteMajor': return [`Your ${e.hcp} HCP qualify for a voluntary invitation after partner’s undisturbed major raise.${fitText} ${id}`];
+    case 'gameMajor': return [`Your ${e.hcp} HCP and long major qualify for game after partner’s nonforcing support.${fitText} ${id}`];
+    case 'supportNewSuit': return [`Your ${e.hcp} HCP provide extra strength for an economical raise.${fitText} Partner’s new suit was nonforcing ${id}.`];
+    case 'repeatOwnSuit': return [`With ${e.hcp} HCP, concentrated honors in your six-card or longer overcall suit, and fewer than three cards in partner’s suit, you can repeat your own suit economically. Partner’s new suit was nonforcing ${id}.`];
+    case 'inviteNt': return [`Your ${e.hcp} HCP opposite partner’s balanced 8–11 HCP with opposing-suit stoppers qualify for a natural invitation ${id}.`];
+    case 'pass': {
+      const strength = e.passValuation === 'shortage' ? `${e.shortagePoints} total points with shortage` : `${e.hcp} HCP`;
+      let why: string;
+      switch (e.advanceKind) {
+        case 'minimumTakeout': why = 'Partner’s economical compulsory response may contain zero HCP, even when it costs three of a suit.'; break;
+        case 'jumpTakeout': why = 'Partner’s single-jump advance invited game and promised additional values; you decline the invitation.'; break;
+        case 'freeTakeout': why = 'Partner was no longer obliged to bid; the free advance is constructive and nonforcing.'; break;
+        case 'newSuit': why = 'Partner’s independent natural new suit is nonforcing, even at the two level.'; break;
+        case 'oneNt': why = 'Partner’s natural 1NT shows balanced constructive values and stoppers, not a force.'; break;
+        case 'threeNt': why = 'Partner has placed a natural notrump game.'; break;
+        case 'raise': why = 'Partner’s economical raise is nonforcing, not an invitation.'; break;
+        default: why = 'Partner actually Passed; no additional strength or fit was promised.'; break;
+      }
+      const choice = e.advance === 'Pass' || e.responderRebid !== 'Pass' ? 'you can defend the opposing contract' : 'you can accept partner’s proposed contract';
+      return [`${why} With ${strength} and no selected constructive continuation, ${choice} ${id}.`];
+    }
+  }
+  return [];
+}
+
+function getSandwichOvercallerRebidFailureLines (result: BidEvalResult): string[] {
+  for (const diagnostic of result.ruleDiagnostics) {
+    const candidate = diagnostic.candidates.find((item) => item.call === result.normalizedCall);
+    const e = candidate?.callEvidence?.sandwichOvercallerRebid;
+    if (candidate === undefined || candidate.ruleApplies || e === undefined) continue;
+    const id = `[${diagnostic.rule.id}]`;
+    const fit = minorRequirement(candidate, 'guaranteedFit');
+    if (fit !== undefined && !fit.passed) return [`Your ${fit.ownLength} cards and partner’s public minimum guarantee only ${fit.combinedMinimum} trumps. BiddyBop uses a known ${fit.required}-card fit for this treatment; distribution, working honors, vulnerability and the auction can justify a different choice ${id}.`];
+    const failed = candidate.callEvidence?.requirements?.find((item) => !item.passed);
+    if (failed?.kind === 'hcp' || failed?.kind === 'totalPoints') {
+      const valuation = failed.kind === 'totalPoints' ? failed.valuation : undefined;
+      return [`BiddyBop uses ${strengthRange(failed, valuation)} for this selected treatment; you have ${strengthValue(failed, valuation)}. Borderline competitive decisions depend on hand and auction judgment ${id}.`];
+    }
+    if (failed?.kind === 'suitLength') return [`This selected treatment requires ${failed.max === undefined ? `at least ${failed.min}` : `at most ${failed.max}`} cards in ${suitPlural(`1${failed.suit}` as Call)}; you have ${failed.actual}. Suit length and playing strength require judgment ${id}.`];
+    if (failed?.kind === 'goodSuitQuality') return [`BiddyBop requires concentrated honors (${PREEMPT_SUIT_QUALITY}) for this independent repeat. Experienced players also judge suit texture and playing strength ${id}.`];
+    if (result.normalizedCall === 'Pass' && getApplicableCandidateCalls(result).some(({ call }) => call !== 'Pass')) {
+      return [`A constructive continuation qualifies instead of fallback Pass. A cautious Pass may still be reasonable in competitive bridge ${id}.`];
     }
   }
   return [];

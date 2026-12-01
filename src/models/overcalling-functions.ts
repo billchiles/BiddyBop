@@ -2,12 +2,13 @@
 
 import {
   type AppliesWhenResult, type BiddingSystem, type Call, type CallEvidence, type CallRefinementResult,
-  type AuctionEvalContext, type RuleEvalContext, type NaturalSuitRebidTreatment, type SandwichResponseKind
+  type AuctionEvalContext, type RuleEvalContext, type NaturalSuitRebidTreatment, type SandwichResponseKind,
+  type SandwichOvercallerTreatment, type SandwichOvercallerAdvanceKind
 } from './bidding-types';
 import { getCardsForSuit, hasPreemptSuitQuality, hasExceptionalFiveCardSuitQuality, SUITS, type Suit } from './cards';
 import { cheapestBidInStrainAfter, getOpeningCallInfo, isCallAvailableInAuction,
-         parseSuitBid, getResponderCall, responseJump, isContractBid } from './auction';
-import { hasBasicSuitStopper } from './common-rule-helpers';
+         parseSuitBid, getResponderCall, responseJump, isContractBid, type ParsedSuitBid } from './auction';
+import { guaranteedFitRequirement, hasBasicSuitStopper } from './common-rule-helpers';
 
 ///
 //// Direct overcall Pass
@@ -556,6 +557,207 @@ export function naturalNotrumpOvercallApplies (call: Call, context: RuleEvalCont
 }
 
 ///
+//// Natural sandwich suit and takeout Double -- Overcaller's second call
+
+/// Public physical advance information used for economical rebids. The caller's
+/// auction-context match establishes that substantive actions are reviewed and natural.
+type SandwichOvercallerAdvance = {
+  responseBid: ParsedSuitBid;
+  overcallBid: ParsedSuitBid | null;
+  advance: Call;
+  advanceBid: ParsedSuitBid | null;
+  responderRebid: Call;
+  advanceKind: SandwichOvercallerAdvanceKind;
+  simpleRaise: boolean;
+  oneLevelNewSuit: boolean;
+  latest: ParsedSuitBid;
+};
+
+/// Select only the reviewed physical call. The rule context establishes the public meaning
+/// of each prior call; the selection uses no cards from an earlier bidder.
+export function refineSandwichOvercallerRebid (calls: Call[], context: AuctionEvalContext,
+    treatment: SandwichOvercallerTreatment): CallRefinementResult {
+  const info = getSandwichOvercallerAdvance(context);
+  if (info === null) return { calls: [], telemetryLines: ['No reviewed natural continuation at this level.'] };
+  const wanted = sandwichOvercallerRebidTarget(info, treatment);
+  return { calls: wanted === null ? [] : calls.filter((call) => call === wanted),
+    telemetryLines: [wanted === null ? 'No reviewed natural continuation at this level.' :
+      `Keep ${wanted} after ${info.advance} and responder's ${info.responderRebid}.`] };
+}
+
+/// The original direct thresholds are reused for quiet major raises, natural independent
+/// suit support/repeat and 1NT invitations. Competitive fit and Double meanings differ.
+export function sandwichOvercallerRebidApplies (call: Call, context: RuleEvalContext,
+    treatment: SandwichOvercallerTreatment): AppliesWhenResult {
+  const info = getSandwichOvercallerAdvance(context);
+  if (info === null || sandwichOvercallerRebidTarget(info, treatment) !== call) {
+    return { success: false, telemetryLines: ['Not this reviewed sandwich overcaller continuation.'] };
+  }
+  const facts = context.handFacts;
+  const hcp = facts.hcp;
+  const points = facts.totalPointsWShortage;
+  const own = info.overcallBid?.strain;
+  const partner = info.advanceBid?.strain;
+  const requirements: NonNullable<CallEvidence['requirements']> = [];
+  let passCeiling: number | undefined;
+  let passValuation: 'hcp' | 'shortage' | undefined;
+  const checkHcp = (min?: number, max?: number) => {
+    requirements.push({ kind: 'hcp', actual: hcp, min, max,
+      passed: (min === undefined || hcp >= min) && (max === undefined || hcp <= max) });
+  };
+  const checkPoints = (min?: number, max?: number) => {
+    requirements.push({ kind: 'totalPoints', actual: points, hcp, min, max, valuation: 'shortage',
+      passed: (min === undefined || points >= min) && (max === undefined || points <= max) });
+  };
+  const checkLength = (suit: Suit, min?: number, max?: number) => {
+    const actual = facts.lengths[suit];
+    requirements.push({ kind: 'suitLength', suit, actual, min, max,
+      passed: (min === undefined || actual >= min) && (max === undefined || actual <= max) });
+  };
+  let possible = true;
+  switch (treatment) {
+    case 'competeMajor':
+      checkLength(own as Suit, 6);
+      requirements.push(guaranteedFitRequirement(context, own as Suit, 3, 9));
+      checkPoints(12);
+      break;
+    case 'inviteMajor':
+      checkHcp(14, 15);
+      checkLength(own as Suit, 5);
+      requirements.push(guaranteedFitRequirement(context, own as Suit, 3, 8));
+      break;
+    case 'gameMajor':
+      checkHcp(16);
+      checkLength(own as Suit, 6);
+      requirements.push(guaranteedFitRequirement(context, own as Suit, 3, 8));
+      break;
+    case 'supportNewSuit':
+      checkHcp(13);
+      requirements.push(guaranteedFitRequirement(context, partner as Suit, 6, 9));
+      break;
+    case 'repeatOwnSuit':
+      checkHcp(14);
+      checkLength(own as Suit, 6);
+      checkLength(partner as Suit, undefined, 2);
+      requirements.push({ kind: 'goodSuitQuality', suit: own as Suit,
+        passed: hasPreemptSuitQuality(context.hand, own as Suit) });
+      break;
+    case 'inviteNt':
+      checkHcp(15, 16);
+      // Advancer's natural 1NT has already promised stoppers in all opposing suits.
+      // Responder's physical Pass leaves that promise applicable to this invitation.
+      break;
+    case 'pass':
+      passValuation = 'hcp';
+      switch (info.advanceKind) {
+        case 'raise':
+          if (info.oneLevelNewSuit) passCeiling = info.overcallBid?.level === 1 ? 13 : 15;
+          else if (info.responseBid.level === 1 || info.simpleRaise) passCeiling = 15;
+          else passCeiling = 17;
+          // An otherwise qualifying nine-trump major competition displaced above three
+          // requires judgment, not an automatic Pass or a promoted bid at four.
+          if (info.oneLevelNewSuit && info.responderRebid !== 'Pass' &&
+              (own === 'H' || own === 'S') && facts.lengths[own] >= 6 && points >= 12 &&
+              cheapestBidInStrainAfter(info.latest, own) !== `3${own}`) possible = false;
+          break;
+        case 'newSuit': passCeiling = 12; break;
+        case 'oneNt': passCeiling = 14; break;
+        case 'threeNt': passCeiling = 17; break;
+        case 'minimumTakeout': passValuation = 'shortage'; passCeiling = 15; break;
+        case 'jumpTakeout':
+        case 'freeTakeout': passValuation = 'shortage'; passCeiling = 16; break;
+        case 'pass': passCeiling = 17; break;
+        case 'other': possible = false; break;
+      }
+      if (passValuation === 'hcp') checkHcp(undefined, passCeiling);
+      else checkPoints(undefined, passCeiling);
+      break;
+  }
+  const success = possible && requirements.every((item) => item.passed);
+  return { success, telemetryLines: [
+    `${success ? 'PASS' : 'FAIL'}: ${treatment} after ${info.advanceKind}, ${hcp} HCP and ${points} shortage points.`,
+  ], callEvidence: { requirements, sandwichOvercallerRebid: {
+    treatment, advanceKind: info.advanceKind, advance: info.advance, responderRebid: info.responderRebid,
+    hcp, shortagePoints: points, passCeiling, passValuation,
+  } } };
+}
+
+/// Use the latest actual contract for economy, but interpret advancer's jump against
+/// the contract that existed BEFORE the advance. A later responder bid cannot turn
+/// a compulsory advance into a jump or remove its original public promise.
+function sandwichOvercallerRebidTarget (info: SandwichOvercallerAdvance,
+    treatment: SandwichOvercallerTreatment): Call | null {
+  const own = info.overcallBid?.strain;
+  const partner = info.advanceBid?.strain;
+  const quiet = info.responderRebid === 'Pass';
+  const major = own === 'H' || own === 'S';
+  const cheapest = (strain: Suit): Call | null => {
+    const call = cheapestBidInStrainAfter(info.latest, strain);
+    return call !== null && (parseSuitBid(call)?.level ?? 8) <= 3 ? call : null;
+  };
+  switch (treatment) {
+    case 'competeMajor':
+      return info.oneLevelNewSuit && info.advanceKind === 'raise' && !quiet && major &&
+        cheapest(own) === `3${own}` ? `3${own}` : null;
+    case 'inviteMajor':
+      return info.oneLevelNewSuit && info.advanceKind === 'raise' && quiet && major &&
+        info.overcallBid?.level === 1 && info.advance === `2${own}` && cheapest(own) === `3${own}` ? `3${own}` : null;
+    case 'gameMajor':
+      return info.oneLevelNewSuit && info.advanceKind === 'raise' && quiet && major ? `4${own}` : null;
+    case 'supportNewSuit':
+      return info.advanceKind === 'newSuit' && partner !== undefined && partner !== 'NT' ? cheapest(partner) : null;
+    case 'repeatOwnSuit':
+      return info.advanceKind === 'newSuit' && own !== undefined && own !== 'NT' ? cheapest(own) : null;
+    case 'inviteNt': return info.advanceKind === 'oneNt' && quiet ? '2NT' : null;
+    case 'pass':
+      // A Pass of the outstanding Double might convert it to penalties, not decline an advance.
+      return info.advanceKind === 'other' || (info.advanceKind === 'threeNt' && !quiet) ? null : 'Pass';
+  }
+}
+
+/// Actual +7 sandwich context; the matcher has separately established natural calls or
+/// physical Passes. Do not reconstruct this from compact partnership bids or private hands.
+function getSandwichOvercallerAdvance (context: AuctionEvalContext): SandwichOvercallerAdvance | null {
+  const opening = getOpeningCallInfo(context.dealer, context.auction);
+  if (context.stage !== 'sandwichOvercallerRebid' || opening === null ||
+      !/^1[CDHS]$/.test(opening.call) || context.auction.length !== opening.index + 7 ||
+      context.auction[opening.index + 1] !== 'Pass') return null;
+  const i = opening.index;
+  const response = context.auction[i + 2];
+  const overcall = context.auction[i + 3];
+  const openerRebid = context.auction[i + 4];
+  const advance = context.auction[i + 5];
+  const responderRebid = context.auction[i + 6];
+  const responseBid = parseSuitBid(response);
+  const overcallBid = parseSuitBid(overcall);
+  const advanceBid = parseSuitBid(advance);
+  const beforeAdvance = context.auction.slice(0, i + 5).reverse().find(isContractBid);
+  const latest = [...context.auction].reverse().find(isContractBid);
+  if (responseBid === null || beforeAdvance === undefined || latest === undefined ||
+      (overcall !== 'Double' && (overcallBid === null || overcallBid.strain === 'NT'))) return null;
+  const simpleRaise = responseBid.level === 2 && responseBid.strain === opening.call[1];
+  const oneLevelNewSuit = responseBid.level === 1 && responseBid.strain !== 'NT' &&
+    responseBid.strain !== opening.call[1];
+  let advanceKind: SandwichOvercallerAdvanceKind = 'other';
+  if (advance === 'Pass') {
+    if (overcall !== 'Double' || openerRebid !== 'Pass') advanceKind = 'pass';
+  } else if (advanceBid !== null) {
+    if (overcall === 'Double' && advanceBid.strain !== 'NT') {
+      const economical = cheapestBidInStrainAfter(parseSuitBid(beforeAdvance)!, advanceBid.strain);
+      const level = economical === null ? undefined : parseSuitBid(economical)?.level;
+      if (advance === economical) advanceKind = openerRebid === 'Pass' ? 'minimumTakeout' : 'freeTakeout';
+      else if (openerRebid === 'Pass' && level !== undefined && advanceBid.level === level + 1) advanceKind = 'jumpTakeout';
+    } else if (overcallBid !== null) {
+      if (advanceBid.strain === overcallBid.strain) advanceKind = 'raise';
+      else if (advance === '1NT') advanceKind = 'oneNt';
+      else if (advance === '3NT') advanceKind = 'threeNt';
+      else if (advanceBid.strain !== 'NT') advanceKind = 'newSuit';
+    }
+  }
+  return { responseBid, overcallBid, advance, advanceBid, responderRebid, advanceKind,
+    simpleRaise, oneLevelNewSuit, latest: parseSuitBid(latest)! };
+}
+
 //// Natural Suit Overcall -- Responses to Advancer's First Call
 ///
 /// Model overcaller's second call only after a non-jump natural one- or two-level overcall of
