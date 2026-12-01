@@ -147,6 +147,7 @@ function runAllRuleTests (): void {
     runSandwichTakeoutAdvanceTests,
     runSandwichResponderRebidTests,
     runSandwichOvercallerRebidTests,
+    runSandwichNaturalOneNtAdvanceTests,
     runCompetitionBoundaryTests,
     runResponderInterferenceScopeBoundaryTests,
     runCompetitiveOpenerRebidBoundaryTests,
@@ -521,7 +522,7 @@ function runSandwichInfrastructureTests (): number {
           const result = getRulesForCurrentContext({ ...board, dealer }, test.auction, system);
           const responseKind = getSandwichResponseInfo(context, system)?.kind;
           const advance = test.stage === 'sandwichAdvancing' &&
-            (test.interference === 'suitOvercall' || test.interference === 'takeoutDouble');
+            (['suitOvercall', 'takeoutDouble', 'ntOvercall'].includes(test.interference));
           const overcaller = test.stage === 'sandwichOvercallerRebid' &&
             (test.interference === 'suitOvercall' || test.interference === 'takeoutDouble');
           const initial = test.stage === 'sandwichOvercalling' && responseKind !== undefined;
@@ -535,8 +536,11 @@ function runSandwichInfrastructureTests (): number {
               const kinds = rule.auctionContext?.sandwichResponseKind;
               const kindMatches = responseKind !== undefined &&
                 (Array.isArray(kinds) ? kinds.includes(responseKind) : kinds === responseKind);
-              if (advance) return rule.auctionContext?.stage !== 'sandwichAdvancing' ||
-                rule.auctionContext.sandwichInterference !== test.interference;
+              if (advance) {
+                if (test.interference === 'ntOvercall' && rule.auctionContext?.partnerNaturalOneNt === true) return false;
+                return rule.auctionContext?.stage !== 'sandwichAdvancing' ||
+                  rule.auctionContext.sandwichInterference !== test.interference;
+              }
               if (overcaller) return rule.auctionContext?.stage !== 'sandwichOvercallerRebid' ||
                 !rule.id.startsWith('overcaller-rebid-sandwich-');
               if (initial) return !kindMatches || rule.auctionContext?.stage !== 'sandwichOvercalling';
@@ -1444,7 +1448,6 @@ function runSandwichSuitAdvanceTests (): number {
     ['1D Pass 2H 2S Pass', '', 'pass', { jumpShift: 'strong' }],
     ['1C Pass 3C 3D Pass', 'Pass', 'pass'],
     ['1C Pass 2NT 3S Pass', 'Pass', 'pass'],
-    ['1C Pass 1H 1NT Pass', '', 'pass'],
     ['Pass Pass 1C Pass 1H 1S Pass', 'Pass 1NT 2D 2S', 'pass'],
   ];
   const universe: Call[] = ['Pass', 'Double', 'Redouble', ...Array.from({ length: 7 }, (_, i) =>
@@ -1916,6 +1919,133 @@ function runSandwichOvercallerRebidTests (): number {
   }
   console.log(`${failures} ***FAILURES***. Sandwich overcaller rebids: ${publicCases.length} public meanings, ` +
     `${cases.length} threshold hands, ${practice.length} complete practice setups and advance-meaning checks.`);
+  return failures;
+}
+
+//// Natural sandwich 1NT advances
+
+/// Verify the fixed range and ordinary convention meanings at +5 independently of earlier
+/// private hands. Synthetic threshold hands are not claimed to qualify all setup calls.
+function runSandwichNaturalOneNtAdvanceTests (): number {
+  let failures = 0;
+  const check = (condition: boolean, message: string) => {
+    if (!condition) { failures++; console.error(`FAIL sandwich 1NT advance: ${message}`); }
+  };
+  const quiet: Call[] = ['1C', 'Pass', '1H', '1NT', 'Pass'];
+  const source = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = [source.deal.N, source.deal.E, source.deal.S, source.deal.W].flatMap((hand) => hand.cards);
+  const makeBoard = (east: Record<Suit, string>, reverse = false): Board => {
+    const cards = deck.filter((card) => east[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !east[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid sandwich 1NT threshold hand');
+    if (reverse) remaining.reverse();
+    return { dealer: 'N', deal: { E: { cards }, N: { cards: remaining.slice(0, 13) },
+      S: { cards: remaining.slice(13, 26) }, W: { cards: remaining.slice(26) } } };
+  };
+  const balanced6 = { S: 'K65', H: '843', D: 'QJ82', C: '985' };
+  const balanced7 = { ...balanced6, C: 'J85' };
+  const balanced8 = { ...balanced6, C: 'Q85' };
+  const balanced9 = { ...balanced6, C: 'K85' };
+  const four6 = { ...balanced6, S: 'K765', D: 'QJ8' };
+  const four7 = { ...four6, C: 'J85' };
+  const twoMajors = { S: 'K8765', H: 'QJ843', D: '82', C: '9' };
+  const major9 = { S: 'K65', H: 'AQ8765', D: '82', C: '98' };
+  const minor7 = { S: 'J65', H: '843', D: '8', C: 'AQ9875' };
+  const cases: { name: string; east: Record<Suit, string>; yes: Call[]; no: Call[];
+    settings?: Partial<BiddingSystem>; boundary?: boolean }[] = [
+    { name: 'six balanced', east: balanced6, yes: ['Pass'], no: ['2NT', '3NT'] },
+    { name: 'seven balanced', east: balanced7, yes: ['2NT'], no: ['Pass', '3NT'] },
+    { name: 'eight balanced', east: balanced8, yes: ['2NT'], no: ['Pass', '3NT'] },
+    { name: 'nine balanced', east: balanced9, yes: ['3NT'], no: ['Pass', '2NT'] },
+    { name: 'six four-card major', east: four6, yes: ['Pass'], no: ['2C', '2NT'] },
+    { name: 'seven four-card major', east: four7, yes: ['2C'], no: ['Pass', '2NT'] },
+    { name: 'weak unbalanced', east: { S: '65', H: 'A65', D: 'T8', C: 'JT9875' }, yes: ['Pass'], no: ['3C'] },
+    { name: 'zero HCP heart transfer', east: { S: '765', H: '87654', D: '82', C: '985' }, yes: ['2D'], no: ['Pass', '2H'] },
+    { name: 'zero HCP spade transfer', east: { S: '87654', H: '765', D: '82', C: '985' }, yes: ['2H'], no: ['Pass', '2D'] },
+    { name: 'weak 5-5', east: twoMajors, yes: ['2D', '2H'], no: ['Pass', '2C'] },
+    { name: 'invitational 5-5', east: { ...twoMajors, C: 'J' }, yes: ['2D'], no: ['2H', '2NT'] },
+    { name: 'game-going 5-5', east: { ...twoMajors, C: 'K' }, yes: ['2H'], no: ['2D', '3NT'] },
+    { name: 'five-four majors', east: { S: 'K8765', H: 'QJ84', D: '82', C: 'J9' }, yes: ['2C'], no: ['2H', '2NT'] },
+    { name: 'Texas hearts', east: major9, yes: ['4D'], no: ['2D', '3NT'] },
+    { name: 'Texas spades', east: { ...major9, S: major9.H, H: major9.S }, yes: ['4H'], no: ['2H', '3NT'] },
+    { name: 'Texas off', east: major9, settings: { texasTransfers: false }, yes: ['4H'], no: ['2D', '4D'] },
+    { name: 'Texas needs six', east: { S: 'K65', H: 'AQ876', D: '832', C: '98' }, yes: ['2D'], no: ['4D'] },
+    { name: 'Texas other major', east: { S: 'K765', H: 'AQ8765', D: '82', C: '9' }, yes: ['2C'], no: ['4D'] },
+    { name: 'natural weak major', east: { S: '765', H: '87654', D: '82', C: '985' }, settings: { jacobyTransfers: false }, yes: ['2H'], no: ['Pass', '2D'] },
+    { name: 'natural forcing major', east: { S: 'K65', H: 'AQ876', D: '832', C: '98' }, settings: { jacobyTransfers: false }, yes: ['3H'], no: ['2H', '2D'] },
+    { name: 'minor invitation', east: minor7, yes: ['3C'], no: ['Pass', '3NT'] },
+    { name: 'minor below range', east: { ...minor7, S: '765' }, yes: ['Pass'], no: ['3C'] },
+    { name: 'minor inadequate honors', east: { ...minor7, S: 'K65', C: 'AJ9875' }, yes: [], no: ['3C'] },
+    { name: 'minor too short', east: { ...minor7, D: '82', C: 'AQ987' }, yes: [], no: ['3C'] },
+    { name: 'unbalanced invitation conventions off', east: minor7, settings: { stayman: false, jacobyTransfers: false }, yes: ['2NT', '3C'], no: ['Pass'] },
+    { name: 'long minor game judgment', east: { ...minor7, S: 'K65' }, yes: [], no: ['3C', '3NT', 'Pass'], boundary: true },
+  ];
+  const publicCases: [Call, CallCategory[]][] = [
+    ['Pass', ['signoff']], ['2C', ['forcing', 'conventional']],
+    ['2D', ['forcing', 'conventional']], ['2H', ['forcing', 'conventional']],
+    ['2NT', ['natural', 'invitational']], ['3C', ['natural', 'invitational']],
+    ['3D', ['natural', 'invitational']], ['3NT', ['natural', 'signoff']],
+    ['3H', ['natural', 'gameForcing']], ['3S', ['natural', 'gameForcing']],
+    ['4D', ['gameForcing', 'conventional']], ['4H', ['gameForcing', 'conventional']],
+    ['4NT', ['natural', 'invitational']], ['5NT', ['forcing']],
+  ];
+  for (const range of ['15-17', '16-18'] as const) for (const dont of [false, true]) {
+    const system = { ...defaultBiddingSystem, oneNtOpening: range, dont,
+      stayman: true, jacobyTransfers: true, texasTransfers: true };
+    for (const [call, categories] of publicCases) {
+      for (const auction of [quiet, ['Pass', ...quiet] as Call[]]) {
+        const context = makeAuctionPublicContext('N', auction, system);
+        const meaning = getCallPublicMeaning(call, context, system);
+        check(meaning.status === 'known' && JSON.stringify([...meaning.categories].sort()) ===
+          JSON.stringify([...categories].sort()), `${auction.join(' ')} ${call}: public meaning`);
+      }
+    }
+    for (const [call, categories] of [['2H', ['natural', 'signoff']], ['2S', ['natural', 'signoff']],
+        ['3H', ['natural', 'gameForcing']], ['4H', ['natural', 'signoff']]] as [Call, CallCategory[]][]) {
+      const natural = { ...system, jacobyTransfers: false, texasTransfers: false };
+      const meaning = getCallPublicMeaning(call, makeAuctionPublicContext('N', quiet, natural), natural);
+      check(meaning.status === 'known' && JSON.stringify([...meaning.categories].sort()) ===
+        JSON.stringify([...categories].sort()), `${call}: convention-off public meaning`);
+    }
+    for (const test of cases) {
+      const agreements = { ...system, ...test.settings };
+      const result = getRulesForCurrentContext(makeBoard(test.east), quiet, agreements);
+      const candidates = getApplicableCandidateCalls(result);
+      const calls = candidates.map((item) => item.call);
+      check(test.yes.every((call) => calls.includes(call)) && test.no.every((call) => !calls.includes(call)),
+        `${range} ${test.name}: expected ${test.yes.join(', ')}; forbidden ${test.no.join(', ')}; actual ${calls.join(', ')}`);
+      check(candidates.every((item) => item.callEvidence?.sandwichPartnerOneNt?.minHcp === 16), `${test.name}: fixed partner range evidence`);
+      if (test.boundary === true) check(result.applicableRules.some((rule) =>
+        rule.id === 'respond-to-1nt-boundary-game-going-long-minor'), `${test.name}: judgment boundary`);
+      check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.east, true), quiet, agreements)),
+        `${test.name}: private earlier-hand invariance`);
+    }
+    for (const action of ['2H', 'Double'] as Call[]) {
+      const auction = [...quiet.slice(0, 4), action];
+      const result = getRulesForCurrentContext(makeBoard(balanced7), auction, system);
+      check(result.applicableRules.some((rule) => rule.id === 'advance-sandwich-1nt-interference-boundary') &&
+        getApplicableCandidateCalls(result).length === 0 &&
+        !result.ruleDiagnostics.some(({ rule }) => rule.auctionContext?.partnerNaturalOneNt === true),
+        `${action}: interference excludes quiet responses`);
+    }
+    for (const call of ['2C', '2D', '2H', '4D', '4H', '2NT'] as Call[]) {
+      const force = getUnmodeledContinuationForce('N', [...quiet, call, 'Pass'], system);
+      const expected = call === '2NT' ? null : call.startsWith('4') ? 'gameForce' : 'oneRoundForce';
+      check((force?.kind ?? null) === expected, `${call}: historical force`);
+    }
+    const practice = RULE_TEST_DEAL_BUCKETS.flatMap((bucket) => bucket.deals).filter((deal) =>
+      deal.practiceAuction[3] === '1NT' && deal.practiceAuction[1] === 'Pass' &&
+      deal.expectedAdvanceCalls?.some(({ ruleIds }) => ruleIds.some((id) => id.startsWith('respond-to-1nt-w/-'))));
+    for (const deal of practice) {
+      const agreements = { ...system, ...deal.requiredSystem };
+      const board = makeRuleTestBoard(deal).board;
+      for (const [index, call] of deal.practiceAuction.entries()) check(
+        getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), agreements))
+          .some((item) => item.call === call), `practice ${deal.description}: ${index} ${call}`);
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Sandwich natural 1NT advances: ${publicCases.length} public meanings, ` +
+    `${cases.length} threshold hands under both ranges and DONT settings, practice and force checks.`);
   return failures;
 }
 

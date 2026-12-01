@@ -150,7 +150,7 @@ function naturalSuitAfterOneNtInterferenceApplies (call: Call, context: RuleEval
     return { success: false, telemetryLines: ['A natural suit call is required.'] };
   }
   const suit = bid.strain as Suit;
-  const minimum = baseMinimumHcp - oneNtResponseHcpShift(system);
+  const minimum = baseMinimumHcp - oneNtResponseHcpShift(system, context);
   const length = context.handFacts.lengths[suit];
   const hcp = context.handFacts.hcp;
   const goodSuit = hasTwoOfTopThreeHonors(context.hand, suit);
@@ -172,7 +172,7 @@ function naturalNotrumpAfterOneNtInterferenceApplies (context: RuleEvalContext,
   if (info === null || info.interference.strain === 'NT') {
     return { success: false, telemetryLines: ['No supported natural suit interference.'] };
   }
-  const shift = oneNtResponseHcpShift(system);
+  const shift = oneNtResponseHcpShift(system, context);
   const min = baseMin - shift;
   const max = baseMax - shift;
   const hcp = context.handFacts.hcp;
@@ -194,7 +194,7 @@ function negativeDoubleAfterOneNtInterferenceApplies (_call: Call, context: Rule
   if (info === null || info.interference.strain === 'NT') {
     return { success: false, telemetryLines: ['No supported natural suit interference.'] };
   }
-  const minimum = 8 - oneNtResponseHcpShift(system);
+  const minimum = 8 - oneNtResponseHcpShift(system, context);
   const excluded = new Set<Suit>([info.interference.strain as Suit]);
   if (info.opponentOpening !== null && info.opponentOpening.strain !== 'NT') {
     excluded.add(info.opponentOpening.strain as Suit);
@@ -242,7 +242,7 @@ function isDontMajorsAfterOneNt (context: AuctionEvalContext): boolean {
 function dontMajorsNaturalNt (context: RuleEvalContext, system: BiddingSystem,
                               low: number, high: number): AppliesWhenResult {
   const hcp = context.handFacts.hcp;
-  const shift = oneNtResponseHcpShift(system);
+  const shift = oneNtResponseHcpShift(system, context);
   const stopped = hasBasicSuitStopper(context, 'H') && hasBasicSuitStopper(context, 'S');
   const success = isDontMajorsAfterOneNt(context) && hcp >= low - shift &&
     hcp <= high - shift && context.handFacts.balanced && stopped;
@@ -256,7 +256,7 @@ function dontMajorsNaturalMinor (call: Call, context: RuleEvalContext,
                                 system: BiddingSystem): AppliesWhenResult {
   const suit = call === '3C' ? 'C' : 'D';
   const hcp = context.handFacts.hcp;
-  const min = 10 - oneNtResponseHcpShift(system);
+  const min = 10 - oneNtResponseHcpShift(system, context);
   const success = isDontMajorsAfterOneNt(context) && hcp >= min &&
     context.handFacts.lengths[suit] >= 5 && hasTwoOfTopThreeHonors(context.hand, suit);
   return { success, telemetryLines: [
@@ -276,7 +276,7 @@ export const DontTwoMajorInterferenceResponseRules: BidRule[] = [
     callCategory: ['signoff'],
     appliesWhen: (_call, context, system) => ({
       success: isDontMajorsAfterOneNt(context) &&
-        context.handFacts.hcp <= 7 - oneNtResponseHcpShift(system),
+        context.handFacts.hcp <= 7 - oneNtResponseHcpShift(system, context),
       telemetryLines: ['Pass is an ordinary weak action over DONT interference.'],
     }),
     meaning: 'Insufficient values for a selected constructive action against both majors.',

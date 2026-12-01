@@ -1007,8 +1007,9 @@ function maybeSuppressOneFiveOrMoreMajorTransfer (ruleDiagnostics: RuleEvalResul
   // A 5-card major exists; the transfer ordering depends on partner's actual NT opening.
   const partnerOpeningCall = getPartnerOpeningCall(context.dealer, context.auction, context.seat);
   let preferredTransfer: Call | null = null;
-  if (partnerOpeningCall === '1NT') {
-    const shift = oneNtResponseHcpShift(system);
+  if (partnerOpeningCall === '1NT' ||
+      context.stage === 'sandwichAdvancing' && matchesPartnerNaturalOneNt(context, system)) {
+    const shift = oneNtResponseHcpShift(system, context);
     if (context.handFacts.hcp >= 8 - shift && context.handFacts.hcp <= 9 - shift) {
       preferredTransfer = '2D'; // Transfer to hearts, then show spades at the two level.
     } else if (context.handFacts.hcp >= 10 - shift) {
@@ -1286,7 +1287,7 @@ function evaluateHandConstraint (constraint: HandConstraint, call: Call,
   let pass = true;
   if (constraint.hcp !== undefined) {
     const shift = constraint.hcpRelativeToOneNtOpening
-      ? oneNtResponseHcpShift(system) : 0;
+      ? oneNtResponseHcpShift(system, context) : 0;
     // Shift the one-notrump response ranges without producing impossible negative HCP limits.
     const range = { min: constraint.hcp.min === undefined ? undefined :
                       Math.max(0, constraint.hcp.min - shift),
@@ -1643,7 +1644,7 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
         (ruleContext.responderRebidAfterSandwich === 'gameForcing')) return false;
   }
   if (ruleContext.partnerNaturalOneNt === true) {
-    return matchesPartnerNaturalOneNt(evalContext);
+    return matchesPartnerNaturalOneNt(evalContext, system);
   }
   if (ruleContext.partnerNaturalOneNtAfterSuitInterference === true) {
     return getPartnerOneNtSuitInterference(evalContext.dealer, evalContext.auction,
@@ -1891,10 +1892,9 @@ export function getSandwichResponseInfo (context: AuctionEvalContext, system: Bi
   return { kind, categories: meaning.categories, opened, responded, jump, newSuit };
 }
 
-/// matchesPartnerNaturalOneNt recognizes the two genuine auctions that use shared 1NT calls.
-/// It requires the opening side's responder to pass after a direct 1NT overcall.
-///
-function matchesPartnerNaturalOneNt (context: AuctionEvalContext): boolean {
+/// Shared ordinary natural 1NT calls require an actual opposing Pass after partner’s bid.
+/// The sandwich branch additionally checks the reviewed public meaning of the intervention.
+function matchesPartnerNaturalOneNt (context: AuctionEvalContext, system: BiddingSystem): boolean {
   const opening = getOpeningCallInfo(context.dealer, context.auction);
   if (opening === null) {
     return false;
@@ -1903,6 +1903,11 @@ function matchesPartnerNaturalOneNt (context: AuctionEvalContext): boolean {
     return opening.call === '1NT' &&
       context.auction.length === opening.index + 2 &&
       context.auction[opening.index + 1] === 'Pass';
+  }
+  if (context.stage === 'sandwichAdvancing') {
+    return context.auction.length === opening.index + 5 &&
+      context.auction[opening.index + 4] === 'Pass' &&
+      getSandwichInterference(context, system) === 'ntOvercall';
   }
   if (context.stage !== 'advancing' || context.auction.length !== opening.index + 3) {
     return false;

@@ -51,6 +51,16 @@ import { refineSandwichSuitAdvanceRaise, sandwichSuitAdvanceRaiseApplies,
 export const AdvanceRules: BidRule[] = [
   ...NaturalOneNtPartnerCallRules,
   ...NaturalOneNtInterferencePartnerCallRules,
+  //// Natural sandwich 1NT -- Further opponent interference
+  {
+    id: 'advance-sandwich-1nt-interference-boundary', kind: 'scopeBoundary',
+    title: 'Further competition after a natural sandwich 1NT',
+    auctionContext: { stage: 'sandwichAdvancing', sandwichInterference: 'ntOvercall',
+      sandwichOpenerRebidKind: ['naturalSuit', 'naturalNotrump', 'other'] },
+    meaning: 'Opener has acted again after partner’s natural 16–18 HCP 1NT overcall. ' +
+      'The ordinary Stayman and transfer treatments do not apply without an agreement for this interference.',
+    guidance: ['The app does not teach a competitive convention or recommend an automatic Pass here.'],
+  },
   //// Natural sandwich suit overcall -- Advances after opener's actual rebid
   {
     id: 'advance-sandwich-suit-simple-raise-to-two', kind: 'advance',
