@@ -1412,6 +1412,77 @@ and ordinary agreement ranges without introducing a new preference ranking. Use
 `guaranteedFitRequirement` and existing responder-rebid evidence and explanations;
 no private earlier hand determines the public promise or the guaranteed fit.
 
+### Natural suit and takeout Double sandwich overcaller rebids
+
+At physical +7, use the public interpretation of opener's rebid, advancer's action
+and responder's actual second call. `getSandwichOpenerRebidKind`,
+`getSandwichAdvancerCallKind` and `getSandwichResponderRebidKind` use the existing
+shorter-prefix classifier and its public context cache. A physical Pass is distinct
+from a natural suit/NT contract; an unsupported, ambiguous or artificial action does
+not acquire a natural meaning. The latest actual contract determines legal economy,
+while advancer's jump is measured against the contract before advancer acted.
+
+After a natural one-level new-suit response and partner's raise of our major:
+
+| Overcaller rebid | Selected requirements and meaning |
+| --- | --- |
+| Competitive 3M after responder competes | Cheapest legal 3M, 6+ trumps opposite partner's 3+ (guaranteed nine), 12+ shortage points; nonforcing, not invitational |
+| Voluntary 3M after responder Passes | Original one-level overcall, undisturbed 2M raise, 14–15 HCP and 5+ trumps; invitation |
+| Major game after responder Passes | 16+ HCP and 6+ trumps; natural game placement, not outbidding the opponents at four |
+
+No additional honor/HCP test or upper strength cap on the competitive 3M. The
+nine-card fit and 12-shortage-point threshold are selected teaching constraints;
+experienced players may compete with eight trumps or shade strength according to
+working honors, distribution, vulnerability and the auction. Do not promote blocked
+competition to four, invent a sacrifice treatment, or interpret a competitive 3M as
+a voluntary invitation.
+
+After a natural independent new-suit advance in A/C, partner's six-card-or-longer
+suit is nonforcing at either one or two. Support economically through three with
+13+ HCP and three or more cards (guaranteed nine); otherwise, with fewer than three
+cards in partner's suit, repeat the original good six-card-or-longer overcall with
+14+ HCP, economically through three. The direct nonforcing strength thresholds are
+retained, but no direct forcing-new-suit obligations, routine third suits, or NT
+escapes are introduced. After a natural 1NT advance (balanced 8–11 HCP and all
+opposing naturally shown suits stopped) and responder Pass, invite with 15–16 HCP
+in 2NT. A full deal validates this invitation; no separate 17+ HCP 3NT ladder is
+added without a reachable reviewed setup. An undisturbed natural 3NT advance in C
+can be accepted with ordinary values, even with a very long overcall suit.
+
+Ordinary nonforcing Pass is a selected fallback, not a general judgment engine:
+
+| Public advance | Ordinary Pass ceiling |
+| --- | --- |
+| A raise of one-level / two-level overcall | 13 / 15 HCP |
+| C/D natural support | 15 HCP |
+| B/E natural support | 17 HCP |
+| Independent new suit | 12 HCP |
+| Natural 1NT / undisturbed 3NT | 14 / 17 HCP |
+| Compulsory economical takeout advance | 15 shortage points |
+| Invitational jump or constructive free takeout advance | 16 shortage points |
+| Advancer actually Passes | 17 HCP, if the Double is not outstanding |
+
+A compulsory advance can contain zero HCP and may be a cheapest three-level bid;
+its public length minimum is only three. An invitational jump and a constructive
+free advance have their own public strength and guaranteed-fit requirements. They
+are not forced continuations. No positive strong-doubler, game acceptance after
+Double, responsive Double, cuebid, penalty conversion, or later sacrifice system.
+When advancer Passes, the later Pass normally defends the opposing contract, rather
+than accepting an advance; an attempted penalty conversion remains at the judgment
+boundary. If a qualifying competitive action is displaced above three, or the hand
+exceeds the applicable Pass range without an independently qualifying action, explain
+that further judgment is needed. Exact ceilings are BiddyBop instructional limits,
+not universal restrictions on sensible Passes.
+
+Retain the existing direct context calculations and evidence, whose forcing and
+shape assumptions differ. The concise sandwich context and rule calculations share
+legal economy, suit quality and `guaranteedFitRequirement`; `requirements` records
+the actual evaluated tests. The explicit fallback Pass is suppressed by a qualifying
+constructive call, and any concrete call suppresses the residual scope boundary.
+Unsupported actions have no positive match. Neither rule order nor private earlier
+hands determine the decision. Fixed-range natural sandwich 1NT overcall advances and
+rebids have their own selected continuation treatment.
+
 ## Responder after an opponent's natural suit overcall
 
 For one-level suit openings, `AuctionContext.interference` classifies the first opponent's

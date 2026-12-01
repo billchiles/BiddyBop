@@ -5,7 +5,7 @@ import { type AdvancerCallContext, type AuctionContext, type BidRule, type Call,
          type HandConstraint, type PointRange, type TotalPointsRange, type SuitLengthConstraint,
          type BiddingSystem, type HandShapeConstraint, type AuctionEvalContext, type RuleEvalContext,
          type CallRefinementResult, type CallCategory,
-         type SandwichInterference, type SandwichResponseKind, type SandwichOpenerRebidKind, type SandwichAdvancerCallKind, type AppliesWhenResult, type CallEvidence, type BidStage, type ResponderCallContext, oneNtResponseHcpShift }
+         type SandwichInterference, type SandwichResponseKind, type SandwichOpenerRebidKind, type SandwichAdvancerCallKind, type SandwichResponderRebidKind, type AppliesWhenResult, type CallEvidence, type BidStage, type ResponderCallContext, oneNtResponseHcpShift }
   from './bidding-types';
 import { getHandFacts, type Board, type HandFacts, type Suit, type Seat } from './cards';
 import { auctionIsComplete, getNextBiddingRuleStage, getNextSeat, getOpeningCallInfo,
@@ -186,6 +186,10 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
         (interference === 'suitOvercall' || interference === 'takeoutDouble' || interference === 'ntOvercall')) {
       ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
     }
+  }
+  if (context.stage === 'sandwichOvercallerRebid') {
+    // Only the natural-suit/Double fallback is suppressed; later NT invitations retain independent Pass.
+    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics, 'overcaller-rebid-sandwich-pass');
   }
   if (context.stage === 'responderRebid' && getSandwichInterference(context, system) !== 'none') {
     ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
@@ -1623,6 +1627,11 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
     const actual = getSandwichAdvancerCallKind(evalContext, system);
     if (actual === null || (Array.isArray(kinds) ? !kinds.includes(actual) : actual !== kinds)) return false;
   }
+  if (ruleContext.sandwichResponderRebidKind !== undefined) {
+    const kinds = ruleContext.sandwichResponderRebidKind;
+    const actual = getSandwichResponderRebidKind(evalContext, system);
+    if (actual === null || (Array.isArray(kinds) ? !kinds.includes(actual) : actual !== kinds)) return false;
+  }
   if (ruleContext.responderRebidAfterSandwich !== undefined &&
       getSandwichInterference(evalContext, system) !== 'none') {
     const openerKind = getSandwichOpenerRebidKind(evalContext, system);
@@ -1757,26 +1766,35 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
 /// Each public interpretation uses a strictly shorter prefix, never a private hand.
 export function getSandwichOpenerRebidKind (context: AuctionEvalContext,
     system: BiddingSystem): SandwichOpenerRebidKind | null {
-  const opening = getOpeningCallInfo(context.dealer, context.auction);
-  if (opening === null || context.auction[opening.index + 1] !== 'Pass' ||
-      context.auction[opening.index + 3] === 'Pass' || (context.stage !== 'sandwichAdvancing' && context.stage !== 'responderRebid') ||
-      context.auction.length !== opening.index + (context.stage === 'sandwichAdvancing' ? 5 : 6)) return null;
-  return getSandwichContinuationCallKind(context, system, opening.index + 4);
+  const index = getSandwichContinuationOpeningIndex(context, 5);
+  return index === null ? null : getSandwichContinuationCallKind(context, system, index + 4);
 }
 
-/// Advancer's physical action at +5 is interpreted at responder's subsequent turn.
+/// Interpret advancer's actual second call at +6 or +7.
 export function getSandwichAdvancerCallKind (context: AuctionEvalContext,
     system: BiddingSystem): SandwichAdvancerCallKind | null {
-  const opening = getOpeningCallInfo(context.dealer, context.auction);
-  if (opening === null || context.auction[opening.index + 1] !== 'Pass' ||
-      context.auction[opening.index + 3] === 'Pass' || context.stage !== 'responderRebid' ||
-      context.auction.length !== opening.index + 6) return null;
-  return getSandwichContinuationCallKind(context, system, opening.index + 5);
+  const index = getSandwichContinuationOpeningIndex(context, 6);
+  return index === null ? null : getSandwichContinuationCallKind(context, system, index + 5);
 }
 
-// A +6 evaluation may inspect the same two historical calls for many rule declarations.
-// Memoize only the public classification for the lifetime of an evaluation context;
-// the snapshot key also protects callers that reuse a mutable auction or system object.
+/// Interpret responder's actual second call at +7.
+export function getSandwichResponderRebidKind (context: AuctionEvalContext,
+    system: BiddingSystem): SandwichResponderRebidKind | null {
+  const index = getSandwichContinuationOpeningIndex(context, 7);
+  return index === null ? null : getSandwichContinuationCallKind(context, system, index + 6);
+}
+
+/// These classifications are meaningful only in the physical sandwich continuation.
+function getSandwichContinuationOpeningIndex (context: AuctionEvalContext, minimumOffset: 5 | 6 | 7): number | null {
+  const opening = getOpeningCallInfo(context.dealer, context.auction);
+  const offset = context.stage === 'sandwichAdvancing' ? 5 : context.stage === 'responderRebid' ? 6 :
+    context.stage === 'sandwichOvercallerRebid' ? 7 : 0;
+  if (opening === null || offset < minimumOffset || context.auction.length !== opening.index + offset ||
+      context.auction[opening.index + 1] !== 'Pass' || context.auction[opening.index + 3] === 'Pass') return null;
+  return opening.index;
+}
+
+// Repeated historical classifications share only the public auction/agreement snapshot.
 const sandwichContinuationKinds = new WeakMap<AuctionEvalContext, {
   key: string; kinds: Map<number, SandwichOpenerRebidKind>;
 }>();

@@ -317,6 +317,9 @@ export type SandwichOpenerRebidKind = 'pass' | 'naturalSuit' | 'naturalNotrump' 
 /// Advancer's actual second call; printed convention strains are not natural suits.
 export type SandwichAdvancerCallKind = 'pass' | 'naturalSuit' | 'naturalNotrump' | 'other';
 
+/// Responder's second call, interpreted before the sandwich overcaller's rebid.
+export type SandwichResponderRebidKind = 'pass' | 'naturalSuit' | 'naturalNotrump' | 'other';
+
 /// AuctionContext decides whether a rule belongs to the current auction, not whether the hand qualifies or which call wins.
 export interface AuctionContext {
   // stage selects the bidding phase in which the rule can apply.
@@ -350,10 +353,12 @@ export interface AuctionContext {
   sandwichResponseKind?: SandwichResponseKind | SandwichResponseKind[];
   // Requires a known public response with (true) or without (false) an established game force.
   sandwichResponseGameForcing?: boolean;
-  // At sandwich advancing or responder rebidding, constrain opener's actual second call.
+  // At subsequent sandwich turns, constrain opener's actual second call.
   sandwichOpenerRebidKind?: SandwichOpenerRebidKind | SandwichOpenerRebidKind[];
-  // At sandwich responder rebidding, constrain advancer's actual second call.
+  // At +6/+7, constrain advancer's actual second call.
   sandwichAdvancerCallKind?: SandwichAdvancerCallKind | SandwichAdvancerCallKind[];
+  // At +7, constrain responder's actual second call.
+  sandwichResponderRebidKind?: SandwichResponderRebidKind | SandwichResponderRebidKind[];
   // Opt in to reuse after sandwich interference with a known natural opener rebid
   // and physical advancer Pass; specify the original game-force status. Quiet meaning is unchanged.
   responderRebidAfterSandwich?: 'nonGameForcing' | 'gameForcing';
@@ -445,6 +450,14 @@ export interface RuleEvalContext extends AuctionEvalContext {
 export type NaturalSuitRebidTreatment = 'raise-pass' | 'raise-invite' | 'raise-game' |
   'cue-return' | 'cue-invite' | 'cue-game' | 'new-pass' | 'new-support' | 'new-repeat' |
   'new-nt' | 'new-second-suit' | 'nt-pass' | 'nt-invite' | 'nt-game';
+
+/// Selected natural actions and ordinary Pass after a reviewed sandwich advance.
+export type SandwichOvercallerTreatment = 'pass' | 'competeMajor' | 'inviteMajor' | 'gameMajor' |
+  'supportNewSuit' | 'repeatOwnSuit' | 'inviteNt';
+
+/// The takeout cases distinguish the obligation before the advance, not its printed level.
+export type SandwichOvercallerAdvanceKind = 'pass' | 'raise' | 'newSuit' | 'oneNt' | 'threeNt' |
+  'minimumTakeout' | 'jumpTakeout' | 'freeTakeout' | 'other';
 
 /// Evaluated natural new-suit choice shared by several advancing contexts.
 /// Honor requirements are used at the three level, not for ordinary two-level suits.
@@ -1079,6 +1092,17 @@ export interface CallEvidence {
     support?: number;
     originalSuit?: Suit;
     responderSuit?: Suit;
+  };
+  // Sandwich rebids retain their own public advance meaning, without direct strong-Double assumptions.
+  sandwichOvercallerRebid?: {
+    advanceKind: SandwichOvercallerAdvanceKind;
+    advance: Call;
+    responderRebid: Call;
+    treatment: SandwichOvercallerTreatment;
+    hcp: number;
+    shortagePoints: number;
+    passCeiling?: number;
+    passValuation?: 'hcp' | 'shortage';
   };
   naturalSuitOvercallerRebid?: {
     treatment: NaturalSuitRebidTreatment;
