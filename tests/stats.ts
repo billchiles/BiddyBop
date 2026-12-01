@@ -147,12 +147,15 @@ function generateProjectStats (): void {
     'sandwichOvercalling', 'sandwichAdvancing', 'sandwichOvercallerRebid',
   ];
   // Shared special NT matchers are limited to their implemented stages, not every stage
-  // searching the same topical array. Sandwich NT advances will be added with their treatment.
+  // searching the same topical array. Only quiet shared 1NT rules cover sandwich advances.
   const byStage = stages.map((stage) => {
     const rules = getRulesForStage(stage).filter((rule) => {
       const context = rule.auctionContext;
       if (context?.stage !== undefined) return context.stage === stage;
-      if (context?.partnerNaturalOneNt === true || context?.partnerNaturalOneNtAfterSuitInterference === true) {
+      if (context?.partnerNaturalOneNt === true) {
+        return stage === 'responding' || stage === 'advancing' || stage === 'sandwichAdvancing';
+      }
+      if (context?.partnerNaturalOneNtAfterSuitInterference === true) {
         return stage === 'responding' || stage === 'advancing';
       }
       if (context?.partnerNaturalTwoNtOverWeakTwo === true) return stage === 'advancing';

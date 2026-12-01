@@ -1016,8 +1016,9 @@ export const OPENER_REBID_AFTER_INTERFERENCE_TEST_DEALS: RuleTestDeal[] = [
     west: { S: 'Q', H: 'AKT83', D: '863', C: 'KT32' },
   },
   {
-    description: '1H Pass 1S 1NT Pass: Minimum opener Passes rather than invent a rebid after the strong natural sandwich 1NT.',
-    practiceAuction: ['1H', 'Pass', '1S', '1NT', 'Pass'],
+    description: '1H Pass 1S 1NT Pass Pass: Minimum opener Passes after the strong natural sandwich 1NT; East can sign off with five HCP and a weak long minor.',
+    practiceAuction: ['1H', 'Pass', '1S', '1NT', 'Pass', 'Pass'],
+    expectedAdvanceCalls: [{ call: 'Pass', ruleIds: ['respond-to-1nt-w/-pass-0-7-weak'] }],
     expectedOpeningCalls: [{ call: '1H', ruleIds: ['open-five-card-major', 'open-guideline-of-20'] }],
     expectedResponseCalls: [{ call: '1S', ruleIds: ['respond-to-major-w/o-support-new-suit-one-level'] }],
     expectedOvercallCalls: [{ call: '1NT', ruleIds: ['sandwich-overcall-natural-1nt-with-stoppers'] }],

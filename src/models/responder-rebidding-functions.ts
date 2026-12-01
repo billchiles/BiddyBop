@@ -1082,7 +1082,7 @@ export function responderNtConventionApplies (call: Call, context: RuleEvalConte
   if (info === null) return { success: false, telemetryLines: ['Not a completed NT convention.'] };
   const f = context.handFacts;
   const first = info.opening === '1NT';
-  const shift = first ? oneNtResponseHcpShift(system) : 0;
+  const shift = first ? oneNtResponseHcpShift(system, context) : 0;
   const invite = first && f.hcp >= 8 - shift && f.hcp <= 9 - shift;
   const game = first && f.hcp >= 10 - shift && f.hcp <= 15 - shift;
   const twoNtGame = !first && f.hcp >= 4 && f.hcp <= 10;

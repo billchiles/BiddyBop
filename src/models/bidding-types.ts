@@ -105,11 +105,11 @@ export type BiddingAgreement =
   | { setting: 'texasTransfers'; value: boolean; note?: string }
   | { setting: 'dont'; value: boolean; note?: string };
 
-/// Our selected 16-18 opening range lowers the 1NT bidder's partner's ordinary response
-/// thresholds by one. The same range setting applies after a natural 1NT overcall; do not also
-/// adjust for the optional opening upgrade.
-export function oneNtResponseHcpShift (system: BiddingSystem): number {
-  return system.oneNtOpening === '16-18' ? 1 : 0;
+/// The shared natural 1NT response thresholds follow the opening agreement except after
+/// a reviewed natural sandwich 1NT overcall, whose promise is fixed at 16–18 HCP.
+/// Call only from the corresponding natural-NT treatment; do not count the opening upgrade.
+export function oneNtResponseHcpShift (system: BiddingSystem, context: AuctionEvalContext): number {
+  return context.stage === 'sandwichAdvancing' || system.oneNtOpening === '16-18' ? 1 : 0;
 }
 
 /// biddingBaseline records fixed assumptions of the current practice system.  These are mostly
@@ -220,7 +220,7 @@ export type RuleKind =
 
 export interface HandConstraint {
   hcp?: PointRange;
-  // For shared calls after partner bids 1NT, shift HCP bounds down one with 16-18 selected.
+  // Shared partner-1NT thresholds shift down one for the fixed sandwich range or 16-18 opening agreement.
   hcpRelativeToOneNtOpening?: boolean;
   // computed with length bonuses or shortage bonuses depending on auction stage
   totalPoints?: TotalPointsRange;  
@@ -324,7 +324,7 @@ export type SandwichResponderRebidKind = 'pass' | 'naturalSuit' | 'naturalNotrum
 export interface AuctionContext {
   // stage selects the bidding phase in which the rule can apply.
   stage?: BidStage;
-  // Shared natural 1NT calls apply when partner opened 1NT or overcalled 1NT and responder passed.
+  // Shared natural 1NT calls apply after a natural opening, direct or sandwich overcall and intervening Pass.
   // When this is set, stage is deliberately omitted; matching uses the physical auction.
   partnerNaturalOneNt?: boolean;
   // Shared natural calls after two-level natural suit interference over partner's 1NT.
@@ -473,6 +473,8 @@ interface AdvancingNewSuitChoice {
 /// Optional evaluation evidence used to explain a particular call. Add fields as rule
 /// families need them; not every rule is required to produce evidence.
 export interface CallEvidence {
+  // Actual strength promise of a reviewed natural sandwich 1NT overcall.
+  sandwichPartnerOneNt?: { minHcp: 16; maxHcp: 18 };
   // Shared evaluation evidence
   requirements?: (
     | { kind: 'hcp'; actual: number; min?: number; max?: number; passed: boolean }

@@ -1,6 +1,5 @@
-/// Shared responses to partner's natural 1NT opening or direct 1NT overcall.
-/// The selected 1NT opening-range agreement also governs these advances; the overcaller's
-/// possible 18 HCP does not create a separate set of thresholds.
+/// Shared responses to partner's natural 1NT opening, direct overcall or sandwich overcall.
+/// Opening-response ranges also govern direct advances; sandwich advances always use 16–18.
 /// Historical rule IDs and responseBid kinds are retained for both bidding roles.
 ///
 /// These declarations intentionally form a stacked response family.  Individual rules describe
@@ -17,13 +16,14 @@
 ///   6+ major + game-only values    -> Texas, or natural 4M with Texas off
 ///   6+ major + slam interest       -> direct strong 3M treatment, not the game-only route
 ///
-/// Reduce the replying hand's HCP thresholds by one with the 16-18 agreement.  This is a routing
-/// map, not a second set of rule conditions; declarations and local helpers remain authoritative.
+/// Reduce response HCP thresholds by one with the 16-18 agreement or sandwich overcall.
+/// This is a routing map; declarations and local helpers remain authoritative.
 
 import { oneNtResponseHcpShift, type AppliesWhenResult, type BidRule, type BiddingSystem,
-         type Call, type RuleEvalContext } from './bidding-types';
+         type Call, type RuleEvalContext, type CallEvidence } from './bidding-types';
 import { hasTwoOfTopThreeHonors, type Suit } from './cards';
 import { parseSuitBid } from './auction';
+import { declaredCallsPublicMeaning } from './common-rule-helpers';
 
 
 export const NaturalOneNtPartnerCallRules: BidRule[] = [
@@ -34,6 +34,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Pass natural 1NT with weak values',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['Pass'],
     callCategory: ['signoff'],
     appliesWhen: { hcp: { min: 0, max: 7 }, hcpRelativeToOneNtOpening: true },
@@ -52,8 +53,10 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Invite game over 1NT with 8-9 HCP',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['2NT'],
-    callCategory: ['invitational'],
+    callCategory: ['natural', 'invitational'],
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
     appliesWhen: oneNtTwoNtInvitationApplies, // owns only local 2NT eligibility
     guidance: ['15-17: 8-9 HCP; 16-18: 7-8 HCP.'],
     meaning: 'Invitational raise to 2NT.',
@@ -65,8 +68,9 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Bid game over 1NT with 10-15 balanced',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['3NT'],
-    callCategory: ['signoff'],
+    callCategory: ['natural', 'signoff'],
     appliesWhen: { hcp: { min: 10, max: 15 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
     guidance: ['15-17: 10-15 HCP; 16-18: 9-14 HCP.'],
@@ -79,8 +83,9 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Invite small slam over 1NT with 16-17 balanced',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['4NT'],
-    callCategory: ['invitational'],
+    callCategory: ['natural', 'invitational'],
     appliesWhen: { hcp: { min: 16, max: 17 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
     guidance: ['15-17: 16-17 HCP; 16-18: 15-16 HCP.'],
@@ -93,8 +98,9 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Bid small slam over 1NT with 18-19 balanced',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['6NT'],
-    callCategory: ['signoff'],
+    callCategory: ['natural', 'signoff'],
     appliesWhen: { hcp: { min: 18, max: 19 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
     guidance: ['15-17: 18-19 HCP; 16-18: 17-18 HCP.'],
@@ -107,7 +113,9 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Invite grand slam over 1NT with 20-21 balanced',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['5NT'],
+    // A forcing grand-slam invitation is not game placement.
     callCategory: ['forcing'],
     appliesWhen: { hcp: { min: 20, max: 21 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
@@ -122,8 +130,9 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Bid grand slam over 1NT with 22+ balanced',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['7NT'],
-    callCategory: ['signoff'],
+    callCategory: ['natural', 'signoff'],
     appliesWhen: { hcp: { min: 22 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
     guidance: ['15-17: 22+ HCP; 16-18: 21+ HCP.'],
@@ -136,6 +145,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Stayman over 1NT',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['2C'],
     agreement: { setting: 'stayman', value: true,
                  note: 'Stayman asks a 1NT bidder for a four-card major.' },
@@ -155,6 +165,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Transfer to hearts over 1NT',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['2D'],
     agreement: { setting: 'jacobyTransfers', value: true,
                  note: 'Jacoby transfer to the five-card major.' },
@@ -175,6 +186,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Transfer to spades over 1NT',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['2H'],
     agreement: { setting: 'jacobyTransfers', value: true,
                  note: 'Jacoby transfer to the five-card major.' },
@@ -195,10 +207,11 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Bid two of a major naturally over 1NT with a weak hand',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['2H', '2S'],
     agreement: { setting: 'jacobyTransfers', value: false,
                  note: 'Without Jacoby transfers, 2H and 2S are natural weak signoffs.' },
-    callCategory: ['signoff'],
+    callCategory: ['natural', 'signoff'],
     appliesWhen: { hcp: { min: 0, max: 7 }, hcpRelativeToOneNtOpening: true,
                    suitLengths: [{ min: 5 }] },
     meaning: 'Natural weak signoff in a five-card or longer major.',
@@ -213,9 +226,11 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: '3C or 3D over 1NT with a good six-card minor and invitational values',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['3C', '3D'],
     callCategory: ['invitational', 'natural'],
     priority: { rank: 20, note: 'Prefer the descriptive good minor to the generic 2NT invitation.' },
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
     appliesWhen: oneNtNaturalMinorInvitationApplies,
     guidance: ['15-17: 8-9 HCP; 16-18: 7-8 HCP.',
                'Good means six or more cards with at least two of A/K/Q.'],
@@ -230,10 +245,11 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Bid four of a major naturally over 1NT with game values',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['4H', '4S'],
     agreement: { setting: 'texasTransfers', value: false,
                  note: 'Without Texas transfers, bid the long major naturally at game.' },
-    callCategory: ['signoff'],
+    callCategory: ['natural', 'signoff'],
     appliesWhen: { hcp: { min: 10, max: 15 }, hcpRelativeToOneNtOpening: true,
                    suitLengths: [{ min: 6 }],
                    shape: { noFourCardOtherMajor: true } },
@@ -248,6 +264,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Texas transfer to hearts over 1NT',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['4D'],
     callCategory: ['gameForcing', 'conventional'],
     agreement: { setting: 'texasTransfers', value: true,
@@ -266,6 +283,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Texas transfer to spades over 1NT',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['4H'],
     callCategory: ['gameForcing', 'conventional'],
     agreement: { setting: 'texasTransfers', value: true,
@@ -284,10 +302,11 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Bid three of a major naturally over 1NT with game-forcing values',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['3H', '3S'],
     agreement: { setting: 'jacobyTransfers', value: false,
                  note: 'Without Jacoby transfers, a direct 3H or 3S is natural and game forcing.' },
-    callCategory: ['gameForcing'],
+    callCategory: ['natural', 'gameForcing'],
     appliesWhen: { hcp: { min: 10 }, hcpRelativeToOneNtOpening: true,
                    suitLengths: [{ min: 5 }] },
     guidance: ['15-17: 10+ HCP; 16-18: 9+ HCP.'],
@@ -302,10 +321,11 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: '3H or 3S over 1NT with slam interest',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['3H', '3S'],
     agreement: { setting: 'jacobyTransfers', value: true,
                  note: 'With transfers available, direct 3H and 3S retain the strong treatment.' },
-    callCategory: ['gameForcing'],
+    callCategory: ['natural', 'gameForcing'],
     appliesWhen: { hcp: { min: 16 }, hcpRelativeToOneNtOpening: true,
                    suitLengths: [{ min: 6 }],
                    // important to leave open 4 card major, might be better than 6 card major
@@ -320,6 +340,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     kind: 'responseBid',
     title: 'Gerber over 1NT',
     auctionContext: { partnerNaturalOneNt: true },
+    callEvidenceBuilder: sandwichPartnerOneNtEvidence,
     calls: ['4C'],
     callCategory: ['forcing', 'conventional'],
     priority: { rank: -100, note: 'Specialized ace asking; deliberately present last.' },
@@ -338,7 +359,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     title: 'Game-going hand with a strong long minor over 1NT',
     auctionContext: { partnerNaturalOneNt: true },
     scopeBoundaryWhen: oneNtGameGoingLongMinorBoundaryApplies,
-    meaning: 'Your values opposite partner\'s 1NT opening justify considering game. A strong ' +
+    meaning: 'Your values opposite partner\'s natural 1NT justify considering game. A strong ' +
              'six-card or longer minor can provide extra tricks in notrump even though your ' +
              'hand is unbalanced.',
     guidance: ['3NT may be practical when the long minor supplies tricks, but entries to the ' +
@@ -348,19 +369,25 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
   },
 ];
 
+/// The public context has already matched a reviewed natural 1NT partner call.
+function sandwichPartnerOneNtEvidence (_call: Call, context: RuleEvalContext): CallEvidence | undefined {
+  return context.stage === 'sandwichAdvancing' ?
+    { sandwichPartnerOneNt: { minHcp: 16, maxHcp: 18 } } : undefined;
+}
+
 /// oneNtGameGoingLongMinorBoundaryApplies identifies a narrow game-going 1NT response
 /// that needs judgment about tricks, entries, and stoppers rather than a fixed bid.
-/// Keep this specific to responding to an opening 1NT; the shared advance rules also cover 1NT overcalls.
+/// Applies to opening responses and reviewed quiet sandwich advances, not direct advances.
 function oneNtGameGoingLongMinorBoundaryApplies (context: RuleEvalContext,
                                                  system: BiddingSystem): AppliesWhenResult {
   const facts = context.handFacts;
-  const shift = oneNtResponseHcpShift(system);
+  const shift = oneNtResponseHcpShift(system, context);
   const gameValues = facts.hcp >= 10 - shift && facts.hcp <= 15 - shift;
   const noFourCardMajor = facts.lengths.H < 4 && facts.lengths.S < 4;
   const strongMinor = (['C', 'D'] as Suit[]).some((suit) =>
     facts.lengths[suit] >= 6 && hasTwoOfTopThreeHonors(context.hand, suit));
-  const success = context.stage === 'responding' && gameValues && !facts.balanced &&
-    noFourCardMajor && strongMinor;
+  const success = (context.stage === 'responding' || context.stage === 'sandwichAdvancing') &&
+    gameValues && !facts.balanced && noFourCardMajor && strongMinor;
   return { success, telemetryLines: [
     `${success ? 'PASS' : 'FAIL'}: game-going unbalanced response with a strong 6+ minor, ` +
       'without a four-card major, needs long-suit and notrump judgment.',
@@ -368,7 +395,7 @@ function oneNtGameGoingLongMinorBoundaryApplies (context: RuleEvalContext,
 }
 
 /// oneNtNaturalMinorInvitationApplies requires the candidate minor to be six cards or longer
-/// with at least two of A/K/Q.  The response HCP range follows the selected 1NT opening range.
+/// with at least two of A/K/Q.  The response HCP range follows the actual partner-1NT treatment.
 export function oneNtNaturalMinorInvitationApplies (call: Call, context: RuleEvalContext,
                                                      system: BiddingSystem): AppliesWhenResult {
   const candidate = parseSuitBid(call);
@@ -376,7 +403,7 @@ export function oneNtNaturalMinorInvitationApplies (call: Call, context: RuleEva
       (candidate.strain !== 'C' && candidate.strain !== 'D')) {
     return { success: false, telemetryLines: ['FAIL: natural 1NT minor invitation needs 3C or 3D.'] };
   }
-  const shift = oneNtResponseHcpShift(system);
+  const shift = oneNtResponseHcpShift(system, context);
   const minHcp = 8 - shift;
   const maxHcp = 9 - shift;
   const suit = candidate.strain as Suit;
@@ -407,7 +434,7 @@ export function oneNtNaturalMinorInvitationApplies (call: Call, context: RuleEva
 ///
 export function oneNtTwoNtInvitationApplies (_call: Call, context: RuleEvalContext,
                                       system: BiddingSystem): AppliesWhenResult {
-  const shift = oneNtResponseHcpShift(system);
+  const shift = oneNtResponseHcpShift(system, context);
   const hcpApplies = context.handFacts.hcp >= 8 - shift &&
                      context.handFacts.hcp <= 9 - shift;
   const shapeApplies = context.handFacts.balanced || (! system.stayman && ! system.jacobyTransfers);

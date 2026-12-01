@@ -1480,8 +1480,55 @@ legal economy, suit quality and `guaranteedFitRequirement`; `requirements` recor
 the actual evaluated tests. The explicit fallback Pass is suppressed by a qualifying
 constructive call, and any concrete call suppresses the residual scope boundary.
 Unsupported actions have no positive match. Neither rule order nor private earlier
-hands determine the decision. Fixed-range natural sandwich 1NT overcall advances and
-rebids have their own selected continuation treatment.
+hands determine the decision.
+
+### Advancing a natural sandwich 1NT overcall
+
+After a natural one-level suit opening, actual Pass, natural one-level new-suit
+response, reviewed natural sandwich 1NT and opener's actual Pass, East uses the
+shared `NaturalOneNtPartnerCallRules`. Partner promises balanced 16–18 HCP with
+stoppers in both opposing suits; the advance thresholds always use 16–18,
+independent of the opening range and DONT. Direct 1NT overcall advances retain
+their existing opening-response range treatment. No separate NT rule collection.
+
+| Advance | Selected requirement/meaning |
+| --- | --- |
+| Pass | 0–6 HCP without a preferable suit route; balance not required |
+| Stayman 2C | 7+ HCP and a qualifying four-card major; artificial one-round force |
+| Jacoby 2D/2H | 5+ cards in target major, no HCP floor; artificial one-round force |
+| Natural 2H/2S | Jacoby off, 0–6 HCP, 5+ cards; signoff |
+| 2NT | 7–8 HCP, balanced (or both Stayman and Jacoby off); natural invitation |
+| 3C/3D | 7–8 HCP, 6+ cards with two of A/K/Q; natural invitation |
+| 3NT | 9–14 HCP, balanced; natural game placement |
+| Natural 3H/3S | Jacoby off, 9+ HCP, 5+ cards; game forcing |
+| Texas 4D/4H or natural 4H/4S | 9–14 HCP, 6+ target major and at most three in other major; Texas is artificial game forcing, natural game is a signoff |
+
+Retain existing shared convention preferences: with 5+ cards in both majors,
+weak hands may choose either transfer; invitational 7–8 starts with hearts and
+game-going 9+ starts with spades. When a qualifying four-card other major makes
+Stayman appropriate, explore that fit first. Game-only long-major hands use Texas
+or natural game rather than the ordinary lower transfer. These are first-call
+preferences, not a new general subsequent-rebid system. Shared specialized slam
+response meanings remain available in principle; do not extend their continuations
+or create impossible setup deals merely for coverage. A forcing quantitative 5NT
+is not game placement.
+
+The matcher uses the physical +5 turn, reviewed public sandwich interference and
+opener's actual Pass. Further opener action reaches a competitive judgment boundary,
+not the ordinary systems-on family, a direct-overcall interference family or automatic
+Pass. A game-going unbalanced hand with a good six-card minor and no four-card major
+reaches the existing long-minor judgment boundary (9–14 HCP); its direct-advance
+exclusion remains. The shared natural invitations have public derivations independent
+of private shape and strength, and natural contract categories are explicit; forcing
+conventions retain their artificial categories. A known invitation is not a force.
+
+The context-aware `oneNtResponseHcpShift` supplies actual ranges to declarative and
+executable qualification and the sandwich two-major transfer preference. Existing
+direct/opening preferences remain unchanged. Sandwich-only evidence records the
+16–18 promise for positive and rejected-call guidance. State that promise and the
+applicable range rather than the unrelated opening setting. These selected point
+cutoffs are ordinary teaching ranges; working honors, shape and tricks matter in
+practice. No change to stage routing or DONT.
 
 ## Responder after an opponent's natural suit overcall
 

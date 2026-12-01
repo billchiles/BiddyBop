@@ -313,7 +313,7 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
         ? 'Supported bidding guidance for comparison:'
         : 'Equally ranked supported bidding guidance for comparison (no preference implied by order):');
       for (const rule of comparisonRules) {
-        appendRuleExplanation(lines, rule, handFacts, auctionLength);
+        appendRuleExplanation(lines, sandwichOneNtGuidanceRule(result, rule), handFacts, auctionLength);
       }
     } else if (reasons.length > 0 && scopeBoundary === undefined) {
       const weakPass = result.normalizedCall === 'Pass' && result.ruleDiagnostics.some(
@@ -562,7 +562,7 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
       rule.id === 'responder-rebid-pass-second-suit-after-major-1nt'
       ? { ...rule, guidance: ['The opponent’s intervention released the original one-round force. ' +
         'This reviewed natural second suit promises four cards, even with forcing 1NT enabled.'] } : rule;
-    appendRuleExplanation(lines, guidanceRule, handFacts, auctionLength, !hasRuleId);
+    appendRuleExplanation(lines, sandwichOneNtGuidanceRule(result, guidanceRule), handFacts, auctionLength, !hasRuleId);
   }
 }
 
@@ -4651,6 +4651,20 @@ function getSandwichTakeoutAdvanceFailureLines(result: BidEvalResult, entered: C
 
 
 
+/// In the sandwich context only, show the applicable range rather than the two generic ranges.
+function sandwichOneNtGuidanceRule (result: BidEvalResult, rule: BidRule): BidRule {
+  const sandwich = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
+    ?.candidates.some((item) => item.callEvidence?.sandwichPartnerOneNt !== undefined) === true;
+  if (!sandwich || rule.guidance === undefined) return rule;
+  return { ...rule, guidance: rule.guidance.map((line) => {
+    if (line.startsWith('15-17: ') && line.includes('; 16-18: ')) {
+      return `Opposite 16–18 HCP: ${line.split('; 16-18: ')[1]}`;
+    }
+    return line.replace('With 0-7 HCP over 15-17, or 0-6 over 16-18,',
+      'With 0–6 HCP opposite 16–18,');
+  }) };
+}
+
 /// The same 1NT treatments explain opening responses and advances after a natural 1NT
 /// overcall. Describe the actual selected meaning without assuming how partner reached 1NT.
 export function getNotrumpPartnerResponseLines(result: BidEvalResult, rule: BidRule): string[] {
@@ -4670,11 +4684,14 @@ export function getNotrumpPartnerResponseLines(result: BidEvalResult, rule: BidR
   const fourCardMajor = minorRequirement(candidate, 'fourCardMajor');
   const lengths = candidate.callEvidence?.requirements?.filter((item) => item.kind === 'suitLength') ?? [];
   const heldSuitLength = lengths.find((item) => item.min !== undefined)?.actual;
+  const sandwich = candidate.callEvidence?.sandwichPartnerOneNt;
   const points = hcp === undefined ? '' : `With ${hcp.actual} HCP, `;
+  const promise = sandwich === undefined ? '' :
+    `Partner's natural sandwich 1NT overcall promises ${sandwich.minHcp}–${sandwich.maxHcp} HCP. `;
   const ntLevel = isOneNt ? '1NT' : '2NT';
   if (rule.id.includes('-stayman')) {
     if (fourCardMajor?.passed !== true) return [];
-    return [`${points}your four-card major qualifies for ${call} Stayman. This artificial ` +
+    return [`${promise}${points}your four-card major qualifies for ${call} Stayman. This artificial ` +
       `inquiry asks partner to show a four-card major; partner must answer ${id}.`];
   }
   if (rule.id.includes('transfer-to-') || rule.id.includes('texas-to-')) {
@@ -4683,18 +4700,18 @@ export function getNotrumpPartnerResponseLines(result: BidEvalResult, rule: BidR
     const destination = rule.id.includes('texas') ? `4${suit === 'hearts' ? 'H' : 'S'}` :
       `${isOneNt ? '2' : '3'}${suit === 'hearts' ? 'H' : 'S'}`;
     const convention = rule.id.includes('texas') ? 'Texas' : 'Jacoby';
-    return [`${points}your ${heldSuitLength}-card ${suit} suit qualifies for the ${convention} ` +
+    return [`${promise}${points}your ${heldSuitLength}-card ${suit} suit qualifies for the ${convention} ` +
       `transfer ${call}. This call is artificial: it asks partner to bid ${destination}, ` +
       `rather than describing the suit bid. Partner must complete the transfer ${id}.`];
   }
   if (rule.id.includes('3c-3d-natural-invitational')) {
     if (hcp === undefined || heldSuitLength === undefined) return [];
-    return [`With ${hcp.actual} HCP and ${heldSuitLength} ${suitPlural(call)}, ${call} is a ` +
+    return [`${promise}With ${hcp.actual} HCP and ${heldSuitLength} ${suitPlural(call)}, ${call} is a ` +
       `natural invitation. The suit has at least two of A/K/Q, providing enough quality ` +
       `to describe the long minor instead of simply inviting with 2NT ${id}.`];
   }
   if (rule.id.includes('-pass-')) {
-    return [`${points}${balanced?.actual === true ? 'your balanced hand' : 'your hand'} ` +
+    return [`${promise}${points}${balanced?.actual === true ? 'your balanced hand' : 'your hand'} ` +
       `qualifies for Pass of partner's natural ${ntLevel}. This is a weak signoff; ` +
       `a qualifying major-suit convention may describe some weak hands better ${id}.`];
   }
@@ -4702,14 +4719,14 @@ export function getNotrumpPartnerResponseLines(result: BidEvalResult, rule: BidR
     const shape = balanced?.actual === false
       ? ' Under the selected agreements, the natural invitation remains available even without balanced shape.'
       : '';
-    return [`With ${hcp?.actual} HCP (in the selected ${hcp === undefined ? '' : hcpRangeText(hcp)} ` +
+    return [`${promise}With ${hcp?.actual} HCP (in the selected ${hcp === undefined ? '' : hcpRangeText(hcp)} ` +
       `range), ${call} is a natural invitation to 3NT, not a game force. ` +
       `Partner can Pass with a minimum or bid game with extra values.${shape} ${id}`];
   }
   if (call === '3NT') {
     if (rule.id === 'respond-to-2nt-w/-3nt-4-10') {
       if (hcp?.passed !== true) return [];
-      return [`Your ${hcp.actual} HCP meet the ${hcpRangeText(hcp)} requirement for ` +
+      return [`${promise}Your ${hcp.actual} HCP meet the ${hcpRangeText(hcp)} requirement for ` +
         `natural 3NT after partner's 20–21 HCP 2NT opening. This places the ` +
         `partnership in game; balanced distribution is not required under this ` +
         `treatment ${id}.`];
@@ -4719,20 +4736,20 @@ export function getNotrumpPartnerResponseLines(result: BidEvalResult, rule: BidR
       : isTwoNt
         ? 'After partner’s 2NT overcall, there is no lower natural notrump invitation; this treatment bids game directly.'
         : 'This places the partnership in game, rather than inviting partner to decide.';
-    return [`With ${hcp?.actual} HCP, within ${hcp === undefined ? 'the required range' : hcpRangeText(hcp)}, ` +
+    return [`${promise}With ${hcp?.actual} HCP, within ${hcp === undefined ? 'the required range' : hcpRangeText(hcp)}, ` +
       `and balanced distribution, 3NT is a natural game ` +
       `response to partner's ${ntLevel}. ${context} ${id}`];
   }
   if (call === '4NT') {
-    return [`With ${hcp?.actual} HCP and balanced distribution, 4NT is a quantitative ` +
+    return [`${promise}With ${hcp?.actual} HCP and balanced distribution, 4NT is a quantitative ` +
       `small-slam invitation, not Blackwood. Partner may Pass or continue with extra values ${id}.`];
   }
   if (call === '5NT') {
-    return [`With ${hcp?.actual} HCP and balanced distribution, 5NT invites grand slam ` +
+    return [`${promise}With ${hcp?.actual} HCP and balanced distribution, 5NT invites grand slam ` +
       `while forcing at least a small slam. Partner must continue ${id}.`];
   }
   if (call === '6NT' || call === '7NT') {
-    return [`With ${hcp?.actual} HCP and balanced distribution, ${call} is a direct ` +
+    return [`${promise}With ${hcp?.actual} HCP and balanced distribution, ${call} is a direct ` +
       `${call === '6NT' ? 'small' : 'grand'}-slam signoff ${id}.`];
   }
   if (rule.id === 'respond-to-2nt-w/-3c-natural-forcing' ||
@@ -4740,13 +4757,13 @@ export function getNotrumpPartnerResponseLines(result: BidEvalResult, rule: BidR
     const facts = candidate.callEvidence?.naturalTwoNtMinor;
     if (facts === undefined) return [];
     const convention = facts.suit === 'C' ? 'Stayman' : 'Jacoby transfers';
-    return [`With ${convention} disabled, ${call} is a natural, game-forcing ` +
+    return [`${promise}With ${convention} disabled, ${call} is a natural, game-forcing ` +
       `response rather than an artificial convention. Your ${facts.hcp} HCP, ` +
       `${facts.length} ${suitPlural(call)}, and unbalanced distribution meet the ` +
       `requirements for this minor-suit response ${id}.`];
   }
   if (rule.id.endsWith('-4c-gerber')) {
-    return [`With ${hcp?.actual} HCP, 4♣ is the specialized Gerber ace inquiry, not ` +
+    return [`${promise}With ${hcp?.actual} HCP, 4♣ is the specialized Gerber ace inquiry, not ` +
       `a natural club bid. Use it when ace information is the remaining slam decision ${id}.`];
   }
   if (call.endsWith('H') || call.endsWith('S')) {
@@ -4754,19 +4771,19 @@ export function getNotrumpPartnerResponseLines(result: BidEvalResult, rule: BidR
     if (suit === null) return [];
     const length = heldSuitLength === undefined ? '' : `${heldSuitLength}-card `;
     if (rule.id.includes('slam-interest')) {
-      return [`${points}your ${length}${suit} suit qualifies for a direct ${call} with slam ` +
+      return [`${promise}${points}your ${length}${suit} suit qualifies for a direct ${call} with slam ` +
         `interest. With transfers available, this is a stronger action than the routine transfer ${id}.`];
     }
     if (rule.id.includes('natural-forcing')) {
-      return [`${points}your ${length}${suit} suit qualifies for natural ${call}. With ` +
+      return [`${promise}${points}your ${length}${suit} suit qualifies for natural ${call}. With ` +
         `Jacoby transfers off, this is a game-forcing new-suit response ${id}.`];
     }
     if (rule.id.includes('natural-major-game') || rule.id.includes('natural-game') ||
         rule.id.includes('-4h-4s-natural-game')) {
-      return [`${points}your ${length}${suit} suit qualifies for natural ${call}, a game ` +
+      return [`${promise}${points}your ${length}${suit} suit qualifies for natural ${call}, a game ` +
         `signoff under the selected treatment without Texas transfers ${id}.`];
     }
-    return [`${points}your ${length}${suit} suit qualifies for natural ${call}, a weak ` +
+    return [`${promise}${points}your ${length}${suit} suit qualifies for natural ${call}, a weak ` +
       `nonforcing signoff with Jacoby transfers disabled ${id}.`];
   }
   return [];
@@ -4873,7 +4890,10 @@ export function getNotrumpPartnerResponseFailureLines(result: BidEvalResult): st
           `${notrumpHcpText(hcp)} in this case; you have ${hcp.actual} HCP.` +
           `${judgment} ${id}`];
       }
-      return [`Under this notrump-response treatment, ${entered} requires ` +
+      const sandwich = candidate.callEvidence?.sandwichPartnerOneNt;
+      const context = sandwich === undefined ? 'Under this notrump-response treatment,' :
+        `Opposite partner’s ${sandwich.minHcp}–${sandwich.maxHcp} HCP sandwich 1NT,`;
+      return [`${context} ${entered} requires ` +
         `${notrumpHcpText(hcp)}; you have ${hcp.actual} HCP ${id}.`];
     }
     const fourCard = checks.find((item) => item.kind === 'fourCardMajor');
