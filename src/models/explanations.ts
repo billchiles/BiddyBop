@@ -7898,7 +7898,7 @@ export function getNaturalResponderRebidLines(
   const e = candidate.callEvidence?.naturalResponderRebid;
   const id = `[${rule.id}]`;
   const opposingStoppers = candidate.callEvidence?.requirements?.filter((check) => check.kind === 'stopper') ?? [];
-  if (e?.family === 'sandwich' && e.success) {
+  if (e?.kind === 'sandwich' && e.success) {
     const fit = minorRequirement(candidate, 'guaranteedFit');
     const fitText = fit === undefined ? '' : ` Partner promises at least ${fit.partnerMinimum} cards; ` +
       `your ${fit.ownLength} give at least ${fit.combinedMinimum} combined trumps.`;
@@ -7925,7 +7925,7 @@ export function getNaturalResponderRebidLines(
     }
   }
   if (e !== undefined && e.success) {
-    switch (e.family) {
+    switch (e.kind) {
       case 'economical':
         switch (e.decision) {
           case 'passSecond':
@@ -8106,7 +8106,7 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
     if (failedStopper?.kind === 'stopper' && failedStopper.suit !== undefined) {
       return [`This competitive notrump treatment requires a basic stopper in ${suitPlural(`1${failedStopper.suit}` as Call)}; your hand lacks one ${id}.`];
     }
-    if (e?.family === 'sandwich') {
+    if (e?.kind === 'sandwich') {
       if (e.displacedAction === true) return [`Your hand may justify further competition, but the economical action is no longer available at the reviewed level. Further judgment is needed ${id}.`];
       const fit = minorRequirement(candidate, 'guaranteedFit');
       if (fit !== undefined && !fit.passed) return [`Partner’s public minimum and your ${fit.ownLength} cards guarantee only ${fit.combinedMinimum} trumps. BiddyBop uses a known ${fit.required}-card fit for this treatment. Experienced players may make different competitive choices based on working honors, distribution, vulnerability and the auction ${id}.`];
@@ -8118,7 +8118,7 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
       if (result.normalizedCall === 'Pass' && getApplicableCandidateCalls(result).some(({ call }) => call !== 'Pass')) return [`A constructive action qualifies instead of fallback Pass. A cautious Pass may still be reasonable in competitive bridge ${id}.`];
     }
     if (e === undefined) continue;
-    if (e.family === 'standardTwoLevel') {
+    if (e.kind === 'standardTwoLevel') {
       if (e.hcp < 11) return [`This Standard continuation requires at least 11 HCP; you have ${e.hcp} ${id}.`];
       if (e.decision === 'repeatResponse' && e.responseLength < 6) {
         return [`Repeating your response suit nonforcing requires six cards; you have ${e.responseLength} ${id}.`];
@@ -8134,7 +8134,7 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
       }
       continue;
     }
-    if (e.family === 'majorOneNt' &&
+    if (e.kind === 'majorOneNt' &&
         (e.decision === 'declineNt' || e.decision === 'acceptNt' ||
          e.decision === 'gameMajorAfterNt' || e.decision === 'declineJumpMajor' ||
          e.decision === 'acceptJumpMajor')) {
@@ -8159,7 +8159,7 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
       }
       continue;
     }
-    if (e.family === 'strongSecondSuit') {
+    if (e.kind === 'strongSecondSuit') {
       if (e.decision === 'gameNt') {
         if (!e.balanced) return [`3NT after this strong second suit requires balanced distribution ${id}.`];
         if (e.missingStoppers?.length) {
@@ -8172,13 +8172,13 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
       }
       continue;
     }
-    if (e.family === 'strongJumpShift') {
+    if (e.kind === 'strongJumpShift') {
       if (e.hcp < 17 || e.hcp > 18) {
         return [`This selected game placement after your strong jump shift covers 17–18 HCP; stronger hands need additional judgment ${id}.`];
       }
       continue;
     }
-    if (e.family !== 'twoOverOne' ||
+    if (e.kind !== 'twoOverOne' ||
         (e.decision !== 'forcingNt' && e.decision !== 'gameNt')) continue;
     if (!e.balanced) return [`Natural ${result.normalizedCall} in this 2/1 auction requires a balanced hand ${id}.`];
     if (e.hcp < 13 || e.hcp > 16) {
@@ -8238,7 +8238,7 @@ export function getConventionalResponderRebidLines(result: BidEvalResult, rule: 
   const e = candidate?.callEvidence?.conventionalResponderRebid;
   if (e === undefined || !e.success) return [];
   const id = `[${rule.id}]`;
-  switch (e.family) {
+  switch (e.kind) {
     case 'majorGameTry': {
       const answer = e.decision === 'accept' ? 'accept with four' : 'decline at three';
       if (e.helpSuit === null) {
@@ -8305,27 +8305,27 @@ export function getConventionalResponderRebidFailureLines(result: BidEvalResult)
       candidate.callEvidence?.conventionalResponderRebid?.success === true));
   if (result.normalizedCall === 'Pass') {
     const candidate = qualified.find((item) => {
-      const family = item.callEvidence?.conventionalResponderRebid?.family;
+      const family = item.callEvidence?.conventionalResponderRebid?.kind;
       return family === 'majorGameTry' || family === 'majorSupport' || family === 'openerSplinter';
     });
     const e = candidate?.callEvidence?.conventionalResponderRebid;
-    if (e?.family === 'majorGameTry') {
+    if (e?.kind === 'majorGameTry') {
       return [`Opener's game try requires a reply in the agreed ${e.major === 'H' ? 'heart' : 'spade'} suit. With ${e.supportPoints} support points, choose three or four of that suit [${candidate!.rule.id}].`];
     }
-    if (e?.family === 'majorSupport') {
+    if (e?.kind === 'majorSupport') {
       if (e.decision.startsWith('jacoby2NT') && e.openerRebid === '3NT') {
         return [`Opener's 3NT after Jacoby 2NT is artificial medium-strength information, not a contract to Pass. The ${e.major === 'H' ? 'heart' : 'spade'} game force still applies [${candidate!.rule.id}].`];
       }
       return [`The ${e.decision.startsWith('jacoby2NT') ? 'Jacoby 2NT' : 'splinter'} game force is not satisfied below four of the agreed major. Opener has not signed off [${candidate!.rule.id}].`];
     }
-    if (e?.family === 'openerSplinter') {
+    if (e?.kind === 'openerSplinter') {
       return [`Opener's splinter is a forcing description of shortness in ${suitPlural(`1${e.shortSuit}` as Call)}, not a natural contract to Pass. The major game must still be reached [${candidate!.rule.id}].`];
     }
     // An invitational or game-going convention continuation is supported by the
     // candidate's evaluated hand, not by assuming that Pass is always wrong.
     const ntCandidate = qualified.find((item) => {
       const evidence = item.callEvidence?.conventionalResponderRebid;
-      return evidence?.family === 'ntConvention' && evidence.decision !== 'transferPass';
+      return evidence?.kind === 'ntConvention' && evidence.decision !== 'transferPass';
     });
     const nt = ntCandidate?.callEvidence?.conventionalResponderRebid;
     if (nt !== undefined && ntCandidate !== undefined) {
@@ -8354,17 +8354,17 @@ export function getConventionalResponderRebidFailureLines(result: BidEvalResult)
     const e = candidate?.callEvidence?.conventionalResponderRebid;
     if (e === undefined) continue;
     const id = `[${diagnostic.rule.id}]`;
-    if (e.family === 'majorGameTry' && e.supportPoints >= 6 && e.supportPoints <= 10) {
+    if (e.kind === 'majorGameTry' && e.supportPoints >= 6 && e.supportPoints <= 10) {
       return [`With ${e.supportPoints} support points, ${e.helpSuit === null ?
         'opener\'s balanced 2NT invitation leaves judgment at eight points' :
         `the ${suitPlural(`1${e.helpSuit}` as Call)} help-suit try ${e.usefulHelp ? 'has useful support' : 'lacks useful support'}`}. The selected guidance does not support ${result.normalizedCall} here ${id}.`];
     }
-    if (e.family === 'ntConvention' && e.decision.startsWith('stayman') && !e.fitFound &&
+    if (e.kind === 'ntConvention' && e.decision.startsWith('stayman') && !e.fitFound &&
         (result.normalizedCall === '3H' || result.normalizedCall === '3S' ||
          result.normalizedCall === '4H' || result.normalizedCall === '4S')) {
       return [`Stayman did not establish an eight-card major-suit fit, so the selected major raise is not supported ${id}.`];
     }
-    if (e.family === 'strongTwoC' && e.decision === 'passMinimumNt' && e.hcp > 2) {
+    if (e.kind === 'strongTwoC' && e.decision === 'passMinimumNt' && e.hcp > 2) {
       return [`Opener's balanced 2NT rebid shows 22–24 HCP. The selected Pass treatment requires at most 2 HCP; you have ${e.hcp} ${id}.`];
     }
   }

@@ -1021,7 +1021,7 @@ export interface CallEvidence {
 
   // Responder rebids
   naturalResponderRebid?: {
-    family: 'economical' | 'majorOneNt' | 'minorOneNt' | 'twoOverOne' |
+    kind: 'economical' | 'majorOneNt' | 'minorOneNt' | 'twoOverOne' |
       'standardTwoLevel' | 'strongSecondSuit' | 'strongJumpShift' | 'sandwich';
     decision: string;
     hcp: number;
@@ -1050,7 +1050,7 @@ export interface CallEvidence {
     success: boolean;
   };
   conventionalResponderRebid?: {
-    family: 'ntConvention' | 'majorGameTry' | 'strongTwoC' | 'majorSupport' | 'openerSplinter';
+    kind: 'ntConvention' | 'majorGameTry' | 'strongTwoC' | 'majorSupport' | 'openerSplinter';
     decision: string;
     hcp: number;
     supportPoints: number;

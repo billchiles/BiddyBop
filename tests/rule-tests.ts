@@ -6120,7 +6120,7 @@ function runOneNtInterferenceDoubleContinuityTests (): number {
       handFacts: getHandFacts(board.deal.S), auctionLength: auction.length,
       previewLines: [], seatLabel: 'South', recordedUnjudged: false,
     });
-    if (rule === undefined || evidence?.family !== 'ntConvention' ||
+    if (rule === undefined || evidence?.kind !== 'ntConvention' ||
         evidence.fitFound || lines.length === 0 ||
         !lines.every((line) => delivered.includes(line))) {
       failures++;
@@ -9907,7 +9907,7 @@ function runNaturalResponderRebidTeachingTests (): number {
       });
       checks++;
       if (rejected.userCallMatchingRules.length > 0 || !supported ||
-          evidence?.family !== 'twoOverOne' || evidence.openingSuit !== 'S' ||
+          evidence?.kind !== 'twoOverOne' || evidence.openingSuit !== 'S' ||
           evidence.openingLength !== 2 || evidence.openerRebid !== '2S' ||
           evidence.success || reason.length === 0 ||
           !reason.every((line) => lines.includes(line))) {
