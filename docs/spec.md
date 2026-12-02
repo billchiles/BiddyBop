@@ -1523,10 +1523,16 @@ of private shape and strength, and natural contract categories are explicit; for
 conventions retain their artificial categories. A known invitation is not a force.
 
 The context-aware `oneNtResponseHcpShift` supplies actual ranges to declarative and
-executable qualification and the sandwich two-major transfer preference. Existing
-direct/opening preferences remain unchanged. Sandwich-only evidence records the
+executable qualification and the two-major transfer preference. The shared quiet
+natural 1NT matcher applies that preference after an opening, a direct natural 1NT
+overcall, or a natural sandwich 1NT overcall. For openings and direct overcalls,
+weak hands retain either transfer; the heart transfer is preferred with 8–9 HCP
+(7–8 under 16–18), and the spade transfer with 10+ HCP (9+ under 16–18).
+The 2NT-opening preference is unchanged. Sandwich-only evidence records the
 16–18 promise for positive and rejected-call guidance. State that promise and the
-applicable range rather than the unrelated opening setting. These selected point
+applicable range rather than the unrelated opening setting. In the supported-call
+summary, use the evaluated HCP requirement for range-bearing titles of shared
+natural 1NT rules, not the default range embedded in their static title. These selected point
 cutoffs are ordinary teaching ranges; working honors, shape and tricks matter in
 practice. No change to stage routing or DONT.
 
