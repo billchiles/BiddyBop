@@ -159,6 +159,9 @@ function generateProjectStats (): void {
         return stage === 'responding' || stage === 'advancing';
       }
       if (context?.partnerNaturalTwoNtOverWeakTwo === true) return stage === 'advancing';
+      if (context?.naturalOneNtOvercallerRebid === true) {
+        return stage === 'overcallerRebid' || stage === 'sandwichOvercallerRebid';
+      }
       return context === undefined;
     });
     const ids = [...new Set(rules.filter((rule) => rule.kind !== 'scopeBoundary').map((rule) => rule.id))];

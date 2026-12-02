@@ -197,6 +197,20 @@ bucket) replay every preceding call. Shared public natural invitation derivation
 and categories are explicitly corrected without changing existing hand requirements.
 
 
+Natural sandwich 1NT rebid tests exercise 31 threshold and convention cases at
+physical +7 under both opening ranges and DONT settings, including a pre-opening
+Pass and redistribution of the other three hands. They verify exact qualifying calls,
+16/17/18 invitation choices, all Stayman patterns, both Jacoby and Texas completions,
+convention-off signoffs and natural game placement, both minor invitations, public
+reply meanings, historical force satisfaction, opposing interference and unsupported
+slam boundaries. Direct invitation thresholds remain unchanged. Two existing natural
+NT advances now continue through West's decline or fitting-honor acceptance; two
+new complete deals teach a maximum 2NT acceptance and convention-off natural major
+game. All preceding calls qualify under their required agreements. The Stayman and
+Jacoby setup deals stop at East's advance because South's subsequent response to an
+artificial advance is a deliberate scope boundary; focused cases test the quiet +7
+replies without claiming that every synthetic setup call qualified.
+
 Seven `overcall-simple` practice deals fix North's opening hand and East's overcall hand,
 with North dealer. The 15-HCP seven-diamond regression deal establishes that 17 HCP is the maximum
 for simple suit overcalls even when length-adjusted points exceed 17, while 18+ HCP hands are

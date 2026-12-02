@@ -6248,6 +6248,10 @@ export function getOneNtOvercallerRebidLines(result: BidEvalResult, rule: BidRul
   }
   if (f.kind === 'invitation') {
     const slam = f.invitation === '4NT';
+    if (f.sandwich === true) return [
+      `Your sandwich 1NT overcall promises 16–18 HCP, and partner's natural 2NT invites game. ` +
+      `With ${f.hcp} HCP, ${f.treatment === 'accept' ? 'accept with 3NT' : 'decline by Passing'} ${id}.` +
+      (f.hcp === f.cutoff ? ' Both choices are supported at the borderline.' : '')];
     return [`Advancer's natural ${f.invitation} is a ${slam ? 'quantitative small-slam' : 'game'} ` +
       `invitation. Your 1NT overcall still shows 15–18 HCP, but the selected ` +
       `1NT agreement puts this invitation boundary at ${f.cutoff} HCP. ` +
@@ -6288,6 +6292,14 @@ export function getOneNtOvercallerRebidFailureLines(result: BidEvalResult): stri
     if (c === undefined || c.ruleApplies || f === undefined) continue;
     const id = `[${diagnostic.rule.id}]`;
     if (f.kind === 'invitation' && f.advance === f.invitation && f.cutoff !== undefined) {
+      if (f.sandwich === true) {
+        if (f.treatment === 'accept' && f.hcp < f.cutoff)
+          return [`Your sandwich 1NT promises 16–18 HCP. Accepting the 2NT invitation requires ` +
+            `17+ HCP; you have ${f.hcp} ${id}.`];
+        if (f.treatment === 'decline' && f.hcp > f.cutoff)
+          return [`Your sandwich 1NT promises 16–18 HCP. Declining the 2NT invitation is supported ` +
+            `through 17 HCP; you have ${f.hcp} ${id}.`];
+      }
       if (f.treatment === 'accept' && f.hcp < f.cutoff)
         return [`Accepting the ${f.invitation} invitation requires at least ${f.cutoff} HCP; ` +
           `you have ${f.hcp} ${id}.`];

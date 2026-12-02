@@ -1653,6 +1653,19 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
   if (ruleContext.partnerNaturalTwoNtOverWeakTwo === true) {
     return matchesPartnerNaturalTwoNtOverWeakTwo(evalContext);
   }
+  if (ruleContext.naturalOneNtOvercallerRebid === true) {
+    const opening = getOpeningCallInfo(evalContext.dealer, evalContext.auction);
+    if (opening === null || !/^1[CDHS]$/.test(opening.call)) return false;
+    // Preserve direct diagnostics even when a quiet-auction refiner later fails.
+    if (evalContext.stage === 'overcallerRebid') {
+      return getDirectInterference(evalContext.dealer, evalContext.auction) === 'notrumpOvercall';
+    }
+    return evalContext.stage === 'sandwichOvercallerRebid' &&
+      getSandwichInterference(evalContext, system) === 'ntOvercall' &&
+      evalContext.auction.length === opening.index + 7 &&
+      evalContext.auction[opening.index + 4] === 'Pass' &&
+      evalContext.auction[opening.index + 6] === 'Pass';
+  }
   if (ruleContext.stage !== evalContext.stage) {
     return false;
   }
