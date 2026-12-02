@@ -1183,8 +1183,9 @@ export const OPENER_REBID_AFTER_INTERFERENCE_TEST_DEALS: RuleTestDeal[] = [
     west: { S: 'QT8743', H: 'QJ7', D: 'AKQ', C: '3' },
   },
   {
-    description: '1C Pass 1NT Double 3C: The two-level repeat remains available; the voluntary jump invites game.',
-    practiceAuction: ['1C', 'Pass', '1NT', 'Double', '3C'],
+    description: '1C Pass 1NT Double 3C Pass: The voluntary jump repeat invites game; East may Pass freely after North bids again.',
+    practiceAuction: ['1C', 'Pass', '1NT', 'Double', '3C', 'Pass'],
+    expectedAdvanceCalls: [{ call: 'Pass', ruleIds: ['advance-sandwich-takeout-free-pass'] }],
     expectedOpeningCalls: [{ call: '1C', ruleIds: ['open-convenient-minor'] }],
     expectedResponseCalls: [{ call: '1NT', ruleIds: ['respond-to-minor-w/-1nt'] }],
     expectedOvercallCalls: [{ call: 'Double', ruleIds: ['sandwich-overcall-takeout-double-after-natural-1nt'] }],

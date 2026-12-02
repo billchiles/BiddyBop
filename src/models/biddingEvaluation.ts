@@ -1004,11 +1004,10 @@ function maybeSuppressOneFiveOrMoreMajorTransfer (ruleDiagnostics: RuleEvalResul
   if (context.handFacts.lengths.H < 5 || context.handFacts.lengths.S < 5) {
     return ruleDiagnostics;
   }
-  // A 5-card major exists; the transfer ordering depends on partner's actual NT opening.
+  // Use the shared quiet natural 1NT context for openings and both kinds of overcall.
   const partnerOpeningCall = getPartnerOpeningCall(context.dealer, context.auction, context.seat);
   let preferredTransfer: Call | null = null;
-  if (partnerOpeningCall === '1NT' ||
-      context.stage === 'sandwichAdvancing' && matchesPartnerNaturalOneNt(context, system)) {
+  if (matchesPartnerNaturalOneNt(context, system)) {
     const shift = oneNtResponseHcpShift(system, context);
     if (context.handFacts.hcp >= 8 - shift && context.handFacts.hcp <= 9 - shift) {
       preferredTransfer = '2D'; // Transfer to hearts, then show spades at the two level.

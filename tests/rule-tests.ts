@@ -6773,6 +6773,64 @@ function runSharedOneNtAdvanceBoundaryTests (): number {
       console.error(`FAIL 1NT advance invitation under ${range} agreement.`);
     }
   }
+  // Complete direct-overcall setups exercise both sides of the transfer preference.
+  // The two rules are individually eligible before selection; weak hands keep both choices.
+  const transferDeals = [
+    {
+      description: 'Direct 1NT advance, eight HCP and five-five majors',
+      dealer: 'N', practiceAuction: ['1D', '1NT', 'Pass'],
+      north: { S: 'A32', H: 'A', D: 'KJT96', C: '7653' },
+      east: { S: 'JT9', H: 'KT6', D: 'A74', C: 'AKJ8' },
+      south: { S: 'Q4', H: '9752', D: 'Q53', C: 'T942' },
+      west: { S: 'K8765', H: 'QJ843', D: '82', C: 'Q' },
+    },
+    {
+      description: 'Direct 1NT advance, ten HCP and five-five majors',
+      dealer: 'N', practiceAuction: ['1D', '1NT', 'Pass'],
+      north: { S: 'T9', H: 'T9', D: 'AKJ973', C: 'KT4' },
+      east: { S: 'AJ4', H: 'AK2', D: 'Q65', C: 'J865' },
+      south: { S: 'Q32', H: '765', D: 'T4', C: 'Q9732' },
+      west: { S: 'K8765', H: 'QJ843', D: '82', C: 'A' },
+    },
+  ] satisfies RuleTestDeal[];
+  // Exchange only the singleton club to cover both ranges' boundaries with valid hands.
+  const eight = transferDeals[0]!;
+  const transferCases: { deal: RuleTestDeal; expected: [Call[], Call[]] }[] = [
+    { deal: { ...eight, east: { ...eight.east, C: 'AKJQ' }, west: { ...eight.west, C: '8' } },
+      expected: [['2D', '2H'], ['2D', '2H']] },
+    { deal: { ...eight, east: { ...eight.east, C: 'AKQ8' }, west: { ...eight.west, C: 'J' } },
+      expected: [['2D', '2H'], ['2D']] },
+    { deal: eight, expected: [['2D'], ['2D']] },
+    { deal: { ...eight, east: { ...eight.east, C: 'AQJ8' }, west: { ...eight.west, C: 'K' } },
+      expected: [['2D'], ['2H']] },
+    { deal: transferDeals[1]!, expected: [['2H'], ['2H']] },
+  ];
+  for (const { deal, expected } of transferCases) {
+    const { board: transferBoard } = makeRuleTestBoard(deal);
+    for (const range of ['15-17', '16-18'] as const) {
+      const system = { ...defaultBiddingSystem, oneNtOpening: range, jacobyTransfers: true };
+      const hcp = getHandFacts(transferBoard.deal.W).hcp;
+      const wanted = expected[range === '15-17' ? 0 : 1];
+      const result = evaluateUserCall('2D', transferBoard, deal.practiceAuction, system);
+      const calls = getApplicableCandidateCalls(result).map(({ call }) => call);
+      const suppressed = result.ruleDiagnostics.flatMap(({ candidates }) => candidates).filter(
+        (candidate) => !candidate.ruleApplies &&
+          candidate.callEvidence?.responseSelection?.reason === 'fiveFiveTransferOrder');
+      checks++;
+      const validSetup = deal.practiceAuction.every((call, index) =>
+        getApplicableCandidateCalls(getRulesForCurrentContext(transferBoard,
+          deal.practiceAuction.slice(0, index), system)).some((candidate) => candidate.call === call));
+      if (!validSetup || JSON.stringify([...calls].sort()) !== JSON.stringify(wanted) ||
+          suppressed.length !== 2 - wanted.length || suppressed.some((candidate) => {
+            const selection = candidate.callEvidence?.responseSelection;
+            return wanted.includes(candidate.call) || selection?.reason !== 'fiveFiveTransferOrder' ||
+              selection.preferredCall !== wanted[0];
+          })) {
+        failures++;
+        console.error(`FAIL direct natural 1NT transfer preference at ${hcp} HCP under ${range}.`);
+      }
+    }
+  }
   console.log(`${failures} ***FAILURES***. Shared 1NT advancing boundaries: ${checks} checks.`);
   console.log('  Verifies that shared 1NT rules work after openings and overcalls,');
   console.log('  respect partnership range settings, and exclude unrelated auctions.\n');

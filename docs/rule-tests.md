@@ -211,6 +211,14 @@ Jacoby setup deals stop at East's advance because South's subsequent response to
 artificial advance is a deliberate scope boundary; focused cases test the quiet +7
 replies without claiming that every synthetic setup call qualified.
 
+Shared natural 1NT advance checks also exercise direct-overcall two-major transfer
+selection with 6 through 10 HCP under both opening ranges. Each complete setup
+auction qualifies, and the checks verify both weak choices, the preferred
+invitational/game-going transfer, and the actual selective suppression evidence.
+Two complete sandwich practice auctions teach the voluntary major invitation and
+natural game placement after a constructive two-level raise; an extended takeout
+Double practice auction teaches advancer's free Pass after opener acts again.
+
 Seven `overcall-simple` practice deals fix North's opening hand and East's overcall hand,
 with North dealer. The 15-HCP seven-diamond regression deal establishes that 17 HCP is the maximum
 for simple suit overcalls even when length-adjusted points exceed 17, while 18+ HCP hands are

@@ -346,7 +346,7 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
     lines.push('- none');
   } else {
     for (const candidate of candidates) {
-      lines.push(`- ${candidate.call}: ${candidate.rule.title} [${candidate.rule.id}]`);
+      lines.push(`- ${candidate.call}: ${candidateTitle(candidate)} [${candidate.rule.id}]`);
     }
     const tiedAlternatives = candidates.some((candidate, index) =>
       candidates.slice(index + 1).some((other) =>
@@ -4650,6 +4650,17 @@ function getSandwichTakeoutAdvanceFailureLines(result: BidEvalResult, entered: C
 
 
 
+
+/// Titles of shared natural 1NT rules may contain the default 15–17 response range.
+/// Use the evaluated HCP requirement, not the opening agreement or the default title's numbers.
+function candidateTitle (candidate: CandidateCallMatch): string {
+  const title = candidate.rule.title;
+  if (candidate.rule.auctionContext?.partnerNaturalOneNt !== true) return title;
+  const hcp = minorRequirement(candidate, 'hcp');
+  if (hcp?.min === undefined) return title;
+  const range = hcp.max === undefined ? `${hcp.min}+` : `${hcp.min}-${hcp.max}`;
+  return title.replace(/with \d+(?:-\d+|\+)/, `with ${range}`);
+}
 
 /// In the sandwich context only, show the applicable range rather than the two generic ranges.
 function sandwichOneNtGuidanceRule (result: BidEvalResult, rule: BidRule): BidRule {
