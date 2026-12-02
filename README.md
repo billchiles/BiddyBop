@@ -23,23 +23,33 @@ No installation is required for the web version.
 
 ## Using BiddyBop
 
-Choose **New Deal** for a generated deal or select a practice topic and click **Test Deal**
-for a prepared exercise.  Enter each call, including Pass, for all four seats; this gives you more practice with feedback than making one or two bids per deal.  Decide each bid using
-only the current bidder's hand, the auction, and the selected agreements—even when you
-can see other hands.  Read the explanations to see which calls fit, why they qualify, and
-which alternatives the app recognizes or prefers.  Multiple bids may be reasonable.
+Choose **New Deal** for a randomly generated deal or select a practice topic and click **Test Deal**
+for a prepared exercise.  Enter each call, including Pass, for all four seats; this gives you more
+practice with feedback than making one or two bids per deal.  Decide each bid using only the current
+bidder's hand, the auction, and the selected agreements—even if you expose all hands for all bidding.
 
-North deals first in **New Deal**.  The **North Opens** checkbox is on by default, randomly dealing until 
-North qualifies for an opening; turn it off for first random deal.
-The **Show hands** selector defaults to **Bidding hand only**; select **All hands always**
+Enter your call (for example, 1H, 1NT, Double, or Pass) and click **Commit** or press Enter.  Read the
+explanations to see which calls fit, why they qualify, and which alternatives the app recognizes or
+prefers.  Multiple bids may be reasonable.
+
+**New Deal** generates a new deal with North as dealer.  The **North Opens** checkbox is on by
+default, randomly dealing until North qualifies for an opening.  Turn it off to allow North to have
+any hand.  The **Show hands** selector defaults to **Bidding hand only**; select **All hands always**
 when you want to inspect the entire deal.
 
-A **Test Deal** follows a recorded teaching auction.  If you choose a call that is not preset for the practice auction, the app
-explains your choice but uses the preset call to continue the lesson.  The preset call
-is not necessarily the only reasonable choice.  A lesson ends at its intended last call,
-which may be well before the end of a complete bridge auction.
+Use **Bidding System** to select your partnership agreements.  These agreements apply to all four
+seats and determine which practice deals are available.
 
-BiddyBop is a practice companion: make a bidding decision first, then compare your bid with the supported candidates and explanations.  The app does not claim to know the best bid in every hand/auction situation.
+Each click of **Test Deal** advances to the next compatible exercise in the selected topic, cycling
+back to the first exercise after the last.  Changing the practice topic or bidding agreements
+restarts the selection sequence.
+
+A **Test Deal** follows a preset teaching auction.  If you choose a different legal call, the app
+explains your choice but uses the preset call to continue the lesson.  The preset call is not
+necessarily the only reasonable choice.  A lesson ends at its intended last call, which may be
+well before the end of a complete bridge auction.
+
+BiddyBop enables practicing many reliable, common bidding rules and guidelines.  The app does not always represent the best bid in every hand and auction situation as bidding advances around the table or as more nuanced judgment, experience, and hand features are required to bid.
 
 ## Bidding System Agreements (Conventions and Treatments)
 
@@ -68,7 +78,9 @@ optional.  Some agreements are fixed teaching choices, while others can be chang
 - **Hand valuation:** HCP may be supplemented by length points for ordinary bidding
   or shortage points when supporting partner's suit.
 - **Competitive treatments:** Jordan 2NT after a takeout Double of partner's
-  one-level opening and a strength-showing Redouble are built-in treatments.
+  one-level opening and a strength-showing Redouble are built-in treatments.  Selected competitive
+  treatments include direct overcalls, takeout Doubles, fourth-seat balancing, sandwich-seat
+  competition, and subsequent bidding by both partnerships.
 - **Slam-related calls:** Selected Gerber, Blackwood, and quantitative 4NT meanings
   are taught, but not a complete slam system or all ace-asking responses.
 
@@ -103,7 +115,9 @@ complete slam system.
 
 When a decision goes beyond its selected rules, the app may provide guidance about
 what to consider instead of recommending a specific call.  **If no bid qualifies,
-that does not mean you should Pass.** An unmodeled bid is not necessarily wrong.
+that does not mean you should Pass.**  An unmodeled bid is not necessarily wrong.
+
+Some bidding decisions depend on relatively well-defined partnership agreements, while others depend heavily on judgment.  For the latter, BiddyBop uses selected strength, suit-quality, and distribution requirements that it can evaluate consistently.  Experienced players may reasonably make different choices, particularly in competitive auctions.
 
 ## Bidding coverage
 
@@ -123,6 +137,10 @@ and **Omitted** means it is outside BiddyBop's supported scope due to too much n
 | Weak 2D / 2H / 2S | Supported | Omitted | selected continuations | Omitted |
 | Three-level preempt | selected responses | Omitted | selected continuations | Omitted |
 | Natural four-/five-level preempt | Pass only | Omitted | Omitted | Omitted |
+
+After a one-level suit opening, BiddyBop supports selected competitive rebids by opener and
+responder after direct or sandwich-seat interference.  These include interference immediately
+after the opening and after responder has bid.
 
 Competition after our 2NT, strong 2C, weak-two, and three-level preempt openings is
 intentionally limited.  Many such continuations require specialized partnership
@@ -176,6 +194,9 @@ a long spade suit.  Basic relays and pass-or-correct actions are supported.  The
 compact treatment omits a 2NT game inquiry, a delayed strong-spade distinction,
 and general DONT pass-or-correct continuations after the 1NT responder competes.
 
+After an opposing one-level suit opening followed by two Passes, BiddyBop supports selected
+fourth-seat balancing decisions, including natural suit and notrump bids and takeout Doubles.
+
 Other modeled defenses include selected actions against one-level suit openings
 and weak-two openings.  High-level competition, specialized Doubles, and further
 forcing continuations may reach judgment boundaries instead of automatic bids.
@@ -194,18 +215,41 @@ This table shows BiddyBop's selected advances (after advancer's partner overcall
 cannot teach every possible competitive auction.  Specialized Doubles and cuebids, broader
 continuations after preemptive jump overcalls, and high-level competition depend too heavily on
 partnership agreements, fit, vulnerability, and playing strength for reliable rule-based advice.
-Where useful, the app provides auction-specific general guidance on how bidding might procede,
+Where useful, the app provides auction-specific general guidance on how bidding might proceed,
 rather than presenting an authoritative treatment.
 
-## Rule-practice deals
+### Sandwich-seat competition
+
+After a one-level suit opening, a Pass by the next player, and a bid by responder, the fourth
+player is in the sandwich seat.  BiddyBop supports selected competitive actions after both
+opponents have bid.
+
+| Responder's initial bid | Supported sandwich actions |
+| --- | --- |
+| Natural one-level new suit | Natural suit overcalls, takeout Doubles, natural 1NT |
+| Natural two-level new suit | Selected natural suit overcalls against Standard responses |
+| Natural 1NT | Natural suit overcalls, takeout Doubles |
+| Simple raise | Selected natural suit overcalls and takeout Doubles |
+| Higher, invitational or artificial response | Restricted natural competition or judgment guidance |
+
+Selected opener rebids, advances, responder rebids, and overcaller rebids are supported following
+sandwich interference.  A natural sandwich 1NT overcall shows 16–18 HCP with balanced distribution
+and stoppers in both opposing suits; selected natural advances, Stayman, Jacoby transfers, Texas
+transfers, and corresponding rebids are supported.  Sandwich competition after notrump and
+higher-level openings, specialized competitive conventions, and more extensive continuations
+are outside the selected scope.
+
+## Practice deals
 
 Prepared deals focus on particular rules, nearby strength boundaries, and contrasting
 partnership agreements.  They use complete four-hand deals, with North as dealer.
-The collection is selective rather than an exhaustive list of bidding permutations.
+The collection is selective rather than an exhaustive list of bidding permutations.  Some exercises
+focus on an initial bidding decision, while others follow several rounds of bidding to teach how
+earlier bids influence subsequent decisions.
 
 ## Feedback
 
 The explanation pane keeps the current deal's recent bidding feedback and scrolls to
 the latest reviewed call.  Click **Report** to copy the deal, four hands, selected
-agreements, auction, and explanation transcript (including rule IDs) to the clipboard.  You can email bill_chiles@hotmail.com, tell me what seems insufficient or wrong about the bidding feedback, and paste the report you copied to the clipboard.
+agreements, auction, and explanation transcript (including rule IDs) to the clipboard.  Email bill_chiles@hotmail.com with your comments about incomplete or incorrect bidding feedback and paste the copied report into your message.
 **Command-click Report** to include recent diagnostic telemetry as well.
