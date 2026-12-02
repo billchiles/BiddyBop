@@ -226,7 +226,7 @@ function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts): st
     ...getBalancingCallFailureLines(result),
     ...getNaturalOvercallFailureLines(result),
     ...getNaturalOneNtDefensePassFailureLines(result),
-    ...getSandwichPassFailureLines(result),
+    ...getCompetitiveOvercallPassFailureLines(result),
     ...getWeakTwoOvercallFailureLines(result),
     ...getDontInitialFailureLines(result),
     ...getJumpOvercallFailureLines(result),
@@ -384,7 +384,8 @@ function failureHeading(status: BiddingTurnStatus, call: Call): string {
     case 'opening': return 'Why this opening does not meet the selected requirements:';
     case 'responding': return 'Why this response does not meet the selected requirements:';
     case 'sandwichOvercalling':
-    case 'overcalling': return 'Why this overcall does not meet the selected requirements:';
+    case 'overcalling': return call === 'Pass' ? 'Why Pass is not recommended for this hand:' :
+      'Why this overcall does not meet the selected requirements:';
     case 'balancing': return 'Why this balancing call does not meet the selected requirements:';
     case 'sandwichAdvancing':
     case 'advancing': return 'Why this advance does not meet the selected requirements:';
@@ -987,17 +988,19 @@ export function getTakeoutDoubleFailureLines(result: BidEvalResult): string[] {
     const hcp = checks.find((item) => item.kind === 'hcp');
     const support = checks.find((item) => item.kind === 'unbidSuitSupport');
     const lines: string[] = [];
-    if (hcp?.kind === 'hcp' && !hcp.passed) lines.push(`A sandwich takeout Double requires ` +
-      `${hcp.min}+ actual HCP; you have ${hcp.actual} [${sandwichId}].`);
-    if (support?.kind === 'unbidSuitSupport' && !support.passed) lines.push(`A sandwich takeout ` +
-      `Double requires ${support.min === 4 ? 'four cards in both' : 'three cards in all three'} unbid suits; you are short in ${suitNames(support.shortSuits)} ` +
+    if (hcp?.kind === 'hcp' && !hcp.passed) lines.push(`BiddyBop uses ${hcp.min} HCP as the minimum for this sandwich takeout Double; ` +
+      `you have ${hcp.actual} HCP [${sandwichId}].`);
+    if (support?.kind === 'unbidSuitSupport' && !support.passed) lines.push(`This sandwich takeout ` +
+      `Double treatment requires ${support.min === 4 ? 'four cards in both' : 'three cards in all three'} unbid suits; you are short in ${suitNames(support.shortSuits)} ` +
       `[${sandwichId}].`);
     const shortness = checks.find((item) => item.kind === 'openerSuitLength');
     if (shortness?.kind === 'openerSuitLength' && !shortness.passed) lines.push(
-      `Takeout requires at most two cards in opener's suit; you have ${shortness.actual} [${sandwichId}].`);
+      `This sandwich takeout Double treatment requires at most two cards in opener's suit; you have ${shortness.actual}. ` +
+      (shortness.actual === 3 ? 'Experienced players sometimes Double with three, depending on strength and remaining distribution. ' : '') +
+      `[${sandwichId}].`);
     const major = checks.find((item) => item.kind === 'suitLength');
     if (major?.kind === 'suitLength' && !major.passed) lines.push(
-      `Takeout requires four cards in at least one unbid major [${sandwichId}].`);
+      `This treatment requires four cards in at least one unbid major [${sandwichId}].`);
     return lines;
   }
   const ordinary = ORDINARY_IDS.map((id) => doubleCandidate(result, id))
@@ -1014,11 +1017,11 @@ export function getTakeoutDoubleFailureLines(result: BidEvalResult): string[] {
       strongHcp?.kind !== 'hcp') return [];
   const lines: string[] = [];
   if (!points.passed) {
-    lines.push(`An ordinary takeout Double requires at least 13 total points with shortage; ` +
+    lines.push(`BiddyBop uses at least 13 total points with shortage for an ordinary takeout Double; ` +
       `you have ${points.actual} [${ordinary.rule.id}].`);
   }
   if (!support.passed) {
-    lines.push(`An ordinary takeout Double requires at least three cards in each unbid suit; ` +
+    lines.push(`This ordinary takeout Double treatment requires at least three cards in each unbid suit; ` +
       `your hand is short in ${suitNames(support.shortSuits)} [${ordinary.rule.id}].`);
     if (points.passed && !strongHcp.passed) {
       lines.push(`The strong-hand exception does not require this distribution, but needs ` +
@@ -1107,23 +1110,23 @@ export function getBalancingDoubleFailureLines(result: BidEvalResult): string[] 
       strongOpener?.kind !== 'openerSuitLength') return [];
   const lines: string[] = [];
   if (!hcp.passed || !points.passed) {
-    lines.push(`An ordinary balancing Double requires 8–15 HCP and at least 10 total ` +
-      `points with shortage; your hand has ${hcp.actual} HCP and ${points.actual} total points ` +
+    lines.push(`BiddyBop uses 8–15 HCP and at least 10 total ` +
+      `points with shortage for an ordinary balancing Double; your hand has ${hcp.actual} HCP and ${points.actual} total points ` +
       `[${ordinary.rule.id}].`);
   }
   if (!opener.passed) {
-    lines.push(`An ordinary balancing Double allows at most two cards in opener's suit; ` +
+    lines.push(`This ordinary balancing Double treatment allows at most two cards in opener's suit; ` +
       `your hand has ${opener.actual} [${ordinary.rule.id}].`);
   }
   if (!support.passed) {
-    lines.push(`An ordinary balancing Double requires at least three cards in every unbid ` +
+    lines.push(`This ordinary balancing Double treatment requires at least three cards in every unbid ` +
       `suit; your hand has fewer than three ${suitNames(support.shortSuits)} ` +
       `[${ordinary.rule.id}].`);
   }
   // When ordinary strength suffices, a separate reminder about the 16-HCP exception
   // adds little. Mention the strong treatment only when the hand is actually strong.
   if (hcp.actual >= 16 && !strongOpener.passed) {
-    lines.push(`A strong balancing Double requires no more than three cards in opener's ` +
+    lines.push(`This strong balancing Double treatment requires no more than three cards in opener's ` +
       `suit; your hand has ${strongOpener.actual} [${strong.rule.id}].`);
   }
   return lines;
@@ -1227,14 +1230,15 @@ export function getBalancingCallFailureLines(result: BidEvalResult): string[] {
           `for a natural ${entered} balance [${ruleId}].`);
       } else if (!check.good) {
         lines.push(`Your ${check.length} ${suitPlural(entered)} do not meet the suit-quality ` +
-          `requirement (two of A/K/Q or three of A/K/Q/J/10) for this ${check.level}-level ` +
+          `standard used here (two of A/K/Q or three of A/K/Q/J/10) for this ${check.level}-level ` +
           `balance${check.level === 1 ? '; six cards would also qualify by length' : ''} ` +
           `[${ruleId}].`);
       }
     }
     if (candidate?.ruleApplies === false && hcp !== undefined && !hcp.passed) {
-      lines.push(`A ${check.level}-level balancing suit bid requires ${check.level === 1 ?
-        '6–14' : '8–14'} HCP; you have ${hcp.actual} [${ruleId}].`);
+      lines.push(`BiddyBop uses ${check.level === 1 ?
+        '6–14' : '8–14'} HCP for a ${check.level}-level balancing suit bid; you have ${hcp.actual} HCP. ` +
+        `Borderline balancing decisions depend on the auction and playing strength [${ruleId}].`);
     }
     return lines;
   }
@@ -1311,13 +1315,18 @@ export function getNaturalOneNtDefensePassFailureLines(result: BidEvalResult): s
 }
 
 /// The fallback Pass is not an independently qualifying alternative once competition qualifies.
-function getSandwichPassFailureLines(result: BidEvalResult): string[] {
-  const passId = SANDWICH_PASS_IDS.find((id) => result.ruleDiagnostics.some(({ rule }) => rule.id === id));
-  if (result.normalizedCall !== 'Pass' || result.userCallMatchingRules.length > 0 || passId === undefined) return [];
+function getCompetitiveOvercallPassFailureLines(result: BidEvalResult): string[] {
+  if (result.normalizedCall !== 'Pass' || result.userCallMatchingRules.length > 0) return [];
+  const passId = [...SANDWICH_PASS_IDS, DIRECT_OVERCALL_PASS_ID].find((id) =>
+    result.ruleDiagnostics.some(({ rule, candidates }) => rule.id === id &&
+      (id !== DIRECT_OVERCALL_PASS_ID || candidates.some((candidate) => candidate.call === 'Pass' &&
+        candidate.telemetryLines.includes('SUPPRESSED: a constructive call qualifies instead of fallback Pass.')))));
+  if (passId === undefined) return [];
   const alternatives = [...new Set(getApplicableCandidateCalls(result).map(({ call }) => call)
     .filter((call) => call !== 'Pass'))];
   if (alternatives.length === 0) return [];
-  return [`Your hand qualifies for ${alternatives.join(' or ')} in the sandwich seat. ` +
+  return [`Your hand qualifies for ${alternatives.join(' or ')} ` +
+    `${passId === DIRECT_OVERCALL_PASS_ID ? 'over the opening bid' : 'in the sandwich seat'}. ` +
     `Experienced players may still choose a cautious Pass based on vulnerability and other ` +
     `competitive judgment the app does not model [${passId}].`];
 }
@@ -1516,14 +1525,16 @@ export function getNaturalOvercallFailureLines(result: BidEvalResult): string[] 
           'a good six-card or longer suit, or a good five-card suit including an ace or king') :
         check.level === 1 ? `a good five-card or longer suit (${SIMPLE_OVERCALL_SUIT_QUALITY})` :
           `a good six-card or longer suit, or an exceptional five-card suit with three of A/K/Q/J including two of A/K/Q`;
-      lines.push(`Natural sandwich ${entered} requires ${standard}; your suit has ${check.length} ` +
+      lines.push(`BiddyBop uses ${standard} for natural sandwich ${entered}; your suit has ${check.length} ` +
         `cards and honors ${check.honors.length === 0 ? 'none of A/K/Q/J/10' : check.honors.join(', ')} [${ruleId}].`);
     }
-    if (strength?.passed === false) lines.push(`Natural sandwich ${entered} requires ` +
-      `${strength.min}+ HCP with this suit length; you have ${strength.hcp} [${ruleId}].`);
+    if (strength?.passed === false) lines.push(`BiddyBop uses ${strength.min} HCP as the minimum for this sandwich overcall ` +
+      `with your suit length; you have ${strength.hcp} HCP. ` +
+      (strength.hcp === strength.min - 1 ? 'Suit quality, playing strength and vulnerability can influence borderline competitive decisions. ' : '') +
+      `[${ruleId}].`);
     const shortness = candidate?.callEvidence?.requirements?.find((item) => item.kind === 'openerSuitLength');
     if (shortness?.kind === 'openerSuitLength' && !shortness.passed) lines.push(
-      `This overcall requires at most two cards in opener's suit; you have ${shortness.actual} [${ruleId}].`);
+      `This selected overcall treatment requires at most two cards in opener's suit; you have ${shortness.actual} [${ruleId}].`);
     return lines;
   }
   for (const ruleId of NATURAL_SUIT_OVERCALL_IDS) {
@@ -1534,15 +1545,15 @@ export function getNaturalOvercallFailureLines(result: BidEvalResult): string[] 
     const lines: string[] = [];
     if (ruleId === NATURAL_ONE_NT_DEFENSE_SUIT_ID) {
       if (check.length < 6) {
-        lines.push(`A natural ${entered} overcall of strong 1NT requires six cards in ` +
-          `the suit; you have ${check.length} [${ruleId}].`);
+        lines.push(`This natural defense of strong 1NT uses a six-card minimum for ${entered}; you have ` +
+          `${check.length} cards [${ruleId}].`);
       }
       if (!check.good) {
-        lines.push(`Your ${suitPlural(entered)} do not meet the sound-suit standard ` +
+        lines.push(`Your ${suitPlural(entered)} do not meet BiddyBop's sound-suit standard ` +
           `(${SIMPLE_OVERCALL_SUIT_QUALITY}) [${ruleId}].`);
       }
       if (strength?.passed === false) {
-        lines.push(`This natural defense requires at least 7 HCP; you have ` +
+        lines.push(`BiddyBop uses at least 7 HCP for this natural defense; you have ` +
           `${strength.hcp} [${ruleId}].`);
       }
       return lines;
@@ -1553,21 +1564,23 @@ export function getNaturalOvercallFailureLines(result: BidEvalResult): string[] 
           `minimum for a natural ${entered} overcall [${ruleId}].`);
       } else if (!check.good) {
         lines.push(`Your ${check.length} ${suitPlural(entered)} do not meet the suit-quality ` +
-          `requirement (${SIMPLE_OVERCALL_SUIT_QUALITY}) for a natural ${entered} overcall` +
+          `standard used here (${SIMPLE_OVERCALL_SUIT_QUALITY}) for a natural ${entered} overcall` +
           `${check.level === 1 ? '; six cards would also qualify by length' : ''} ` +
           `[${ruleId}].`);
       }
     }
     if (candidate?.ruleApplies === false && check.level === 1 &&
         strength?.passed === false) {
-      lines.push(`A natural one-level overcall normally requires 8–17 HCP; you have ` +
+      lines.push(`BiddyBop uses 8–17 HCP for its ordinary natural one-level overcall; you have ` +
         `${strength.hcp}. At 7 HCP the trainer permits an unusually good suit with at least ` +
         `two of A/K/Q and the 10 [${ruleId}].`);
     }
     if (candidate?.ruleApplies === false && check.level === 2 &&
         strength?.passed === false) {
-      lines.push(`A natural two-level overcall with this ${check.length}-card suit requires ` +
-        `${strength.min}–17 HCP; you have ${strength.hcp} [${ruleId}].`);
+      lines.push(`BiddyBop uses ${strength.min}–17 HCP for this natural two-level overcall with a ${check.length}-card suit; ` +
+        `you have ${strength.hcp} HCP. ` +
+        (strength.hcp === strength.min - 1 ? 'Suit texture, playing strength and vulnerability can influence borderline decisions. ' : '') +
+        `[${ruleId}].`);
     }
     return lines;
   }
@@ -2029,9 +2042,7 @@ export function getMinorResponseSupportLines(result: BidEvalResult, rule: BidRul
         `${support.suit === 'C' ? 'club' : 'diamond'} support qualify for this ` +
         `${rule.id === MINOR_RAISE_IDS[0] ? 'minimum' : 'invitational'} minor raise. ` +
         `The treatment requires no four-card major. ` +
-        (support.suit === 'D' ? `Opener normally has four or more diamonds but may have three; ` +
-          `four-card support guarantees seven combined diamonds, usually eight or more. ` :
-          `Five-card club support guarantees at least eight combined clubs. `) + `[${rule.id}].`];
+        minorResponseFitText(support.suit, support.actual) + ` [${rule.id}].`];
     }
   }
   if (rule.id === MINOR_STRONG_SUPPORT_ID && hcp !== undefined) {
@@ -2041,9 +2052,7 @@ export function getMinorResponseSupportLines(result: BidEvalResult, rule: BidRul
       return [`With ${hcp.actual} HCP, ${support.actual}-card support for partner's ` +
         `${support.suit === 'C' ? 'clubs' : 'diamonds'}, and a ${newSuit.actual}-card new suit, ` +
         `start with a forcing ${result.normalizedCall} response and show the minor support later. ` +
-        (support.suit === 'D' ? 'Four diamonds guarantee seven combined, usually eight or more. ' :
-          'Five clubs guarantee at least eight combined. ') +
-        `[${rule.id}].`];
+        minorResponseFitText(support.suit, support.actual) + ` [${rule.id}].`];
     }
   }
   if (rule.id === 'respond-to-minor-w/-pass-0-5' && hcp !== undefined) {
@@ -2051,6 +2060,13 @@ export function getMinorResponseSupportLines(result: BidEvalResult, rule: BidRul
       `response to a minor opening [${rule.id}].`];
   }
   return [];
+}
+
+/// Convenient-minor openings promise at least three cards; diamonds are usually four or longer.
+function minorResponseFitText(suit: 'C' | 'D', support: number): string {
+  const name = suit === 'D' ? 'diamonds' : 'clubs';
+  return `Opener promises at least three ${name}, so your ${support} guarantee at least ${support + 3} combined ${name}.` +
+    (suit === 'D' ? ` Opener usually has four or more diamonds, so the fit is often ${support + 4} or longer.` : '');
 }
 
 /// Describe only the attempted response and its actual evaluated requirements or refinement.
@@ -3172,7 +3188,7 @@ function advancingHonorFailureText(evidence: { honors?: ('A' | 'K' | 'Q' | 'J' |
   const held = honors.length === 0 ? 'no A/K/Q/J/10 honors' : honors;
   const holding = evidence.length === undefined ? suitPlural(call) :
     `${evidence.length} ${suitPlural(call)}`;
-  return `Your ${holding} contain ${held}; the honor requirement is ` +
+  return `Your ${holding} contain ${held}; the sound-suit standard used here is ` +
     'two of A/K/Q or three of A/K/Q/J/10';
 }
 
@@ -3308,11 +3324,11 @@ export function getNaturalAdvanceFailureLines(result: BidEvalResult): string[] {
         `you have ${points.actual} total points with shortage [${ruleId}].`];
     }
     if (length?.kind === 'suitLength' && !length.passed) {
-      return [`The natural ${entered} advance requires at least ${length.min} ` +
+      return [`This natural ${entered} advance treatment uses at least ${length.min} ` +
         `${suitPlural(entered)}; you have ${length.actual} [${ruleId}].`];
     }
     if (hcp?.kind === 'hcp' && !hcp.passed) {
-      return [`${entered} under this treatment requires ${hcpRangeText(hcp)}; ` +
+      return [`The selected ${entered} treatment uses ${hcpRangeText(hcp)}; ` +
         `your hand has ${hcp.actual} HCP [${ruleId}].`];
     }
     if (balanced?.kind === 'balanced' && !balanced.passed) {
@@ -3394,14 +3410,16 @@ function getSandwichSuitAdvanceFailureLines(result: BidEvalResult): string[] {
     const fit = minorRequirement(candidate, 'guaranteedFit');
     const points = minorRequirement(candidate, 'totalPoints');
     if (support?.passed === false && fit !== undefined) return [`${call} requires at least ${support.min} ` +
-      `trumps in partner's suit here. You have ${fit.ownLength}; partner promises at least ${fit.partnerMinimum}, ` +
-      `guaranteeing only ${fit.combinedMinimum} rather than the required ${fit.required} trumps ${id}.`];
-    if (points?.passed === false) return [`${call} requires ${strengthRange(points).replace('total points', 'total points with shortage')}; ` +
+      `trumps in partner's suit for this treatment. You have ${fit.ownLength}; partner promises at least ${fit.partnerMinimum}, ` +
+      `guaranteeing only ${fit.combinedMinimum} rather than the ${fit.required}-card fit BiddyBop uses here ${id}.`];
+    if (points?.passed === false) return [`The selected ${call} raise uses ${strengthRange(points).replace('total points', 'total points with shortage')}; ` +
       `you have ${points.actual} total points with shortage ${id}.`];
     const hcp = minorRequirement(candidate, 'hcp');
-    if (hcp?.passed === false) return [`${call} requires ${hcpRangeText(hcp)}; you have ${hcp.actual} HCP ${id}.`];
     const length = minorRequirement(candidate, 'suitLength');
-    if (length?.passed === false) return [`${call} requires a six-card or longer suit; you have ${length.actual} ${suitPlural(call)} ${id}.`];
+    if (hcp?.passed === false) return [`The selected ${call} treatment uses ${hcpRangeText(hcp)}; you have ${hcp.actual} HCP. ` +
+      (length !== undefined && hcp.min !== undefined && hcp.actual < hcp.min ?
+        'Suit length and playing strength can influence competitive new-suit decisions. ' : '') + `${id}.`];
+    if (length?.passed === false) return [`This selected ${call} treatment requires a six-card or longer suit; you have ${length.actual} ${suitPlural(call)} ${id}.`];
     if (minorRequirement(candidate, 'goodSuitQuality')?.passed === false) return [
       `${advancingHonorFailureText(candidate.callEvidence?.advanceNewSuitQuality?.considered.find((item) => item.call === call) ?? {}, call)} ${id}.`];
     if (minorRequirement(candidate, 'balanced')?.passed === false) return [`Natural ${call} requires balanced distribution ${id}.`];
@@ -7416,7 +7434,7 @@ function getOpenerSandwichContinuationFailureLines (result: BidEvalResult): stri
     const id = `[${diagnostic.rule.id}]`;
     if (failed.kind === 'hcp' || failed.kind === 'totalPoints') {
       const unit = failed.kind === 'hcp' ? 'HCP' : `total points with ${failed.valuation ?? 'length'}`;
-      return [`${attempted} requires ${strengthRange(failed, failed.kind === 'totalPoints' ? failed.valuation : undefined)}; ` +
+      return [`The selected ${attempted} treatment uses ${strengthRange(failed, failed.kind === 'totalPoints' ? failed.valuation : undefined)}; ` +
         `you have ${failed.actual} ${unit} ${id}.`];
     }
     if (failed.kind === 'stopper' && failed.suit !== undefined) {
@@ -7425,7 +7443,7 @@ function getOpenerSandwichContinuationFailureLines (result: BidEvalResult): stri
     if (failed.kind === 'suitLength' || failed.kind === 'partnerSupport') {
       if (failed.actual !== undefined && failed.min !== undefined && failed.actual < failed.min) {
         const suit = failed.suit === undefined ? 'the required suit' : suitPlural(`1${failed.suit}` as Call);
-        return [`${attempted} requires at least ${failed.min} cards in ${suit}; you have ${failed.actual} ${id}.`];
+        return [`This selected ${attempted} treatment requires at least ${failed.min} cards in ${suit}; you have ${failed.actual} ${id}.`];
       }
     }
     if (failed.kind === 'balanced' || failed.kind === 'rebidShape') {
