@@ -172,7 +172,7 @@ export function sandwichResponderRebidApplies (call: Call, context: RuleEvalCont
     `${f.totalPointsWLength} length points, ${f.totalPointsWShortage} shortage points.` +
     (displacedAction ? ' An otherwise qualifying action is displaced beyond the reviewed level.' : '')],
     callEvidence: { requirements, naturalResponderRebid: {
-      family: 'sandwich', decision, hcp: f.hcp, lengthPoints: f.totalPointsWLength,
+      kind: 'sandwich', decision, hcp: f.hcp, lengthPoints: f.totalPointsWLength,
       supportPoints: f.totalPointsWShortage, balanced: f.balanced, openingSuit: opening,
       responseSuit: response, rebidSuit: rebid, openingLength: f.lengths[opening],
       responseLength: response === null ? 0 : f.lengths[response], rebidLength: rebid === null ? 0 : f.lengths[rebid],
@@ -386,7 +386,7 @@ export function responderEconomicalDecisionApplies (_call: Call, context: RuleEv
     `opening ${info.opening}, response ${info.response}, lengths ${openingLength}/${responseLength}/${secondLength}, ` +
     `length points ${lengthPoints}, support points ${fitPoints}, HCP ${f.hcp}.`,
   ], callEvidence: { naturalResponderRebid: {
-      family: 'economical', decision: decision, hcp: f.hcp,
+      kind: 'economical', decision: decision, hcp: f.hcp,
       lengthPoints: f.totalPointsWLength,
       supportPoints: f.totalPointsWShortage,
       balanced: f.balanced,
@@ -450,7 +450,7 @@ export function responderStrongSecondSuitGameApplies (call: Call, context: RuleE
     `${success ? 'PASS' : 'FAIL'}: ${info.kind} after ${info.opening}/${info.response}/${info.second}; ` +
     `game ${call}, HCP ${f.hcp}, support points ${points}.`,
   ], callEvidence: { naturalResponderRebid: {
-    family: 'strongSecondSuit', decision: call === '3NT' ? 'gameNt' : 'majorGame',
+    kind: 'strongSecondSuit', decision: call === '3NT' ? 'gameNt' : 'majorGame',
     hcp: f.hcp, lengthPoints: f.totalPointsWLength, supportPoints: points,
     balanced: f.balanced, openingSuit: info.opening, responseSuit: info.response,
     rebidSuit: info.second, openingLength: f.lengths[info.opening],
@@ -552,7 +552,7 @@ export function responderAfterMajorOneNtStrongApplies (call: Call, context: Rule
   return { success, callEvidence: {
     requirements,
     naturalResponderRebid: {
-      family: 'majorOneNt', decision: choice, hcp: f.hcp,
+      kind: 'majorOneNt', decision: choice, hcp: f.hcp,
       lengthPoints: f.totalPointsWLength, supportPoints: f.totalPointsWShortage,
       balanced: f.balanced, openingSuit: info.opening, responseSuit: null,
       rebidSuit: null, openingLength: length, responseLength: 0, rebidLength: 0,
@@ -661,7 +661,7 @@ export function responderAfterMajorOneNtApplies (call: Call, context: RuleEvalCo
     `HCP ${facts.hcp}, major length ${majorLength}, second length ${suitLength}, ` +
     `forcing 1NT ${system.majorOneNtResponse === 'forcing'}.`,
   ], callEvidence: { ...(fit === undefined ? {} : { requirements: [fit] }), naturalResponderRebid: {
-      family: 'majorOneNt', decision: decision, hcp: facts.hcp,
+      kind: 'majorOneNt', decision: decision, hcp: facts.hcp,
       lengthPoints: facts.totalPointsWLength,
       supportPoints: facts.totalPointsWShortage,
       balanced: facts.balanced,
@@ -725,7 +725,7 @@ export function responderAfterMinorOneNtApplies (_call: Call, context: RuleEvalC
     `${success ? 'PASS' : 'FAIL'}: natural minor-1NT ${choice}; opener ${info.opening}, ` +
     `rebid ${info.kind}, responder ${f.hcp} HCP.`,
   ], callEvidence: { naturalResponderRebid: {
-      family: 'minorOneNt', decision: choice, hcp: f.hcp,
+      kind: 'minorOneNt', decision: choice, hcp: f.hcp,
       lengthPoints: f.totalPointsWLength,
       supportPoints: f.totalPointsWShortage,
       balanced: f.balanced,
@@ -894,7 +894,7 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
     `HCP ${f.hcp}, support points ${supportPoints}, original/response lengths ` +
     `${f.lengths[info.opening]}/${f.lengths[info.response]}.`,
   ], callEvidence: { naturalResponderRebid: {
-      family: 'twoOverOne', decision: choice, hcp: f.hcp,
+      kind: 'twoOverOne', decision: choice, hcp: f.hcp,
       lengthPoints: f.totalPointsWLength,
       supportPoints: f.totalPointsWShortage,
       balanced: f.balanced,
@@ -992,7 +992,7 @@ export function responderStandardTwoLevelApplies (_call: Call, context: RuleEval
     `${success ? 'PASS' : 'FAIL'}: Standard two-level ${choice}; ` +
     `${info.opening}-${info.response}-${info.rebid}, ${f.hcp} HCP.`,
   ], callEvidence: { naturalResponderRebid: {
-    family: 'standardTwoLevel', decision: choice, hcp: f.hcp,
+    kind: 'standardTwoLevel', decision: choice, hcp: f.hcp,
     lengthPoints: f.totalPointsWLength, supportPoints: f.totalPointsWShortage,
     balanced: f.balanced, openingSuit: info.opening, responseSuit: info.response,
     rebidSuit: null, openingLength: f.lengths[info.opening],
@@ -1123,7 +1123,7 @@ export function responderNtConventionApplies (call: Call, context: RuleEvalConte
     `after ${info.reply}; HCP ${f.hcp}, major length ${suitLength}, ` +
     `Texas ${system.texasTransfers}.`,
   ], callEvidence: { conventionalResponderRebid: {
-    family: 'ntConvention', decision: choice, hcp: f.hcp,
+    kind: 'ntConvention', decision: choice, hcp: f.hcp,
     supportPoints: f.totalPointsWShortage, balanced: f.balanced,
     opening: info.opening, openerRebid: info.reply, major: info.major,
     majorLength: suitLength, shortSuit: null, helpSuit: null,
@@ -1197,7 +1197,7 @@ export function responderMajorGameTryApplies (call: Call, context: RuleEvalConte
     `agreed ${info?.major ?? '-'}, help suit ${info?.helpSuit ?? '-'}, ` +
     `responder ${points} support points, help=${helped}, call=${call}.`,
   ], callEvidence: info === null ? undefined : { conventionalResponderRebid: {
-    family: 'majorGameTry', decision: call === `4${info.major}` ? 'accept' : 'decline',
+    kind: 'majorGameTry', decision: call === `4${info.major}` ? 'accept' : 'decline',
     hcp: context.handFacts.hcp, supportPoints: points,
     balanced: context.handFacts.balanced, opening: `1${info.major}` as Call,
     openerRebid: info.kind === 'balanced' ? '2NT' : null,
@@ -1278,7 +1278,7 @@ export function responderOpenerSplinterMajorGameApplies (call: Call, context: Ru
     `short suit ${info?.shortSuit ?? '-'}, response ${info?.responseKind ?? '-'}, ` +
     `support ${support}, support points ${points} (normal 6-${maximum}).`,
   ], callEvidence: info === null ? undefined : { conventionalResponderRebid: {
-    family: 'openerSplinter', decision: 'majorGame',
+    kind: 'openerSplinter', decision: 'majorGame',
     hcp: context.handFacts.hcp, supportPoints: points,
     balanced: context.handFacts.balanced, opening: null, openerRebid: null,
     major: info.agreedSuit, majorLength: support, shortSuit: info.shortSuit,
@@ -1369,7 +1369,7 @@ export function responderAfterStrongJumpShiftGameApplies (call: Call, context: R
     `${info?.response ?? '-'}, opener ${info?.rebid ?? '-'} (${info?.kind ?? '-'}); ` +
     `responder HCP ${f.hcp}, choice ${call}.`,
   ], callEvidence: info === null ? undefined : { naturalResponderRebid: {
-    family: 'strongJumpShift', decision: call === 'Pass' ? 'passGame' :
+    kind: 'strongJumpShift', decision: call === 'Pass' ? 'passGame' :
       call === '3NT' ? 'gameNt' : 'majorGame',
     hcp: f.hcp, lengthPoints: f.totalPointsWLength, supportPoints: f.totalPointsWShortage,
     balanced: f.balanced, openingSuit: info.opening, responseSuit: info.response,
@@ -1455,7 +1455,7 @@ export function responderStrongTwoCDecisionApplies (_call: Call, context: RuleEv
     `${success ? 'PASS' : 'FAIL'}: strong 2C responder ${decision}; ` +
     `response ${info?.response ?? '-'}, rebid ${info?.rebid ?? '-'}, HCP ${f.hcp}.`,
   ], callEvidence: info === null ? undefined : { conventionalResponderRebid: {
-    family: 'strongTwoC', decision, hcp: f.hcp,
+    kind: 'strongTwoC', decision, hcp: f.hcp,
     supportPoints: f.totalPointsWShortage, balanced: f.balanced,
     opening: '2C', openerRebid: info.rebid, major:
       info.response === '2H' || info.response === '2S' ? info.response[1] as Suit : null,
@@ -1499,7 +1499,7 @@ export function responderMajorSupportConventionApplies (call: Call, context: Rul
     `${success ? 'PASS' : 'FAIL'}: ${decision} after ${info?.kind ?? '-'}, ` +
     `opener ${info?.rebid ?? '-'}, major ${info?.major ?? '-'}, support points ${fitPoints}.`,
   ], callEvidence: info === null ? undefined : { conventionalResponderRebid: {
-    family: 'majorSupport', decision: `${kind}-${decision}`,
+    kind: 'majorSupport', decision: `${kind}-${decision}`,
     hcp: context.handFacts.hcp, supportPoints: fitPoints,
     balanced: context.handFacts.balanced, opening: null,
     openerRebid: info.rebid, major: info.major,
