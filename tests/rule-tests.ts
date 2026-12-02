@@ -148,6 +148,7 @@ function runAllRuleTests (): void {
     runSandwichResponderRebidTests,
     runSandwichOvercallerRebidTests,
     runSandwichNaturalOneNtAdvanceTests,
+    runSandwichNaturalOneNtRebidTests,
     runCompetitionBoundaryTests,
     runResponderInterferenceScopeBoundaryTests,
     runCompetitiveOpenerRebidBoundaryTests,
@@ -2046,6 +2047,145 @@ function runSandwichNaturalOneNtAdvanceTests (): number {
   }
   console.log(`${failures} ***FAILURES***. Sandwich natural 1NT advances: ${publicCases.length} public meanings, ` +
     `${cases.length} threshold hands under both ranges and DONT settings, practice and force checks.`);
+  return failures;
+}
+
+//// Natural sandwich 1NT overcaller rebids
+
+/// Test the quiet physical +7 reply and actual public obligations without deriving meaning
+/// from earlier hands. Only the practice deals claim to qualify the complete setup auction.
+function runSandwichNaturalOneNtRebidTests (): number {
+  let failures = 0;
+  const check = (condition: boolean, message: string) => {
+    if (!condition) { failures++; console.error(`FAIL sandwich 1NT rebid: ${message}`); }
+  };
+  const quiet: Call[] = ['1C', 'Pass', '1H', '1NT', 'Pass'];
+  const source = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = [source.deal.N, source.deal.E, source.deal.S, source.deal.W].flatMap((hand) => hand.cards);
+  const makeBoard = (hand: Record<Suit, string>, auction: Call[], reverse = false): Board => {
+    const cards = deck.filter((card) => hand[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !hand[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid sandwich 1NT rebid hand');
+    if (reverse) remaining.reverse();
+    const seat = getNextSeat('N', auction);
+    const deal = {} as Board['deal'];
+    let offset = 0;
+    for (const player of ['N', 'E', 'S', 'W'] as const) {
+      if (player === seat) deal[player] = { cards };
+      else { deal[player] = { cards: remaining.slice(offset, offset + 13) }; offset += 13; }
+    }
+    return { dealer: 'N', deal };
+  };
+  const minimum = { S: 'AQ92', H: 'Q92', D: 'A94', C: 'A32' };
+  const middle = { ...minimum, C: 'AJ2' };
+  const maximum = { ...minimum, C: 'AQ2' };
+  const neitherMajor = { S: 'AQ9', H: 'Q92', D: 'A943', C: 'A32' };
+  const hearts = { S: 'AQ9', H: 'Q932', D: 'A94', C: 'A32' };
+  const bothMajors = { S: 'AQ92', H: 'Q932', D: 'A9', C: 'A32' };
+  const noClubHonor = { ...minimum, D: 'AK4', C: 'J32' };
+  const noDiamondHonor = { ...minimum, D: 'J94', C: 'AK2' };
+  const doubletonHeart = { S: 'AQ92', H: 'Q9', D: 'A943', C: 'A32' };
+  const doubletonSpade = { S: 'AQ', H: 'Q932', D: 'A94', C: 'A432' };
+  const cases: { advance: Call; hand: Record<Suit, string>; calls: Call[];
+    settings?: Partial<BiddingSystem>; boundary?: boolean }[] = [
+    { advance: '2NT', hand: minimum, calls: ['Pass'] },
+    { advance: '2NT', hand: middle, calls: ['Pass', '3NT'] },
+    { advance: '2NT', hand: maximum, calls: ['3NT'] },
+    { advance: '2C', hand: neitherMajor, calls: ['2D'] },
+    { advance: '2C', hand: hearts, calls: ['2H'] },
+    { advance: '2C', hand: minimum, calls: ['2S'] },
+    { advance: '2C', hand: bothMajors, calls: ['2H'] },
+    { advance: '2C', hand: minimum, calls: [], settings: { stayman: false }, boundary: true },
+    { advance: '2D', hand: maximum, calls: ['2H'] },
+    { advance: '2H', hand: minimum, calls: ['2S'] },
+    { advance: '2D', hand: minimum, calls: [], settings: { jacobyTransfers: false }, boundary: true },
+    { advance: '2H', hand: minimum, calls: ['Pass'], settings: { jacobyTransfers: false } },
+    { advance: '2S', hand: minimum, calls: ['Pass'], settings: { jacobyTransfers: false } },
+    { advance: '3C', hand: minimum, calls: ['3NT'] },
+    { advance: '3C', hand: noClubHonor, calls: ['Pass'] },
+    { advance: '3D', hand: minimum, calls: ['3NT'] },
+    { advance: '3D', hand: noDiamondHonor, calls: ['Pass'] },
+    { advance: '3H', hand: doubletonHeart, calls: ['3NT'], settings: { jacobyTransfers: false } },
+    { advance: '3H', hand: minimum, calls: ['4H'], settings: { jacobyTransfers: false } },
+    { advance: '3S', hand: doubletonSpade, calls: ['3NT'], settings: { jacobyTransfers: false } },
+    { advance: '3S', hand: minimum, calls: ['4S'], settings: { jacobyTransfers: false } },
+    { advance: '3H', hand: minimum, calls: [], boundary: true },
+    { advance: '3NT', hand: minimum, calls: ['Pass'] },
+    { advance: '4D', hand: minimum, calls: ['4H'] },
+    { advance: '4H', hand: maximum, calls: ['4S'] },
+    { advance: '4D', hand: minimum, calls: [], settings: { texasTransfers: false }, boundary: true },
+    { advance: '4H', hand: minimum, calls: ['Pass'], settings: { texasTransfers: false } },
+    { advance: '4S', hand: minimum, calls: ['Pass'], settings: { texasTransfers: false } },
+    { advance: '4NT', hand: minimum, calls: [], boundary: true },
+    { advance: '4C', hand: minimum, calls: [], boundary: true },
+    { advance: '5NT', hand: minimum, calls: [], boundary: true },
+  ];
+  for (const range of ['15-17', '16-18'] as const) for (const dont of [true, false]) {
+    const system = { ...defaultBiddingSystem, oneNtOpening: range, dont,
+      stayman: true, jacobyTransfers: true, texasTransfers: true };
+    for (const test of cases) {
+      const agreements = { ...system, ...test.settings };
+      for (const prefix of [[], ['Pass']] as Call[][]) {
+        const auction: Call[] = [...prefix, ...quiet, test.advance, 'Pass'];
+        const board = makeBoard(test.hand, auction);
+        const result = getRulesForCurrentContext(board, auction, agreements);
+        const calls = [...new Set(getApplicableCandidateCalls(result).map((item) => item.call))].sort();
+        const name = `${range} ${auction.join(' ')} (${getHandFacts(board.deal[getNextSeat('N', auction)]).hcp} HCP)`;
+        check(JSON.stringify(calls) === JSON.stringify([...test.calls].sort()),
+          `${name}: expected ${test.calls.join(', ')}; actual ${calls.join(', ')}`);
+        const status = getBiddingTurnStatus(board, auction, agreements);
+        check(status.kind === (test.boundary === true ? 'scopeBoundary' : 'supported'), `${name}: status`);
+        check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(
+          makeBoard(test.hand, auction, true), auction, agreements)), `${name}: private hand isolation`);
+        check(!result.ruleDiagnostics.some(({ rule }) => rule.auctionContext?.stage === 'overcallerRebid'),
+          `${name}: direct-only rule isolation`);
+        for (const call of test.calls) {
+          const meaning = getCallPublicMeaning(call, makeAuctionPublicContext('N', auction, agreements), agreements);
+          check(meaning.status === 'known', `${name}: public reply ${call}`);
+          if (test.advance === '2NT') check(meaning.status === 'known' && meaning.categories.includes('signoff'), `${name}: nonforcing invitation reply`);
+          if (test.advance === '2C') check(meaning.status === 'known' && meaning.categories.includes('conventional'), `${name}: artificial Stayman reply`);
+          if ((test.advance === '4D' || test.advance === '4H') && agreements.texasTransfers) {
+            check(meaning.status === 'known' && meaning.categories.includes('gamePlacement'), `${name}: Texas game placement`);
+            check(getUnmodeledContinuationForce('N', auction, agreements)?.kind === 'gameForce' &&
+              getUnmodeledContinuationForce('N', [...auction, call], agreements) === null,
+              `${name}: Texas force ends only at completion`);
+          }
+          if ((test.advance === '3H' || test.advance === '3S') && !agreements.jacobyTransfers) {
+            check(getUnmodeledContinuationForce('N', auction, agreements)?.kind === 'gameForce' &&
+              getUnmodeledContinuationForce('N', [...auction, call], agreements) === null,
+              `${name}: natural major game force satisfied`);
+          }
+          if ((test.advance === '2C' && agreements.stayman) ||
+              ((test.advance === '2D' || test.advance === '2H') && agreements.jacobyTransfers)) {
+            check(getUnmodeledContinuationForce('N', auction, agreements)?.kind === 'oneRoundForce' &&
+              getUnmodeledContinuationForce('N', [...auction, call], agreements) === null,
+              `${name}: one-round obligation satisfied`);
+            check(getBiddingTurnStatus(board, [...auction, call, 'Pass'], agreements).kind === 'noModeledStage',
+              `${name}: no general subsequent advance stage`);
+          }
+        }
+      }
+    }
+    for (const auction of [
+      ['1C', 'Pass', '1H', '1NT', '2C', '2D', 'Pass'],
+      [...quiet, '2D', 'Double'], [...quiet, '2D', '2S'],
+    ] as Call[][]) {
+      const board = makeBoard(minimum, auction);
+      const result = getRulesForCurrentContext(board, auction, system);
+      check(getApplicableCandidateCalls(result).length === 0 &&
+        getBiddingTurnStatus(board, auction, system).kind === 'scopeBoundary' &&
+        !result.ruleDiagnostics.some(({ rule }) => rule.auctionContext?.naturalOneNtOvercallerRebid === true),
+        `${auction.join(' ')}: interruption excludes quiet replies and automatic Pass`);
+    }
+    const direct: Call[] = ['1C', '1NT', 'Pass', '2NT', 'Pass'];
+    const result = getRulesForCurrentContext(makeBoard(minimum, direct), direct, system);
+    const directCalls = getApplicableCandidateCalls(result).map((item) => item.call);
+    check(directCalls.includes('Pass') && directCalls.includes('3NT') === (range === '15-17') &&
+      !result.ruleDiagnostics.some(({ rule }) => rule.id.startsWith('overcaller-rebid-1nt-sandwich-')),
+      `${range}: direct invitation preserves configured threshold`);
+  }
+  console.log(`${failures} ***FAILURES***. Sandwich natural 1NT rebids: ${cases.length} threshold and convention cases, ` +
+    'both opening ranges, DONT isolation, initial Passes, public replies, interrupted auctions and force checks.');
   return failures;
 }
 

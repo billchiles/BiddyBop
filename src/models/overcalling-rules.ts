@@ -10,7 +10,7 @@ import {
   naturalNotrumpOvercallApplies, naturalOneLevelSuitOvercallApplies, naturalTwoLevelSuitOvercallApplies, naturalOneNtOvercallerInvitationApplies,
   naturalOneNtOvercallerMinorInvitationApplies, naturalOneNtOvercallerSignoffApplies,
   naturalOneNtOvercallerSlamBoundaryApplies, naturalOneNtOvercallerThreeMajorApplies,
-  naturalOneNtOvercallerThreeMajorPublicMeaning,
+  naturalOneNtOvercallerThreeMajorPublicMeaning, naturalSandwichOneNtOvercallerPublicMeaning,
   naturalSuitOvercallerRebidApplies, naturalSuitOvercallerRebidBoundaryApplies,
   refineSandwichOvercallerRebid, sandwichOvercallerRebidApplies,
   jumpOvercallForcingAdvanceRebidApplies, jumpOvercallForcingAdvanceBoundaryApplies,
@@ -780,11 +780,12 @@ export const OvercallRules: BidRule[] = [
     id: 'overcaller-rebid-1nt-stayman',
     kind: 'overcallerRebid',
     title: 'Answer Stayman after a natural 1NT overcall',
-    auctionContext: { stage: 'overcallerRebid', openerLevel: 1, openerStrain: 'suit',
-                      interference: 'notrumpOvercall' },
+    auctionContext: { naturalOneNtOvercallerRebid: true },
     calls: ['2D', '2H', '2S'],
     agreement: { setting: 'stayman', value: true },
     callRefinement: refineNaturalOneNtOvercallStayman,
+    deriveCallPublicMeaning: (calls, context, system) =>
+      naturalSandwichOneNtOvercallerPublicMeaning(calls, context, system, 'stayman'),
     callCategory: ['conventional'],
     meaning: 'After 2C Stayman, 2D denies a four-card major, 2H shows four or more hearts ' +
       '(including both four-card majors), and 2S shows four spades without four hearts.',
@@ -794,8 +795,7 @@ export const OvercallRules: BidRule[] = [
     id: 'overcaller-rebid-1nt-jacoby',
     kind: 'overcallerRebid',
     title: 'Complete Jacoby transfer after a natural 1NT overcall',
-    auctionContext: { stage: 'overcallerRebid', openerLevel: 1, openerStrain: 'suit',
-                      interference: 'notrumpOvercall' },
+    auctionContext: { naturalOneNtOvercallerRebid: true },
     calls: ['2H', '2S'],
     agreement: { setting: 'jacobyTransfers', value: true },
     callRefinement: refineNaturalOneNtOvercallJacoby,
@@ -809,8 +809,7 @@ export const OvercallRules: BidRule[] = [
     id: 'overcaller-rebid-1nt-texas',
     kind: 'overcallerRebid',
     title: 'Complete Texas transfer after a natural 1NT overcall',
-    auctionContext: { stage: 'overcallerRebid', openerLevel: 1, openerStrain: 'suit',
-                      interference: 'notrumpOvercall' },
+    auctionContext: { naturalOneNtOvercallerRebid: true },
     calls: ['4H', '4S'],
     agreement: { setting: 'texasTransfers', value: true },
     callRefinement: refineNaturalOneNtOvercallTexas,
@@ -864,10 +863,11 @@ export const OvercallRules: BidRule[] = [
     id: 'overcaller-rebid-1nt-decline-3minor-invitation',
     kind: 'overcallerRebid',
     title: 'Decline a natural three-minor invitation without a fitting top honor',
-    auctionContext: { stage: 'overcallerRebid', openerLevel: 1, openerStrain: 'suit',
-                      interference: 'notrumpOvercall' },
+    auctionContext: { naturalOneNtOvercallerRebid: true },
     calls: ['Pass'],
     appliesWhen: (call, context) => naturalOneNtOvercallerMinorInvitationApplies(call, context, false),
+    deriveCallPublicMeaning: (calls, context, system) =>
+      naturalSandwichOneNtOvercallerPublicMeaning(calls, context, system, 'minor'),
     callCategory: ['signoff'],
     meaning: 'Play the good six-card minor when overcaller lacks a fitting A/K/Q.',
   },
@@ -876,10 +876,11 @@ export const OvercallRules: BidRule[] = [
     id: 'overcaller-rebid-1nt-accept-3minor-invitation',
     kind: 'overcallerRebid',
     title: 'Accept a natural three-minor invitation with a fitting top honor',
-    auctionContext: { stage: 'overcallerRebid', openerLevel: 1, openerStrain: 'suit',
-                      interference: 'notrumpOvercall' },
+    auctionContext: { naturalOneNtOvercallerRebid: true },
     calls: ['3NT'],
     appliesWhen: (call, context) => naturalOneNtOvercallerMinorInvitationApplies(call, context, true),
+    deriveCallPublicMeaning: (calls, context, system) =>
+      naturalSandwichOneNtOvercallerPublicMeaning(calls, context, system, 'minor'),
     callCategory: ['natural', 'signoff'],
     meaning: 'Bid 3NT with A, K, or Q in advancer’s long minor.',
   },
@@ -935,6 +936,61 @@ export const OvercallRules: BidRule[] = [
     meaning: 'Advancer made a forcing ace inquiry or forcing 5NT slam invitation.',
     guidance: ['Gerber ace replies and forcing 5NT continuations are deliberately not modeled. ' +
                'Do not treat this as a signoff or an automatic Pass.'],
+  },
+  //
+  //// Natural sandwich 1NT -- Fixed-range invitations and natural game placement
+  {
+    id: 'overcaller-rebid-1nt-sandwich-decline-2nt-invitation', kind: 'overcallerRebid',
+    title: 'Decline advancer’s natural 2NT invitation after a sandwich 1NT',
+    auctionContext: { stage: 'sandwichOvercallerRebid', sandwichInterference: 'ntOvercall',
+      sandwichOpenerRebidKind: 'pass', sandwichResponderRebidKind: 'pass' },
+    calls: ['Pass'], callCategory: ['signoff'],
+    appliesWhen: (call, context, system) =>
+      naturalOneNtOvercallerInvitationApplies(call, context, system, '2NT', false),
+    deriveCallPublicMeaning: (calls, context, system) =>
+      naturalSandwichOneNtOvercallerPublicMeaning(calls, context, system, '2NT'),
+    meaning: 'Decline with 16 or 17 HCP; the 17-HCP hand may also accept.',
+  },
+  {
+    id: 'overcaller-rebid-1nt-sandwich-accept-2nt-invitation', kind: 'overcallerRebid',
+    title: 'Accept advancer’s natural 2NT invitation after a sandwich 1NT',
+    auctionContext: { stage: 'sandwichOvercallerRebid', sandwichInterference: 'ntOvercall',
+      sandwichOpenerRebidKind: 'pass', sandwichResponderRebidKind: 'pass' },
+    calls: ['3NT'], callCategory: ['natural', 'signoff'],
+    appliesWhen: (call, context, system) =>
+      naturalOneNtOvercallerInvitationApplies(call, context, system, '2NT', true),
+    deriveCallPublicMeaning: (calls, context, system) =>
+      naturalSandwichOneNtOvercallerPublicMeaning(calls, context, system, '2NT'),
+    meaning: 'Accept with 17 or 18 HCP; the 17-HCP hand may also decline.',
+  },
+  {
+    id: 'overcaller-rebid-1nt-sandwich-3major-continuation', kind: 'overcallerRebid',
+    title: 'Choose game after advancer’s natural three-major response',
+    auctionContext: { stage: 'sandwichOvercallerRebid', sandwichInterference: 'ntOvercall',
+      sandwichOpenerRebidKind: 'pass', sandwichResponderRebidKind: 'pass' },
+    agreement: { setting: 'jacobyTransfers', value: false },
+    calls: ['3NT', '4H', '4S'], callCategory: ['natural'],
+    appliesWhen: naturalOneNtOvercallerThreeMajorApplies,
+    deriveCallPublicMeaning: naturalOneNtOvercallerThreeMajorPublicMeaning,
+    meaning: 'Choose 3NT with two-card support or major game with three or more cards in partner’s major.',
+  },
+  {
+    id: 'overcaller-rebid-1nt-sandwich-pass-natural-signoff', kind: 'overcallerRebid',
+    title: 'Pass a natural signoff after a sandwich 1NT',
+    auctionContext: { stage: 'sandwichOvercallerRebid', sandwichInterference: 'ntOvercall',
+      sandwichOpenerRebidKind: 'pass', sandwichResponderRebidKind: 'pass' },
+    calls: ['Pass'], callCategory: ['signoff'],
+    appliesWhen: naturalOneNtOvercallerSignoffApplies,
+    deriveCallPublicMeaning: (calls, context, system) =>
+      naturalSandwichOneNtOvercallerPublicMeaning(calls, context, system, 'signoff'),
+    meaning: 'Pass natural 3NT or a natural major signoff when the corresponding transfers are disabled.',
+  },
+  {
+    id: 'overcaller-rebid-1nt-sandwich-boundary', kind: 'scopeBoundary',
+    title: 'Further competition or unsupported continuation after sandwich 1NT',
+    auctionContext: { stage: 'sandwichOvercallerRebid', sandwichInterference: 'ntOvercall' },
+    meaning: 'Further opposing action or an advance without a selected quiet reply needs partnership judgment.',
+    guidance: ['Competitive conventions and specialized slam continuations are outside the selected treatment. Do not infer an automatic Pass.'],
   },
   //
   //// Natural suit overcall -- After advancer's ordinary or weak raise

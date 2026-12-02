@@ -1442,17 +1442,17 @@ export function refineNaturalOneNtOvercallTexas (calls: Call[], context: Auction
            telemetryLines: [] };
 }
 
-/// A natural 1NT overcall always shows 15-18 HCP, but advancer uses the selected 1NT
-/// opening-response agreement.  Its 2NT/4NT invitations therefore promise different strength
-/// under the 15-17 and 16-18 settings.  At the corresponding borderline overcaller strength,
-/// both accepting and declining the invitation qualify.
+/// A direct natural 1NT overcall shows 15–18 HCP; its 2NT/4NT invitation boundary
+/// follows advancer's selected opening-response agreement. The sandwich 1NT promises
+/// 16–18 HCP and its 2NT invitation has a fixed 17-HCP boundary. Both choices qualify
+/// at the applicable borderline.
 export function naturalOneNtOvercallerInvitationApplies (
   _call: Call, context: RuleEvalContext, system: BiddingSystem,
   invitation: '2NT' | '4NT', accept: boolean): AppliesWhenResult {
   const advance = getNaturalOneNtOvercallAdvance(context);
-  // This is the borderline for an invitation under advancer's configured response ranges,
-  // not the minimum HCP of the natural 1NT overcall (which remains 15-18 in either system).
-  const invitationBorderlineHcp = system.oneNtOpening === '15-17' ? 16 : 17;
+  // The invitation boundary is distinct from the minimum HCP promised by the overcall.
+  const sandwich = context.stage === 'sandwichOvercallerRebid';
+  const invitationBorderlineHcp = sandwich || system.oneNtOpening === '16-18' ? 17 : 16;
   const hcp = context.handFacts.hcp;
   const strengthApplies = accept ? hcp >= invitationBorderlineHcp :
     hcp <= invitationBorderlineHcp;
@@ -1461,7 +1461,8 @@ export function naturalOneNtOvercallerInvitationApplies (
     `PASS: ${hcp} HCP permits ${accept ? 'accepting' : 'declining'} the ${invitation} invitation.` :
     `FAIL: ${invitation} ${accept ? 'acceptance' : 'decline'} does not qualify at ${hcp} HCP.`],
     callEvidence: { ntOvercallerRebid: { kind: 'invitation', treatment: accept ? 'accept' : 'decline',
-      advance, hcp, cutoff: invitationBorderlineHcp, invitation } },
+      advance, hcp, cutoff: invitationBorderlineHcp, invitation,
+      ...(sandwich ? { sandwich: true as const } : {}) } },
   };
 }
 
@@ -1514,12 +1515,32 @@ export function naturalOneNtOvercallerThreeMajorPublicMeaning (calls: Call[],
 export function naturalOneNtOvercallerSignoffApplies (
   _call: Call, context: RuleEvalContext, system: BiddingSystem): AppliesWhenResult {
   const advance = getNaturalOneNtOvercallAdvance(context);
-  const success = advance === '3NT' || advance === '6NT' || advance === '7NT' ||
-    (! system.jacobyTransfers && (advance === '2H' || advance === '2S')) ||
-    (! system.texasTransfers && (advance === '4H' || advance === '4S'));
+  const success = isNaturalOneNtOvercallerSignoff(advance, context, system);
   return { success, telemetryLines: [success ?
     `PASS: ${advance} is a natural signoff under these agreements.` :
     'FAIL: no matching natural signoff, or the call has an artificial meaning.'] };
+}
+
+/// Public replies have these meanings even when the actual overcaller lacks the required
+/// hand. Keep the existing direct interpretation unchanged; these are reviewed sandwich replies.
+export function naturalSandwichOneNtOvercallerPublicMeaning (calls: Call[],
+    context: AuctionEvalContext, system: BiddingSystem,
+    treatment: 'stayman' | '2NT' | 'minor' | 'signoff'): { calls: Call[] } {
+  if (context.stage !== 'sandwichOvercallerRebid') return { calls: [] };
+  const advance = getNaturalOneNtOvercallAdvance(context);
+  const matches = treatment === 'stayman' ? advance === '2C' :
+    treatment === '2NT' ? advance === '2NT' :
+    treatment === 'minor' ? advance === '3C' || advance === '3D' :
+    isNaturalOneNtOvercallerSignoff(advance, context, system);
+  return { calls: matches ? calls : [] };
+}
+
+function isNaturalOneNtOvercallerSignoff (advance: Call | null, context: AuctionEvalContext,
+    system: BiddingSystem): boolean {
+  return advance === '3NT' ||
+    (context.stage === 'overcallerRebid' && (advance === '6NT' || advance === '7NT')) ||
+    (!system.jacobyTransfers && (advance === '2H' || advance === '2S')) ||
+    (!system.texasTransfers && (advance === '4H' || advance === '4S'));
 }
 
 /// Gerber and forcing 5NT require further ace or slam responses outside the chosen depth.
@@ -1531,13 +1552,19 @@ export function naturalOneNtOvercallerSlamBoundaryApplies (
     'This artificial slam continuation is outside the modeled response family.' :
     'No unsupported ace inquiry or forcing 5NT response in this auction.'] };
 }
-/// Return advancer's first call after the uncontested natural 1NT overcall.
+/// Return advancer's first call when both opponents Pass after the natural direct or sandwich 1NT.
 function getNaturalOneNtOvercallAdvance (context: AuctionEvalContext): Call | null {
   const opening = getOpeningCallInfo(context.dealer, context.auction);
   const bid = opening === null ? null : parseSuitBid(opening.call);
-  if (context.stage !== 'overcallerRebid' || opening === null || bid === null ||
-      bid.level !== 1 || bid.strain === 'NT' ||
-      context.auction.length !== opening.index + 5 ||
+  if (opening === null || bid === null || bid.level !== 1 || bid.strain === 'NT') return null;
+  // The auction-context matcher establishes the public natural sandwich 1NT meaning.
+  if (context.stage === 'sandwichOvercallerRebid') {
+    const i = opening.index;
+    return context.auction.length === i + 7 && context.auction[i + 1] === 'Pass' &&
+      context.auction[i + 3] === '1NT' && context.auction[i + 4] === 'Pass' &&
+      context.auction[i + 6] === 'Pass' ? context.auction[i + 5] ?? null : null;
+  }
+  if (context.stage !== 'overcallerRebid' || context.auction.length !== opening.index + 5 ||
       context.auction[opening.index + 1] !== '1NT' ||
       context.auction[opening.index + 2] !== 'Pass' ||
       context.auction[opening.index + 4] !== 'Pass') {

@@ -333,6 +333,8 @@ export interface AuctionContext {
   // Advancer's systems-on calls after partner naturally overcalls a weak two with 2NT.
   // Matching requires the opening side's responder to pass.
   partnerNaturalTwoNtOverWeakTwo?: boolean;
+  // Selected quiet replies by a natural 1NT overcaller, direct or sandwich.
+  naturalOneNtOvercallerRebid?: boolean;
   // auction is an exact compact partnership call sequence; every listed call must match literally.
   auction?: Call[];
   // description is optional author-facing context and is not evaluator input.
@@ -1088,6 +1090,8 @@ export interface CallEvidence {
     hcp: number;
     cutoff?: number;
     invitation?: '2NT' | '4NT';
+    // The sandwich overcall promises the fixed 16–18 HCP range.
+    sandwich?: true;
     minor?: Suit;
     topHonor?: boolean;
     major?: Suit;

@@ -1530,6 +1530,46 @@ applicable range rather than the unrelated opening setting. These selected point
 cutoffs are ordinary teaching ranges; working honors, shape and tricks matter in
 practice. No change to stage routing or DONT.
 
+### Rebidding after a natural sandwich 1NT overcall
+
+West's physical +7 rebid uses the following selected replies after a reviewed natural
+sandwich 1NT, North's actual Pass, East's advance and South's actual Pass. The original
+16–18 HCP promise is independent of the opening range and DONT.
+
+| East's advance | West's selected reply |
+| --- | --- |
+| Stayman 2C | 2D with neither four-card major, 2H with four or more hearts (including both majors), otherwise 2S |
+| Jacoby 2D/2H | Compulsory 2H/2S; no superaccept |
+| Natural 2NT | Pass with 16, either Pass or 3NT with 17, 3NT with 18 HCP |
+| Natural 3C/3D invitation | 3NT with a fitting A/K/Q; otherwise Pass |
+| Natural 3H/3S with Jacoby off | 3NT with doubleton support, 4M with 3+ support |
+| Texas 4D/4H | Compulsory 4H/4S, actual game placement |
+| Natural 3NT or natural 2M/4M signoff with corresponding transfers off | Pass |
+
+The 17-HCP invitation alternatives are independent qualifying calls, not a fallback
+Pass. Natural minor invitations are nonforcing. Stayman and Jacoby requests force
+one round; a reply fulfills that obligation without placing the contract. Further
+advancer decisions after Stayman or Jacoby are beyond the modeled stages. Natural
+3M with Jacoby off and Texas requests force game; the actual natural game or
+conventional Texas completion satisfies that commitment. No general +8 onward
+continuation, competitive NT convention, quantitative slam reply or specialized slam
+continuation is taught here. Further opposing action or unsupported advances reach a
+scope boundary, not an automatic Pass.
+
+`naturalOneNtOvercallerRebid` matches selected shared Stayman, Jacoby, Texas and
+minor-invitation replies. The direct branch retains its original diagnostic membership;
+its quiet refiners still reject interrupted auctions. The sandwich branch requires
+public `ntOvercall` classification and both actual intervening Passes. The shared
+`getNaturalOneNtOvercallAdvance` then reads the opening-relative physical +3 (direct)
+or +5 (sandwich) advance, not a compact auction. Separate sandwich 2NT invitation,
+natural three-major game and signoff declarations reuse the existing calculations
+while avoiding direct-specific range and slam treatments. Public reply derivations
+for the selected sandwich meanings use only the auction and agreements; the previously
+unreviewed direct Stayman/invitation meanings remain unchanged. The fixed-range
+invitation evidence supplies the actual 16–18 HCP promise to both positive and rejected
+explanations, not the unrelated 1NT opening setting. Existing historical force machinery
+and the `gamePlacement` category handle completion without a separate force ledger.
+
 ## Responder after an opponent's natural suit overcall
 
 For one-level suit openings, `AuctionContext.interference` classifies the first opponent's
