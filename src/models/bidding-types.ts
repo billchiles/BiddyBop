@@ -513,6 +513,21 @@ export interface CallEvidence {
   )[];
   suppressedBy?: Call;
 
+  // Contract placement after partner has described a balanced natural NT hand.
+  // Public stopper promises are distinct from the acting hand's own holdings.
+  ntProtection?: {
+    excludedSuit: Suit | null;
+    holdings: { suit: Suit; length: number; ownStopper: boolean; partnerStopper: boolean;
+      partialQueen: boolean }[];
+    passed: boolean;
+  };
+  // Opener's two alternative paths to accepting a natural 2NT invitation.
+  openerNtInvitation?: {
+    ordinaryShapeRequired: boolean; ordinaryShape: boolean; noVoid: boolean;
+    longMinorAllowed: boolean; longMinor: boolean; openingSuit: Suit;
+    openingLength: number; solid: boolean; ordinary: boolean;
+  };
+
   // Game placement after a natural minor raise; the two NT paths are alternatives.
   minorRaisePlacement?: {
     kind: 'notrump'; suit: 'C' | 'D'; minorLength: number; solid: boolean;

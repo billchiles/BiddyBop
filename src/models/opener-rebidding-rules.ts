@@ -30,7 +30,7 @@ import {
   openerSupportCuebidScopeBoundaryApplies,
   openerSimpleRaiseContinuedCompetitionScopeBoundaryApplies,
   openerWeakAfterDoublePassApplies, openerWeakAfterDoubleBoundaryApplies,
-  openerCompetitiveNaturalNtPassApplies,
+  openerCompetitiveNaturalNtPassApplies, openerNaturalTwoNtAcceptanceApplies,
   openerPreemptNewSuitRepeatApplies, openerPreemptRaisePassApplies,
   openerSecondSuitApplies, openerReverseApplies, openerSuitThreeNtQuantitativeApplies,
   openerDisplacedMinorRepeatApplies, openerSandwichNtApplies, openerSandwichStrengthApplies,
@@ -1387,8 +1387,8 @@ export const OpenerRebidRules: BidRule[] = [
       responderCall: { kind: 'notrump', level: 2 } },
     calls: ['3NT'], callCategory: ['signoff', 'natural'],
     deriveCallPublicMeaning: declaredCallsPublicMeaning,
-    appliesWhen: (_call, context) => openerSandwichNaturalNtApplies(context, 13, 21, 'hcp', 'balancedOrSemiBalanced'),
-    meaning: 'Natural game acceptance with 13–21 HCP, suitable NT shape and a basic opposing-suit stopper.',
+    appliesWhen: (_call, context) => openerNaturalTwoNtAcceptanceApplies(context, 'sandwich'),
+    meaning: 'Natural game acceptance with 13–21 HCP, suitable NT shape, outside protection and a basic opposing-suit stopper.',
   },
   //
   {
@@ -2346,8 +2346,9 @@ export const OpenerRebidRules: BidRule[] = [
     },
     calls: ['3NT'],
     callCategory: ['signoff', 'natural'],
-    appliesWhen: { hcp: { min: 14, max: 18 } },
-    meaning: 'Fourteen or more HCP reaches normal game strength opposite responder\'s 11-12 HCP.',
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: (_call, context) => openerNaturalTwoNtAcceptanceApplies(context, 'direct'),
+    meaning: 'Accept with game values and sufficient NT protection, including responder\'s promised stopper.',
   },
   {
     id: 'opener-rebid-scope-boundary-after-overcall-natural-2nt',
@@ -2357,11 +2358,11 @@ export const OpenerRebidRules: BidRule[] = [
       stage: 'openerRebid', sandwichInterference: 'none', openerLevel: 1, openerStrain: 'suit',
       interference: 'suitOvercall', responderCall: { kind: 'notrump', level: 2 },
     },
-    meaning: 'A 19-21 HCP opener opposite 11-12 HCP has more than an ordinary game decision.',
+    meaning: 'No selected game acceptance or minimum decline fits this hand and auction.',
     guidance: [
-      'Game is secure, but deciding whether to explore slam or choose a suit contract depends on ' +
-      'shape, controls, fit, and working honors.  This competitive family stops rather than add a ' +
-      'low-value slam tree.',
+      'Combined strength can justify investigating game without establishing the appropriate ' +
+      'contract.  Choosing a strain or exploring slam may require additional shape, controls, ' +
+      'fit and working-honor judgment.',
     ],
   },
   {
@@ -4570,8 +4571,8 @@ export const OpenerRebidRules: BidRule[] = [
     callCategory: ['signoff'],
     appliesWhen: { hcp: { min: 12, max: 13 } },
     meaning: 'Decline responder\'s natural game invitation and play 2NT with a minimum opener.',
-    guidance: ['With 12 HCP, Pass.  A 13-HCP hand is a judgment case, so both Pass and 3NT remain ' +
-               'available in the trainer.'],
+    guidance: ['With 12 HCP, Pass.  At 13 HCP, 3NT is also possible if the NT requirements qualify.  ' +
+               'Pass does not establish that every suit is stopped.'],
   },
   //
   {
@@ -4584,18 +4585,27 @@ export const OpenerRebidRules: BidRule[] = [
     },
     calls: ['3NT'],
     callCategory: ['signoff', 'natural'],
-    appliesWhen: { hcp: { min: 13, max: 21 } },
-    meaning: 'Accept responder\'s natural game invitation and bid 3NT.',
-    guidance: ['With 14+ HCP, accept the 11-12 HCP invitation.  With 13 HCP, hand texture, working ' +
-               'honors, and likely sources of tricks make acceptance a judgment call.',
-               'Outside-suit weakness can make notrump less attractive, but this uncontested rule ' +
-               'does not require opener personally to hold a full stopper in every outside suit.',
-               'For human judgment, a conservative full stopper is A, Kx or longer, or Qxx or ' +
-               'longer.  Partial holdings such as Qx or Jxx, or holdings whose effectiveness ' +
-               'depends on which hand declares and who leads the suit, may still be adequate in ' +
-               'practice as a judgment call.',
-               'More detailed shape-showing continuations after 1m-2NT are partnership treatment ' +
-               'and are not executable in this natural invitation model.'],
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: (_call, context) => openerNaturalTwoNtAcceptanceApplies(context, 'quiet'),
+    meaning: 'Accept responder\'s natural game invitation with sufficient values and suitable NT protection.',
+    guidance: ['At 13 HCP, Pass and 3NT may both qualify; hand texture and working honors matter.',
+               'Responder promises balance, not specific outside stoppers.  The selected ordinary ' +
+               'treatment permits one unstopped suit of three or more cards or Qx, a partial stopper.',
+               'A protected seven-card AKQJ-headed minor is a narrow exception to the ordinary ' +
+               'shape requirement.  Other long-suit trick sources and entries require judgment.'],
+  },
+  //
+  {
+    id: 'opener-rebid-boundary-after-minor-2nt',
+    kind: 'scopeBoundary',
+    title: 'Game-placement judgment after a natural minor 2NT invitation',
+    auctionContext: { stage: 'openerRebid', interference: 'none', sandwichInterference: 'none',
+      openerLevel: 1, openerStrain: 'minor', responderCall: { kind: 'notrump', level: 2 } },
+    scopeBoundaryWhen: (context) => ({ success: context.handFacts.hcp >= 13,
+      telemetryLines: ['Game interest after a natural 2NT invitation needs strain judgment.'] }),
+    meaning: 'Game values do not by themselves establish a suitable notrump contract.',
+    guidance: ['Long-suit tricks, transportation and unpromised outside honors may justify 3NT ' +
+      'or another contract.  Further shape-showing continuations are outside this treatment.'],
   },
   //
   //// Major opening -- Jacoby 2NT raise

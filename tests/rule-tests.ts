@@ -124,6 +124,7 @@ function runAllRuleTests (): void {
     runMixedRebidRegressionTests,
     runResponderAfterMinorJumpRepeatTests,
     runMinorRaisePlacementTests,
+    runOpenerNaturalTwoNtAcceptanceTests,
     runOpenerPassAfterPreemptRaiseTests,
     runStrongOpenerAfterMajorSimpleRaiseTests,
     runStrongTwoCFourFourFourOneBoundaryTests,
@@ -1383,7 +1384,7 @@ function runSandwichRemainingOpenerTests (): number {
       settings: { twoLevelNewSuitResponse: 'twoOverOne' } },
     { entry: '1H Pass 2C 3D', north: { S: 'KJ87', H: 'KQT97', D: 'K9', C: '86' }, call: 'Pass', qualifies: false,
       settings: { twoLevelNewSuitResponse: 'twoOverOne' }, boundary: true },
-    { entry: '1C Pass 2NT 3S', north: { S: 'K65', H: 'Q98', D: '86', C: 'AKJ94' }, call: '3NT', qualifies: true },
+    { entry: '1C Pass 2NT 3S', north: { S: 'K65', H: 'Q98', D: 'K6', C: 'AJT94' }, call: '3NT', qualifies: true },
     { entry: '1C Pass 2NT 3S', north: { S: 'K65', H: 'Q98', D: '86', C: 'AKT94' }, call: 'Pass', qualifies: true },
     { entry: '1C Pass 2NT 3S', north: { S: '765', H: 'AQ8', D: '86', C: 'AKQ94' }, call: '3NT', qualifies: false, boundary: true },
   ];
@@ -7890,7 +7891,7 @@ function runCompetitiveOpenerRebidBoundaryTests (): number {
   const light = { S: 'Q72', H: 'AKJ84', D: 'J53', C: '82' };
   const lightSix = { S: 'Q7', H: 'AKJ842', D: '853', C: '82' };
   const normalThirteen = { S: 'Q72', H: 'AKJ84', D: 'K53', C: '82' };
-  const normalFourteen = { S: 'Q72', H: 'AKJ84', D: 'K53', C: 'J2' };
+  const normalFourteen = { S: 'J72', H: 'AKJ84', D: 'K53', C: 'Q2' };
   const inviteEighteen = { S: 'A7', H: 'AKJ84', D: 'KQ3', C: 'J82' };
   const gameTwenty = { S: 'A7', H: 'AKQJ84', D: 'K53', C: 'K2' };
   const gameSeventeen = { S: 'A72', H: 'AKJ84', D: 'K53', C: 'Q2' };
@@ -12983,6 +12984,75 @@ function runMinorRaisePlacementTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Minor-raise game placement: ${cases.length * 4} checks (shape, stoppers, solid suit, fit, interference and private-hand isolation).`);
+  return failures;
+}
+
+//// Opener acceptance of natural 2NT invitations
+
+/// Isolate current-hand suitability, promised stoppers, and historical call meanings.
+function runOpenerNaturalTwoNtAcceptanceTests (): number {
+  const source = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = (['N', 'E', 'S', 'W'] as const).flatMap((seat) => source.deal[seat].cards);
+  const quiet: Call[] = ['1C', 'Pass', '2NT', 'Pass'];
+  const direct: Call[] = ['1D', '1H', '2NT', 'Pass'];
+  const sandwich: Call[] = ['1C', 'Pass', '2NT', '3S'];
+  const cases: { hand: Record<Suit, string>; auction: Call[]; accepts: boolean;
+    promised: Suit[]; excluded: Suit | null; boundary?: boolean; longMinor?: boolean }[] = [
+    { hand: { S: 'K97', H: '', D: 'AJT65', C: 'AQ654' }, auction: ['1D', 'Pass', '2NT', 'Pass'], accepts: false, promised: [], excluded: 'D', boundary: true },
+    { hand: { S: 'AK3', H: 'Q7', D: 'A9', C: 'QJ9864' }, auction: quiet, accepts: true, promised: [], excluded: 'C' },
+    { hand: { S: 'AK3', H: 'J7', D: 'A9', C: 'QJ9864' }, auction: quiet, accepts: false, promised: [], excluded: 'C', boundary: true },
+    { hand: { S: 'AQJ', H: 'AK84', D: '862', C: '753' }, auction: quiet, accepts: false, promised: [], excluded: null, boundary: true },
+    { hand: { S: 'A', H: 'K7', D: 'Q82', C: 'AKQJ864' }, auction: quiet, accepts: true, promised: [], excluded: 'C', longMinor: true },
+    { hand: { S: 'A', H: 'K7', D: 'Q82', C: 'AKJ9864' }, auction: quiet, accepts: false, promised: [], excluded: 'C', boundary: true },
+    { hand: { S: 'KJ5', H: '2', D: 'AQJ965', C: 'K73' }, auction: direct, accepts: true, promised: ['H'], excluded: 'D' },
+    { hand: { S: '2', H: 'KJ5', D: 'AQJ965', C: 'K73' }, auction: direct, accepts: false, promised: ['H'], excluded: 'D', boundary: true },
+    { hand: { S: 'KJ5', H: '', D: 'AQJ965', C: 'K873' }, auction: direct, accepts: true, promised: ['H'], excluded: 'D' },
+    { hand: { S: '', H: 'KJ5', D: 'AQJ965', C: 'K873' }, auction: direct, accepts: false, promised: ['H'], excluded: 'D', boundary: true },
+    { hand: { S: 'K65', H: 'QT8', D: 'K6', C: 'AQ964' }, auction: sandwich, accepts: true, promised: [], excluded: 'C' },
+    { hand: { S: '765', H: 'AQ8', D: 'K6', C: 'AKQ94' }, auction: sandwich, accepts: false, promised: [], excluded: 'C', boundary: true },
+  ];
+  let failures = 0;
+  for (const test of cases) for (const prefix of [[], ['Pass']] as Call[][]) {
+    const auction = [...prefix, ...test.auction];
+    const cards = deck.filter((card) => test.hand[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !test.hand[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid NT acceptance test hand');
+    const seat = getNextSeat('N', auction);
+    let previousEvidence: string | undefined;
+    for (const reverse of [false, true]) {
+      const rest = reverse ? remaining.slice().reverse() : remaining;
+      const deal = {} as Board['deal'];
+      let offset = 0;
+      for (const player of ['N', 'E', 'S', 'W'] as const) {
+        if (player === seat) deal[player] = { cards };
+        else { deal[player] = { cards: rest.slice(offset, offset + 13) }; offset += 13; }
+      }
+      const board: Board = { dealer: 'N', deal };
+      const system = defaultBiddingSystem;
+      const result = evaluateUserCall('3NT', board, auction, system);
+      const candidate = result.ruleDiagnostics.flatMap((entry) => entry.candidates).find((item) =>
+        item.call === '3NT' && item.callEvidence?.openerNtInvitation !== undefined);
+      const protection = candidate?.callEvidence?.ntProtection;
+      const evidence = JSON.stringify(candidate?.callEvidence);
+      const meaning = getCallPublicMeaning('3NT', makeAuctionPublicContext('N', auction, system), system);
+      const finalAuction: Call[] = [...auction, '3NT', 'Pass', 'Pass', 'Pass'];
+      const status = getBiddingTurnStatus(board, auction, system);
+      if (candidate?.ruleApplies !== test.accepts || protection === undefined ||
+          protection.excludedSuit !== test.excluded ||
+          JSON.stringify(protection.holdings.filter((holding) => holding.partnerStopper).map((holding) => holding.suit)) !== JSON.stringify(test.promised) ||
+          (test.longMinor === true && candidate.callEvidence?.openerNtInvitation?.longMinor !== true) ||
+          (test.boundary === true && status.kind !== 'scopeBoundary') ||
+          (previousEvidence !== undefined && evidence !== previousEvidence) ||
+          meaning.status !== 'known' || !meaning.categories.includes('natural') || !meaning.categories.includes('signoff') ||
+          getUnmodeledContinuationForce('N', [...auction, '3NT'], system) !== null ||
+          !auctionIsComplete(finalAuction) || getUnfulfilledForceAtAuctionEnd('N', finalAuction, system) !== null) {
+        failures++;
+        console.error(`FAIL NT acceptance: ${auction.join(' ')} ${JSON.stringify(test.hand)} (${status.kind}).`);
+      }
+      previousEvidence = evidence;
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Opener natural 2NT acceptance: ${cases.length * 4} checks (protection, public promises, evidence, force and ending).`);
   return failures;
 }
 
