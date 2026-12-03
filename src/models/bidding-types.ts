@@ -1089,6 +1089,11 @@ export interface CallEvidence {
     usefulHelp: boolean;
     fitFound: boolean;
     success: boolean;
+    // Additional shape checks for the 2NT Stayman and Jacoby 3NT decisions.
+    noVoid?: boolean;
+    noFiveCardMajor?: boolean;
+    balancedOrSemiBalanced?: boolean;
+    noOtherFour?: boolean;
   };
 
   // Overcaller and takeout Doubler rebids
