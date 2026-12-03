@@ -371,7 +371,7 @@ condition inside each rule or refiner.
 | Natural notrump and major signoffs | `nt-1nt` and `nt-2nt`, 3NT, natural 4M with Texas off, 6NT, and weak 2H with Jacoby off | Opener passes responder's selected natural signoff. In contrast, when Texas is enabled after 1NT-4H, opener must bid 4S, not Pass. |
 | Natural 2NT opening shapes and strengths | `response-2nt-opening` and `nt-2nt`, all 2NT-response deals | Every new response deal asserts the ordinary balanced 20-21 HCP opening; the selected openers include 20-HCP 4-3-3-3 and 5-3-3-2 hands and a 21-HCP 4-4-3-2 hand. Selected deals eliminate fallback convenient-minor openings. |
 | No-convention natural minors after 2NT | `nt-2nt`, natural 3C and 3D deals | With 10+ HCP, an unbalanced 5+ minor, and no preferred major route, 3C is natural/game-forcing when Stayman is off and 3D is natural/game-forcing when Jacoby transfers are off. The natural minor suppresses the generic 3NT fallback; opener returns to 3NT as the basic continuation. |
-| Pass versus 3NT after 2NT | `response-2nt-opening` and `nt-2nt`, 3- and 4-HCP hands plus no-convention unbalanced six-club hand | Pass qualifies with 0-3 HCP regardless of shape; with 4-10 HCP, 3NT is the ordinary fallback when no better suit response applies, including an unbalanced no-convention hand. This treatment is not forced into the 25-combined-HCP guideline. |
+| Pass versus 3NT after 2NT | `response-2nt-opening` and `nt-2nt`, 3- and 4-HCP hands plus no-convention unbalanced six-club hand | Pass qualifies with 0-3 HCP regardless of shape; with 4-10 HCP and no void, 3NT is the ordinary fallback when no better suit response applies, including an unbalanced no-convention hand. This treatment is not forced into the 25-combined-HCP guideline. |
 | Weak major transfers versus Pass | `response-2nt-opening` and `nt-2nt`, paired zero-HCP six-heart hands and the two-HCP five-spade hand | With Jacoby on, weak major transfers displace Pass; with Jacoby and Texas off, the identical zero-HCP six-heart hand may Pass. |
 | Stayman preference after 2NT | `response-2nt-opening` and `nt-2nt`, 4-HCP four-heart and 7-HCP six-heart/four-spade hands | 3C Stayman qualifies with a four-card major; six hearts with four spades use Stayman rather than the heart transfer. |
 | Two five-card majors after 2NT | `response-2nt-opening`, 3- and 4-HCP 5-5 major hands | At 3 HCP, both 3D and 3H transfers remain available; at 4 HCP, 3D remains and 3H is eliminated. |
@@ -457,3 +457,13 @@ suit from two, an actual new opposing suit from a negative Double, and an unbala
 suit-overcaller acceptance.  Evidence, scope boundaries, public interpretations and ending
 behavior are checked without reading partner's private hand.  All existing practice auctions
 and qualifying alternatives remain unchanged.
+
+Natural 2NT game-placement checks distinguish an unbalanced nonvoid 3NT fallback from
+void hands that require judgment, including weak Pass and preferred Stayman, Jacoby,
+Texas and natural minor routes. The 18 synthetic hands are evaluated with and without
+an initial Pass and with redistribution of the other hands (72 checks). The tests cover
+unresolved five-card majors and voids after Stayman, five-card-major 5-4-2-2 choice of
+games after a 2NT transfer, and the unchanged balanced requirement after 1NT. Stored
+shape evidence, explanation delivery, public meaning, scope and auction endings are
+checked even for privately rejected 3NT. Two existing Stayman practice auctions continue
+through 3NT, and a complete semi-balanced transfer exercise uses the existing NT topic.
