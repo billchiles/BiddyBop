@@ -30,7 +30,7 @@ import {
   openerSupportCuebidScopeBoundaryApplies,
   openerSimpleRaiseContinuedCompetitionScopeBoundaryApplies,
   openerWeakAfterDoublePassApplies, openerWeakAfterDoubleBoundaryApplies,
-  openerCompetitiveNaturalNtPassApplies, openerNaturalTwoNtAcceptanceApplies,
+  openerCompetitiveNaturalNtPassApplies, openerNaturalTwoNtAcceptanceApplies, openerNaturalOneNtGameApplies,
   openerPreemptNewSuitRepeatApplies, openerPreemptRaisePassApplies,
   openerSecondSuitApplies, openerReverseApplies, openerSuitThreeNtQuantitativeApplies,
   openerDisplacedMinorRepeatApplies, openerSandwichNtApplies, openerSandwichStrengthApplies,
@@ -1101,8 +1101,8 @@ export const OpenerRebidRules: BidRule[] = [
       sandwichInterference: 'suitOvercall', openerStrain: 'minor' },
     calls: ['3NT'], callCategory: ['signoff', 'natural'],
     deriveCallPublicMeaning: declaredCallsPublicMeaning,
-    appliesWhen: (_call, context) => openerSandwichNaturalNtApplies(context, 20, 21, 'hcp', 'semiBalancedOnly'),
-    meaning: 'Natural game placement with 20–21 HCP, semi-balanced shape and a basic opposing-suit stopper.',
+    appliesWhen: (_call, context) => openerNaturalOneNtGameApplies(context, 'sandwich'),
+    meaning: 'Natural game placement with 20–21 HCP, semi-balanced shape, selected suit protection and a basic stopper in the later opposing suit.',
   },
   //
   {
@@ -2300,9 +2300,9 @@ export const OpenerRebidRules: BidRule[] = [
     },
     calls: ['3NT'],
     callCategory: ['signoff', 'natural'],
-    appliesWhen: { hcp: { min: 20, max: 21 },
-                   shape: { balanced: false, balancedOrSemiBalanced: true } },
-    meaning: 'Responder\'s minimum still supplies game values opposite a 20-21 HCP semi-balanced hand.',
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: (_call, context) => openerNaturalOneNtGameApplies(context, 'direct'),
+    meaning: 'Natural game placement with 20–21 HCP, semi-balanced shape and selected partnership protection, including responder’s promised stopper.',
   },
   {
     id: 'opener-rebid-scope-boundary-after-overcall-natural-1nt',
@@ -2316,7 +2316,7 @@ export const OpenerRebidRules: BidRule[] = [
              'selected deterministic continuation in this treatment.',
     guidance: [
       'A second suit, another opening-suit rebid, or a notrump continuation may be right depending ' +
-      'on opener\'s exact shape and playing strength.  The trainer stops rather than force the ' +
+      'on opener\'s exact shape, playing strength and suit protection. The trainer stops rather than force the ' +
       'uncontested 1NT-response structure onto this competitive auction.',
     ],
   },
@@ -2976,9 +2976,9 @@ export const OpenerRebidRules: BidRule[] = [
     },
     calls: ['3NT'],
     callCategory: ['signoff', 'natural'],
-    appliesWhen: { hcp: { min: 20, max: 21 },
-                   shape: { balanced: false, balancedOrSemiBalanced: true } },
-    meaning: 'Show 20-21 HCP with a 5-4-2-2 or 6-3-2-2 hand that did not open 2NT.',
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: (_call, context) => openerNaturalOneNtGameApplies(context, 'quiet'),
+    meaning: 'Natural game placement with 20–21 HCP, semi-balanced (not strictly balanced) shape and selected suit protection.',
   },
   //
   {
@@ -3000,6 +3000,24 @@ export const OpenerRebidRules: BidRule[] = [
     },
     appliesWhen: { totalPoints: { min: 19, max: 21 }, suitLengths: [{ min: 7 }] },
     meaning: 'Bid game with maximum values and a good seven-card or longer opening minor.',
+  },
+  //
+  {
+    id: 'opener-rebid-boundary-after-minor-1nt-strong-nt',
+    kind: 'scopeBoundary',
+    title: 'Strong semi-balanced opener needs game-strain judgment',
+    auctionContext: {
+      stage: 'openerRebid', sandwichInterference: 'none', openerLevel: 1, openerStrain: 'minor',
+      responderCall: { kind: 'notrump', level: 1 },
+    },
+    scopeBoundaryWhen: (context) => ({
+      success: context.handFacts.hcp >= 20 && context.handFacts.hcp <= 21 &&
+        context.handFacts.balancedOrSemiBalanced && !context.handFacts.balanced,
+      telemetryLines: ['Check the strong semi-balanced game-placement range.'],
+    }),
+    meaning: 'Game values do not alone establish the appropriate strain.',
+    guidance: ['Further minor-suit description or stopper investigation may be appropriate. ' +
+               'The trainer does not invent a forcing rebid or recommend Pass.'],
   },
   //
   //// Minor opening -- After a one-level new-suit response
