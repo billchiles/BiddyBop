@@ -125,6 +125,7 @@ function runAllRuleTests (): void {
     runResponderAfterMinorJumpRepeatTests,
     runMinorRaisePlacementTests,
     runOpenerNaturalTwoNtAcceptanceTests,
+    runDefensiveNtProtectionTests,
     runOpenerPassAfterPreemptRaiseTests,
     runStrongOpenerAfterMajorSimpleRaiseTests,
     runStrongTwoCFourFourFourOneBoundaryTests,
@@ -13053,6 +13054,149 @@ function runOpenerNaturalTwoNtAcceptanceTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Opener natural 2NT acceptance: ${cases.length * 4} checks (protection, public promises, evidence, force and ending).`);
+  return failures;
+}
+
+//// Defensive natural NT continuations after a natural NT advance
+
+/// Synthetic histories isolate the acting hand. The public advance, not partner's
+/// hidden cards, supplies the stopper promises; earlier hands need not qualify.
+function runDefensiveNtProtectionTests (): number {
+  const source = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = (['N', 'E', 'S', 'W'] as const).flatMap((seat) => source.deal[seat].cards);
+  const cases: { ruleId: string; hand: Record<Suit, string>; auction: Call[]; call: Call;
+    qualifies: boolean; promised: Suit[]; excluded: Suit | null }[] = [
+    { ruleId: 'overcaller-rebid-nt-invite',
+      hand: { S: 'AQJ86', H: 'K72', D: '8', C: 'KQ64' },
+      auction: ['1D', '1S', 'Pass', '1NT', 'Pass'], call: '2NT', qualifies: true,
+      promised: ['D'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-nt-invite',
+      hand: { S: 'AQJ86', H: '8', D: 'K72', C: 'KQ64' },
+      auction: ['1D', '1S', 'Pass', '1NT', 'Pass'], call: '2NT', qualifies: false,
+      promised: ['D'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-nt-game',
+      hand: { S: 'AQJ86', H: 'K72', D: '8', C: 'KQ64' },
+      auction: ['1D', '1S', 'Pass', '2NT', 'Pass'], call: '3NT', qualifies: true,
+      promised: ['D'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-nt-game',
+      hand: { S: 'AQJ86', H: '8', D: 'K72', C: 'KQ64' },
+      auction: ['1D', '1S', 'Pass', '2NT', 'Pass'], call: '3NT', qualifies: false,
+      promised: ['D'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-nt-game',
+      hand: { S: 'AKQJ86', H: 'KQ7', D: '98', C: 'Q7' },
+      auction: ['1D', '1S', 'Pass', '2NT', 'Pass'], call: '3NT', qualifies: true,
+      promised: ['D'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-nt-game',
+      hand: { S: 'AKQJ86', H: 'KQ7', D: '98', C: 'J7' },
+      auction: ['1D', '1S', 'Pass', '2NT', 'Pass'], call: '3NT', qualifies: false,
+      promised: ['D'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-nt-game',
+      hand: { S: 'AKQJ8', H: '874', D: 'AK', C: '963' },
+      auction: ['1D', '1S', 'Pass', '1NT', 'Pass'], call: '3NT', qualifies: false,
+      promised: ['D'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-contested-suit-nt-invite',
+      hand: { S: 'KJ8', H: '', D: 'AKQJ86', C: 'J974' },
+      auction: ['1C', '1D', '1H', '1NT', 'Pass'], call: '2NT', qualifies: true,
+      promised: ['C', 'H'], excluded: 'D' },
+    { ruleId: 'overcaller-rebid-contested-suit-nt-invite',
+      hand: { S: 'KJ8', H: '', D: 'AKQJ86', C: 'J974' },
+      auction: ['1C', '1D', 'Double', '1NT', 'Pass'], call: '2NT', qualifies: false,
+      promised: ['C'], excluded: 'D' },
+    { ruleId: 'overcaller-rebid-contested-suit-nt-game',
+      hand: { S: 'KJ8', H: '', D: 'AKQJ86', C: 'J974' },
+      auction: ['1C', '1D', '1H', '2NT', 'Pass'], call: '3NT', qualifies: true,
+      promised: ['C', 'H'], excluded: 'D' },
+    { ruleId: 'overcaller-rebid-contested-suit-nt-game',
+      hand: { S: 'KJ8', H: '', D: 'AKQJ86', C: 'J974' },
+      auction: ['1C', '1D', 'Double', '2NT', 'Pass'], call: '3NT', qualifies: false,
+      promised: ['C'], excluded: 'D' },
+    { ruleId: 'overcaller-rebid-takeout-nt-invite',
+      hand: { S: 'AQJ65', H: '', D: 'K864', C: 'KQJ8' },
+      auction: ['1H', 'Double', 'Pass', '1NT', 'Pass'], call: '2NT', qualifies: true,
+      promised: ['H'], excluded: null },
+    { ruleId: 'overcaller-rebid-takeout-nt-game',
+      hand: { S: 'AQJ65', H: '', D: 'K864', C: 'KQJ8' },
+      auction: ['1H', 'Double', 'Pass', '2NT', 'Pass'], call: '3NT', qualifies: true,
+      promised: ['H'], excluded: null },
+    { ruleId: 'overcaller-rebid-takeout-nt-game',
+      hand: { S: 'AQJ65', H: 'KQJ8', D: 'AK84', C: '' },
+      auction: ['1H', 'Double', 'Pass', '1NT', 'Pass'], call: '3NT', qualifies: false,
+      promised: ['H'], excluded: null },
+    { ruleId: 'overcaller-rebid-weak-two-double-nt-game',
+      hand: { S: 'AQJ65', H: '', D: 'K864', C: 'KQJ8' },
+      auction: ['2H', 'Double', 'Pass', '2NT', 'Pass'], call: '3NT', qualifies: true,
+      promised: ['H'], excluded: null },
+    { ruleId: 'overcaller-rebid-weak-two-double-nt-game',
+      hand: { S: 'AQJ65', H: 'KQJ8', D: 'AK84', C: '' },
+      auction: ['2H', 'Double', 'Pass', '2NT', 'Pass'], call: '3NT', qualifies: false,
+      promised: ['H'], excluded: null },
+    { ruleId: 'overcaller-rebid-weak-two-suit-nt-game',
+      hand: { S: 'AQJ876', H: '', D: 'K72', C: 'KQ64' },
+      auction: ['2H', '2S', 'Pass', '2NT', 'Pass'], call: '3NT', qualifies: true,
+      promised: ['H'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-weak-two-suit-nt-game',
+      hand: { S: 'AQJ876', H: 'K72', D: '', C: 'KQ64' },
+      auction: ['2H', '2S', 'Pass', '2NT', 'Pass'], call: '3NT', qualifies: false,
+      promised: ['H'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-sandwich-invite-nt',
+      hand: { S: 'AKQJ97', H: '9743', D: 'AJ', C: '4' },
+      auction: ['1C', 'Pass', '1H', '1S', 'Pass', '1NT', 'Pass'], call: '2NT', qualifies: true,
+      promised: ['C', 'H'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-sandwich-invite-nt',
+      hand: { S: 'AKQJ97', H: 'AJ43', D: '7', C: '94' },
+      auction: ['1C', 'Pass', '1H', '1S', 'Pass', '1NT', 'Pass'], call: '2NT', qualifies: false,
+      promised: ['C', 'H'], excluded: 'S' },
+    { ruleId: 'overcaller-rebid-sandwich-invite-nt',
+      hand: { S: '2', H: 'AKQJ97', D: 'A974', C: 'J8' },
+      auction: ['1C', 'Pass', '1D', '1H', '1S', '1NT', 'Pass'], call: '2NT', qualifies: true,
+      promised: ['C', 'D', 'S'], excluded: 'H' },
+  ];
+  let failures = 0;
+  for (const test of cases) for (const prefix of [[], ['Pass']] as Call[][]) {
+    const auction = [...prefix, ...test.auction];
+    const cards = deck.filter((card) => test.hand[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !test.hand[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid defensive NT test hand');
+    const seat = getNextSeat('N', auction);
+    let previousEvidence: string | undefined;
+    for (const reverse of [false, true]) {
+      const rest = reverse ? remaining.slice().reverse() : remaining;
+      const deal = {} as Board['deal'];
+      let offset = 0;
+      for (const player of ['N', 'E', 'S', 'W'] as const) {
+        if (player === seat) deal[player] = { cards };
+        else { deal[player] = { cards: rest.slice(offset, offset + 13) }; offset += 13; }
+      }
+      const board: Board = { dealer: 'N', deal };
+      const system = defaultBiddingSystem;
+      const result = evaluateUserCall(test.call, board, auction, system);
+      const candidate = result.ruleDiagnostics.find(({ rule }) => rule.id === test.ruleId)
+        ?.candidates.find((item) => item.call === test.call);
+      const protection = candidate?.callEvidence?.ntProtection;
+      const evidence = JSON.stringify(candidate?.callEvidence);
+      const meaning = getCallPublicMeaning(test.call, makeAuctionPublicContext('N', auction, system), system);
+      const status = getBiddingTurnStatus(board, auction, system);
+      const finalAuction: Call[] = [...auction, test.call, 'Pass', 'Pass', 'Pass'];
+      // Preserve the older direct public-meaning behavior; sandwich invitations are known.
+      const sandwich = test.ruleId === 'overcaller-rebid-sandwich-invite-nt';
+      const calls = getApplicableCandidateCalls(result).map((item) => item.call);
+      if (candidate?.ruleApplies !== test.qualifies || protection === undefined ||
+          protection.passed !== test.qualifies || protection.excludedSuit !== test.excluded ||
+          JSON.stringify(protection.holdings.filter((holding) => holding.partnerStopper)
+            .map((holding) => holding.suit).sort()) !== JSON.stringify([...test.promised].sort()) ||
+          (previousEvidence !== undefined && evidence !== previousEvidence) ||
+          status.kind !== (test.qualifies ? 'supported' : 'scopeBoundary') ||
+          calls.includes('Pass') || meaning.status !== (sandwich ? 'known' : 'unknown') ||
+          (meaning.status === 'known' && !meaning.categories.includes('invitational')) ||
+          getUnmodeledContinuationForce('N', [...auction, test.call], system) !== null ||
+          !auctionIsComplete(finalAuction) || getUnfulfilledForceAtAuctionEnd('N', finalAuction, system) !== null) {
+        failures++;
+        console.error(`FAIL defensive NT protection: ${test.ruleId}, ${auction.join(' ')}, ${JSON.stringify(test.hand)}.`);
+      }
+      previousEvidence = evidence;
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Defensive NT protection: ${cases.length * 4} checks across nine rules (public stoppers, qualification, evidence, scope and endings).`);
   return failures;
 }
 
