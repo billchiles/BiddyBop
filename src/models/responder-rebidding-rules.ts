@@ -280,7 +280,7 @@ export const ResponderRebidRules: BidRule[] = [
     agreement: { setting: 'stayman', value: true },
     calls: ['3NT'], callCategory: ['natural', 'signoff'],
     appliesWhen: (call, context, system) => responderNtConventionApplies(call, context, system, 'stayman2NtGameNt'),
-    meaning: 'No four-four major fit; choose 3NT with the ordinary 4–10 HCP game-response range.',
+    meaning: 'With 4–10 HCP, no major fit, no void and no five-card major to explore, choose 3NT.',
   },
   {
     id: 'responder-rebid-2nt-stayman-game-major',
@@ -306,6 +306,8 @@ export const ResponderRebidRules: BidRule[] = [
     guidance: ['With no matching major, consider a natural notrump invitation or game. With a ' +
                'matching four-card major, consider three of the major as an invitation after 1NT ' +
                'or four of the major to play with game values.',
+               'After 2NT, a void or an unresolved five-card-or-longer major calls for further ' +
+               'strain judgment when Stayman has not found a fit.',
                'Unusual distribution, alternative major-suit continuations, and slam ' +
                'investigation are outside these selected executable decisions.'],
   },
@@ -349,8 +351,10 @@ export const ResponderRebidRules: BidRule[] = [
     agreement: { setting: 'jacobyTransfers', value: true },
     calls: ['3NT'], callCategory: ['natural', 'signoff'],
     appliesWhen: (call, context, system) => responderNtConventionApplies(call, context, system, 'transferGameNt'),
-    meaning: 'With balanced game values and only five in the transferred major, offer 3NT.',
-    guidance: ['Opener can choose four of the major with three-card support.'],
+    meaning: 'With game values, suitable notrump shape and only five in the transferred major, offer 3NT.',
+    guidance: ['After 1NT, use balanced shape; after 2NT, balanced or semi-balanced shape ' +
+               'is sufficient. The other major must have fewer than four cards.',
+               'Opener can choose four of the major with three-card support.'],
   },
   {
     id: 'responder-rebid-nt-transfer-game-major-no-texas',
