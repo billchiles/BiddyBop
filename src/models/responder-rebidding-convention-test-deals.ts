@@ -93,6 +93,19 @@ export const RESPONDER_AFTER_NT_CONVENTIONS_TEST_DEALS: RuleTestDeal[] = [
     east: { S: '65', H: 'K876', D: 'Q74', C: 'AK93' },
     west: { S: 'QT9', H: 'Q53', D: 'AJ9', C: 'Q862' },
   },
+  {
+    description: 'After a 2NT Jacoby transfer to spades, five HCP and 5-4-2-2 shape with a four-card minor offer 3NT.',
+    practiceAuction: ['2NT', 'Pass', '3H', 'Pass', '3S', 'Pass', '3NT'],
+    requiredSystem: { jacobyTransfers: true },
+    north: { S: 'KQJ', H: 'AQ2', D: 'KJ4', C: 'A876' },
+    south: { S: 'T9854', H: '76', D: '52', C: 'KQT9' },
+    east: { S: 'A62', H: 'KT84', D: 'AT86', C: 'J4' },
+    west: { S: '73', H: 'J953', D: 'Q973', C: '532' },
+    expectedOpeningCalls: [{ call: '2NT', ruleIds: ['open-2nt-balanced-20-21'] }],
+    expectedResponseCalls: [{ call: '3H', ruleIds: ['respond-to-2nt-w/-transfer-to-spades'] }],
+    expectedOpenerRebidCalls: [{ call: '3S', ruleIds: ['opener-rebid-complete-jacoby-after-nt'] }],
+    expectedResponderRebidCalls: [{ call: '3NT', ruleIds: ['responder-rebid-nt-transfer-game-3nt'] }],
+  },
 ];
 
 //// Responder after a major game try
