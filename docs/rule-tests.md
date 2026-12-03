@@ -467,3 +467,11 @@ games after a 2NT transfer, and the unchanged balanced requirement after 1NT. St
 shape evidence, explanation delivery, public meaning, scope and auction endings are
 checked even for privately rejected 3NT. Two existing Stayman practice auctions continue
 through 3NT, and a complete semi-balanced transfer exercise uses the existing NT topic.
+
+Strong opener natural 1NT game-placement checks exercise the three selected 20–21 HCP
+semi-balanced 3NT rebids and preserve the four 18–19 HCP 2NT invitation rules. Seventeen
+synthetic hands with and without an initial Pass and redistribution of the other hands
+provide 68 checks of actual protection, public promises, Qx partial protection, later
+opposing stoppers, strength and shape, public meanings, boundaries and auction endings.
+A quiet reverse remains supported when 3NT lacks protection; the sandwich game-placement
+practice auction continues through three independently qualifying Passes.
