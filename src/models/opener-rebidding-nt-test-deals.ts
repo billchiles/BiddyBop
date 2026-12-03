@@ -748,8 +748,8 @@ export const OPENER_REBID_AFTER_2NT_OPENING_TEST_DEALS: RuleTestDeal[] = [
   },
   {
     description: '2NT-3C-3D: opener has no four-card major, so deny a major ' +
-                 'rather than show a three-card suit.',
-    practiceAuction: ['2NT', 'Pass', '3C', 'Pass', '3D'],
+                 'rather than show a three-card suit; responder then chooses 3NT.',
+    practiceAuction: ['2NT', 'Pass', '3C', 'Pass', '3D', 'Pass', '3NT'],
     requiredSystem: { stayman: true },
     expectedOpeningCalls: [
       { call: '2NT', ruleIds: ['open-2nt-balanced-20-21'] },
@@ -760,6 +760,9 @@ export const OPENER_REBID_AFTER_2NT_OPENING_TEST_DEALS: RuleTestDeal[] = [
     expectedOpenerRebidCalls: [
       { call: '3D', ruleIds: ['opener-rebid-deny-major-after-nt-stayman'] },
     ],
+    expectedResponderRebidCalls: [
+      { call: '3NT', ruleIds: ['responder-rebid-2nt-stayman-game-3nt'] },
+    ],
     rejectedOpenerRebidCalls: ['3H', '3S'],
     north: { S: 'AK3', H: 'AQ2', D: 'KJ4', C: 'QJ76' },
     south: { S: 'J86', H: 'T975', D: '752', C: 'K42' },
@@ -768,8 +771,8 @@ export const OPENER_REBID_AFTER_2NT_OPENING_TEST_DEALS: RuleTestDeal[] = [
   },
   {
     description: '2NT-3C-3S: opener has four spades but only three hearts; ' +
-                 'the Stayman response must show spades.',
-    practiceAuction: ['2NT', 'Pass', '3C', 'Pass', '3S'],
+                 'the Stayman response must show spades; responder then chooses 3NT.',
+    practiceAuction: ['2NT', 'Pass', '3C', 'Pass', '3S', 'Pass', '3NT'],
     requiredSystem: { stayman: true },
     expectedOpeningCalls: [
       { call: '2NT', ruleIds: ['open-2nt-balanced-20-21'] },
@@ -779,6 +782,9 @@ export const OPENER_REBID_AFTER_2NT_OPENING_TEST_DEALS: RuleTestDeal[] = [
     ],
     expectedOpenerRebidCalls: [
       { call: '3S', ruleIds: ['opener-rebid-show-spades-after-nt-stayman'] },
+    ],
+    expectedResponderRebidCalls: [
+      { call: '3NT', ruleIds: ['responder-rebid-2nt-stayman-game-3nt'] },
     ],
     rejectedOpenerRebidCalls: ['3D', '3H'],
     north: { S: 'AQ43', H: 'KQJ', D: 'AK83', C: 'Q9' },
