@@ -75,6 +75,26 @@ export function hasBasicSuitStopper (context: RuleEvalContext, suit: Suit): bool
 }
 
 
+/// Evaluate protection opposite a publicly balanced natural NT hand.  The caller
+/// supplies only stoppers promised before the current turn and any genuine long suit
+/// to exclude from the protection count.  Qx is partial protection, not a stopper.
+export function evaluateNtProtection (context: RuleEvalContext, partnerStoppers: Suit[],
+    longSuit: Suit | null): NonNullable<CallEvidence['ntProtection']> {
+  const excludedSuit = longSuit !== null && context.handFacts.lengths[longSuit] >= 5 ?
+    longSuit : null;
+  const holdings = SUITS.filter((suit) => suit !== excludedSuit).map((suit) => {
+    const length = context.handFacts.lengths[suit];
+    return { suit, length, ownStopper: hasBasicSuitStopper(context, suit),
+      partnerStopper: partnerStoppers.includes(suit),
+      partialQueen: length === 2 && getCardsForSuit(context.hand, suit).some((card) => card.rank === 'Q') };
+  });
+  const missing = holdings.filter((holding) => !holding.ownStopper && !holding.partnerStopper);
+  const passed = missing.length <= 1 && missing.every((holding) =>
+    holding.length >= 3 || holding.partialQueen);
+  return { excludedSuit, holdings, passed };
+}
+
+
 /// orderMajorSuitCandidates orders the at-most-two major candidates by major-suit priority:
 /// longer major first; equal four-card majors up the line; equal five-card-or-longer majors down
 /// the line.

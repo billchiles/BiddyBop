@@ -355,10 +355,10 @@ condition inside each rule or refiner.
 
 | Tested distinction | Where to find the deals | Recorded expectations |
 | --- | --- | --- |
-| Opener after a simple minor raise | `minor-raise`, four `1m-2m` deals | With 12-16 total points opener can Pass; 17-18 raises the agreed minor to three; with 19+ total points 3NT is the usual game target. An extreme seven-card-minor hand keeps five of the minor as a lower-ranked judgment alternative. |
-| Opener after a minor limit raise | `minor-raise`, three `1m-3m` deals | A bad 12-13-total-point minimum can Pass; 14+ total points qualify for the usual 3NT acceptance. With 17+ total points, a seven-card minor, and extreme shape, five of the minor remains available behind 3NT. |
-| Minor-raise stopper guidance without a hard stopper gate | `minor-raise`, both 3NT families | The executable rules use strength and the known minor fit without imposing a hard declarative stopper requirement. Guidance gives A, Kx+, or Qxx+ as a conservative full stopper and leaves Qx, Jxx, and lead/declaring-position-dependent holdings to judgment. |
-| Natural `1m-2NT` invitation | `minor-2nt`, four opener-rebid deals | Responder shows 11-12 HCP, balanced shape, and no four-card major. Opener Passes with 12 HCP, keeps both Pass and 3NT at 13 HCP, and accepts with 14+ HCP. A 16-HCP 3-2-2-6 opener confirms that acceptance does not require balanced shape or a hard stopper gate. |
+| Opener after a simple minor raise | `minor-raise` | Pass and three-minor invitation retain 12–16 and 17–18 length-point ranges.  3NT needs 19+ length points and the ordinary or quiet long-minor NT requirements.  Five of the minor needs 16–21 HCP, 21+ shortage points, nine guaranteed trumps and shortness. |
+| Opener after a minor limit raise | `minor-raise` | Pass retains the 12–13 length-point minimum.  3NT needs 14+ length points and the NT requirements; five of the minor needs 13–21 HCP, 18+ shortage points, nine guaranteed trumps and shortness. |
+| Minor-raise NT suitability | `minor-raise`, both 3NT families | Ordinary shape and outside protection are required; a protected seven-card AKQJ-headed minor is a quiet-auction exception.  Unprotected extreme shape receives minor-game or judgment guidance instead of automatic 3NT. |
+| Natural `1m-2NT` invitation | `minor-2nt`, four opener-rebid deals | Responder shows 11–12 HCP, balanced shape, and no four-card major.  Opener declines with 12–13 HCP; acceptance with 13–21 HCP requires NT suitability.  The 16-HCP 3-2-2-6 hand exercises the permitted partial Qx holding. |
 | Natural `1m-3NT` game placement and quantitative slam try | `minor-3nt`, two opener-rebid deals | An ordinary opener can Pass responder's balanced 13-15 HCP 3NT signoff. With 18-21 HCP, quantitative 4NT also remains available ahead of Pass as a judgment-based small-slam invitation rather than Blackwood. |
 | Direct flat `1M-3NT` game response | `major-game-response`, two 3NT deals | The chosen direct 3NT treatment shows 13-15 HCP, 4-3-3-3 shape, and exactly three-card support. Opener therefore has a known 5-3 major fit: 4M ranks ahead of Pass; with 18-21 HCP, quantitative 4NT is inserted between them. |
 | Preemptive `1M-4M` response | `major-game-response`, moved weak game-raise deal | The direct five-card-support game raise is a natural signoff. Opener Passes; exceptional slam exploration remains outside this rule family. |
@@ -439,3 +439,12 @@ of the other three hands.  Two added complete practice auctions teach the five-f
 minor hand with a void and a protected solid long minor; existing seven-card examples
 with an unprotected singleton now teach minor game.  Existing competitive examples
 use revised hands that qualify for the same recorded calls.
+
+Opener natural 2NT acceptance tests cover quiet, direct and sandwich invitations,
+the existing HCP ranges, short and long original suits, Qx, protected and unprotected
+singletons and voids, the quiet long-minor exception, and opposing suits introduced
+after responder's bid.  The 12 synthetic hands are replayed with and without an
+initial Pass and with redistributed other hands (48 checks).  Public natural-signoff
+meaning and auction endings are checked even for rejected 3NT calls; evidence is
+invariant to other hands.  The existing sandwich minor-2NT exercise now uses revised
+cards and continues through advancer's, responder's and sandwich overcaller's Passes.

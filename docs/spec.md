@@ -607,12 +607,27 @@ not exact wording.
   a contract.  Inverted minors, stopper-showing continuations and four-minor invitations
   are not modeled here.
 
-- After a natural `1m-2NT` response showing 11-12 HCP, balanced shape, and no four-card major,
-  opener declines with 12 HCP, accepts with 14+ HCP, and keeps both Pass and 3NT available with
-  13 HCP as a judgment case.  The acceptance decision uses HCP rather than distribution points.
-  It does not hard-require opener to be balanced or to hold every outside stopper; the same
-  conservative stopper guidance applies when human judgment makes an outside suit a concern.
-  More detailed shape-showing continuations are left to partnership treatment.
+- After a natural `1m-2NT` response showing 11–12 HCP, balanced shape, and no four-card major,
+  opener declines with 12–13 HCP or accepts with 13–21 HCP when the NT suitability checks qualify.
+  The acceptance uses HCP, not distribution points.  At 13 HCP both choices can qualify.
+  Ordinary acceptance requires balanced or semi-balanced shape and no void; the quiet
+  seven-card AKQJ-headed minor exception requires a basic stopper in all three outside suits.
+  Game interest without a selected acceptance or decline receives strain-selection judgment
+  guidance rather than an invented contract.
+
+- When partner has described a balanced natural NT hand, contract-placement rules can assess
+  the acting hand's own basic stoppers together with any specific opposing-suit stoppers
+  publicly promised by partner's earlier competitive NT bid.  Balance alone does not promise
+  particular honors.  The selected opener-acceptance treatment excludes the original suit from
+  the protection count only with five or more cards; at most one assessed suit may be unstopped,
+  and that holding must be at least three cards or Qx.  Qx is partial protection, not a basic
+  stopper.  Direct competitive acceptance may be unbalanced, including a void in the suit
+  partner has promised to stop, but not an unrelated unprotected void or singleton.  A new
+  naturally bid opposing suit introduced after the NT response requires opener's own basic
+  stopper.  The quiet and sandwich acceptance shape restrictions remain distinct from direct
+  competition.  These are selected teaching checks, not guarantees of nine tricks.  Evidence
+  retains the actual checks and distinguishes own stoppers from public promises; later calls
+  retain their public meaning regardless of private qualification.
 
 - A direct natural `1m-3NT` response is a signoff showing balanced 13-15 HCP with no four-card
   major.  Pass remains available for opener.  With 18-21 HCP, opener may also bid quantitative
@@ -1220,7 +1235,9 @@ limit raise 13+ shortage points; minor limit raise 3NT with 14+ length points, a
 the ordinary minor-raise NT requirements and an actual opposing stopper (no long-minor
 exception); minor game with 13–21 HCP, 18+ shortage points, nine guaranteed trumps and
 a singleton or void.  Natural invitational minor 2NT
-acceptance is 3NT with 13–21 HCP, suitable shape and the actual opposing stopper. The quiet
+acceptance is 3NT with 13–21 HCP, balanced or semi-balanced shape, the actual opposing stopper,
+and the natural NT invitation protection assessment above.  Responder's earlier 2NT does not
+promise a stopper in the subsequently introduced suit; the long-minor exception is not enabled.  The quiet
 12–13 minimum invitation-decline range is competitive fallback only: a qualifying acceptance
 suppresses Pass, and Pass leaves the opponent's contract. Stronger or unusually light hands
 without selected acceptance receive judgment guidance. Weak jump shifts are nonforcing;
@@ -1811,9 +1828,11 @@ minimum-hand Pass instead declines to compete further. The natural 1NT Pass requ
 semi-balanced opener shape. A one-level suit opener with fewer than 12 HCP but 12+ points after
 length additions may also make each selected minimum Pass after natural 1NT, 2NT, or 3NT; minimum
 HCP decisions must not route these valid light openers to strong-hand slam guidance. Ordinary
-13-HCP opener hands decline a natural 2NT invitation while 14–18 HCP accept with 3NT; these
-HCP limits are unchanged. Stronger hands without a selected continuation reach scope guidance
-rather than manufacturing a quantitative or slam call.
+13-HCP opener hands decline a natural 2NT invitation while 14–18 HCP accept with 3NT when
+the natural NT invitation protection assessment qualifies.  Responder has promised the
+overcall-suit stopper; opener need not duplicate it.  The HCP limits are unchanged.
+Hands without a selected acceptance or minimum decline receive strain or slam judgment
+guidance rather than a manufactured contract.
 A natural three-level new-suit response after a suit overcall promises at least five cards and
 13+ HCP, forcing to game. Opener can raise a responder major to game with three-card support,
 or select 3NT with balanced/semi-balanced shape, a basic stopper in each naturally bid opposing

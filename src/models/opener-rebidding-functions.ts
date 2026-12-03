@@ -14,7 +14,8 @@ import {
   openerRebidIsReverse, parseSuitBid, responderPreviouslyPassed, type ParsedSuitBid
 } from './auction';
 import { getNegativeDoubleImpliedSuits, getOpenerOpeningBid, getResponderBid,
-         getWeakTwoOpeningBid, guaranteedFitRequirement, hasBasicSuitStopper, orderMajorSuitCandidates }
+         getWeakTwoOpeningBid, guaranteedFitRequirement, hasBasicSuitStopper, evaluateNtProtection,
+         orderMajorSuitCandidates }
   from './common-rule-helpers';
 
 
@@ -1597,6 +1598,55 @@ export function openerSandwichNaturalNtApplies (context: RuleEvalContext,
       `${shape} ${shapePass}, basic stopper in ${bid.strain} ${stopped}.`],
     callEvidence: { requirements } };
 }
+
+//// Opener acceptance of a natural 2NT invitation
+
+/// A natural 2NT response has promised balance, but only a competitive response
+/// promises a stopper in the suit bid before it.  Preserve the old strength ranges.
+export function openerNaturalTwoNtAcceptanceApplies (context: RuleEvalContext,
+    treatment: 'quiet' | 'direct' | 'sandwich'): AppliesWhenResult {
+  const opening = getOpenerOpeningBid(context);
+  if (opening === null || opening.strain === 'NT') return { success: false,
+    telemetryLines: ['FAIL: no natural suit opening.'] };
+  const f = context.handFacts;
+  const suit = opening.strain;
+  const openingInfo = getOpeningCallInfo(context.dealer, context.auction);
+  const priorOvercall = treatment === 'direct' && openingInfo !== null ?
+    parseSuitBid(context.auction[openingInfo.index + 1] ?? 'Pass') : null;
+  const promised: Suit[] = priorOvercall !== null && priorOvercall.strain !== 'NT' ?
+    [priorOvercall.strain] : [];
+  const action = treatment === 'sandwich' ? getSandwichCallForOpenerRebid(context.dealer, context.auction) : null;
+  const sandwich = action === null ? null : parseSuitBid(action);
+  const laterSuits = treatment === 'sandwich' && sandwich !== null && sandwich.strain !== 'NT' ?
+    [sandwich.strain] : treatment === 'direct' ?
+      getOpponentNaturallyBidSuitsForOpenerRebid(context.dealer, context.auction).filter((other) =>
+        !promised.includes(other)) : [];
+  const protection = evaluateNtProtection(context, promised, suit);
+  const ordinaryShapeRequired = treatment !== 'direct';
+  const ordinaryShape = f.balancedOrSemiBalanced;
+  const noVoid = f.voidCount === 0;
+  const ordinary = (!ordinaryShapeRequired || ordinaryShape && noVoid) && protection.passed;
+  const longMinorAllowed = treatment === 'quiet';
+  const openingLength = f.lengths[suit];
+  const solid = hasSolidSuitTopHonors(context.hand, suit);
+  const longMinor = longMinorAllowed && noVoid && openingLength >= 7 && solid &&
+    protection.holdings.every((holding) => holding.ownStopper);
+  const min = treatment === 'direct' ? 14 : 13;
+  const max = treatment === 'direct' ? 18 : 21;
+  const requirements: NonNullable<CallEvidence['requirements']> = [
+    { kind: 'hcp', actual: f.hcp, min, max, passed: f.hcp >= min && f.hcp <= max },
+    ...laterSuits.map((other) => ({ kind: 'stopper' as const, suit: other,
+      passed: hasBasicSuitStopper(context, other) })),
+  ];
+  const success = requirements.every((check) => check.passed) && (ordinary || longMinor);
+  return { success, telemetryLines: [`${success ? 'PASS' : 'FAIL'}: ${f.hcp} HCP, ` +
+    `NT protection=${protection.passed}, ordinary=${ordinary}, long-minor=${longMinor}.`],
+    callEvidence: { requirements, ntProtection: protection, openerNtInvitation: {
+      ordinaryShapeRequired, ordinaryShape, noVoid, longMinorAllowed, longMinor,
+      openingSuit: suit, openingLength, solid, ordinary,
+    } } };
+}
+
 
 //// Opener game placement after natural minor raises
 

@@ -206,6 +206,8 @@ export function getConventionalForcingPassFailureLines(result: BidEvalResult): s
 
 
 function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts): string[] {
+  const ntInvitation = getOpenerNtInvitationFailureLines(result);
+  if (ntInvitation.length > 0) return ntInvitation;
   const minorPlacement = getMinorRaisePlacementFailureLines(result);
   if (minorPlacement.length > 0) return minorPlacement;
   // These competitive opener rules reuse quiet descriptions, but a rejected call must
@@ -476,6 +478,11 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
   const firstEvidenceLine = lines.length;
   const competitiveOpener = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
+  if (competitiveOpener?.callEvidence?.openerNtInvitation !== undefined) {
+    lines.push(...getOpenerNtInvitationLines(competitiveOpener));
+    if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
+    return;
+  }
   if (competitiveOpener?.callEvidence?.minorRaisePlacement !== undefined) {
     lines.push(...getMinorRaisePlacementLines(competitiveOpener));
     if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
@@ -8423,6 +8430,75 @@ export function getConventionalResponderRebidFailureLines(result: BidEvalResult)
 //// Opener's rebid after responder raises the original suit
 ///
 
+/// Describe only the evaluated protection and strength, keeping promised and actual
+/// stoppers separate.  A partial queen may need help; a long suit is not a sure trick count.
+function getOpenerNtInvitationLines (candidate: CandidateCallMatch): string[] {
+  const e = candidate.callEvidence?.openerNtInvitation;
+  const protection = candidate.callEvidence?.ntProtection;
+  const hcp = minorRequirement(candidate, 'hcp');
+  if (e === undefined || protection === undefined || hcp === undefined) return [];
+  const id = `[${candidate.rule.id}]`;
+  const own = protection.holdings.filter((holding) => holding.ownStopper)
+    .map((holding) => suitPlural(`1${holding.suit}` as Call));
+  const partner = protection.holdings.filter((holding) => holding.partnerStopper)
+    .map((holding) => suitPlural(`1${holding.suit}` as Call));
+  const missing = protection.holdings.filter((holding) => !holding.ownStopper && !holding.partnerStopper);
+  const route = e.longMinor && !e.ordinary ? `${e.openingLength} ${suitPlural(`1${e.openingSuit}` as Call)} ` +
+    'headed by AKQJ and basic stoppers in every outside suit' :
+    e.ordinaryShapeRequired ? 'suitable NT shape and selected suit protection' : 'selected partnership suit protection';
+  const lines = [`Responder's natural 2NT shows 11–12 HCP and balanced distribution.  ` +
+    `Your ${hcp.actual} HCP meet the ${strengthRange(hcp)} range; ${route} qualifies for 3NT ${id}.`];
+  if (own.length > 0) lines.push(`Your basic stoppers: ${own.join(', ')} ${id}.`);
+  if (partner.length > 0) lines.push(`Responder's competitive 2NT promised protection in ${partner.join(' and ')}; ` +
+    `you need not duplicate that stopper ${id}.`);
+  for (const check of candidate.callEvidence?.requirements ?? []) {
+    if (check.kind === 'stopper' && check.passed && check.suit !== undefined)
+      lines.push(`You also have a basic stopper in ${suitPlural(`1${check.suit}` as Call)}, ` +
+        `the suit introduced after responder's NT bid ${id}.`);
+  }
+  if (protection.excludedSuit !== null) lines.push(`Your long ${suitPlural(`1${protection.excludedSuit}` as Call)} ` +
+    `are a possible source of tricks, not a guaranteed running suit ${id}.`);
+  for (const holding of missing) lines.push(`Your ${holding.partialQueen ? 'Qx partial stopper' : `${holding.length}-card unstopped holding`} ` +
+    `in ${suitPlural(`1${holding.suit}` as Call)} may need help from responder.  ` +
+    `The selected treatment allows this one weakness; balance alone does not promise specific honors ${id}.`);
+  return lines;
+}
+
+function getOpenerNtInvitationFailureLines (result: BidEvalResult): string[] {
+  for (const diagnostic of result.ruleDiagnostics) {
+    const candidate = diagnostic.candidates.find((item) => item.call === result.normalizedCall &&
+      !item.ruleApplies && item.callEvidence?.openerNtInvitation !== undefined);
+    const e = candidate?.callEvidence?.openerNtInvitation;
+    const protection = candidate?.callEvidence?.ntProtection;
+    if (candidate === undefined || e === undefined || protection === undefined) continue;
+    const id = `[${candidate.rule.id}]`;
+    const lines: string[] = [];
+    const hcp = minorRequirement(candidate, 'hcp');
+    if (hcp !== undefined && !hcp.passed) lines.push(`This acceptance requires ${strengthRange(hcp)}; you have ${hcp.actual} HCP ${id}.`);
+    for (const check of candidate.callEvidence?.requirements ?? []) {
+      if (check.kind === 'stopper' && !check.passed && check.suit !== undefined)
+        lines.push(`The opponent introduced ${suitPlural(`1${check.suit}` as Call)} after responder's NT bid.  ` +
+          `Your own basic stopper is required ${id}.`);
+    }
+    if (!e.ordinary && !e.longMinor) {
+      if (e.ordinaryShapeRequired && !e.noVoid) lines.push(`Responder has not promised protection for your void; ` +
+        `this treatment does not recommend NT with a void ${id}.`);
+      else if (e.ordinaryShapeRequired && !e.ordinaryShape) lines.push(`The ordinary acceptance requires balanced or semi-balanced shape ${id}.`);
+      const missing = protection.holdings.filter((holding) => !holding.ownStopper && !holding.partnerStopper);
+      for (const holding of missing.filter((holding) => holding.length <= 2 && !holding.partialQueen))
+        lines.push(`Your ${holding.length === 0 ? 'void' : holding.length === 1 ? 'singleton' : 'doubleton'} ` +
+          `in ${suitPlural(`1${holding.suit}` as Call)} lacks a basic stopper or a public stopper promise from responder ${id}.`);
+      if (missing.length > 1) lines.push(`The selected treatment permits at most one unstopped assessed suit; ` +
+        `${missing.map((holding) => suitPlural(`1${holding.suit}` as Call)).join(' and ')} lack established protection ${id}.`);
+      if (e.longMinorAllowed && e.openingLength >= 7 && !e.ordinaryShape)
+        lines.push(`The narrow long-minor exception requires AKQJ, no void and basic stoppers in every outside suit.  ` +
+          `Other suit quality, entries and partner's unpromised honors require judgment ${id}.`);
+    }
+    if (lines.length > 0) return lines;
+  }
+  return [];
+}
+
 /// Explain the actual qualified path; a strong long minor is a potential trick source,
 /// not a promise that every card will cash or that partner has the missing honors.
 function getMinorRaisePlacementLines (candidate: CandidateCallMatch): string[] {
@@ -9471,6 +9547,7 @@ export function getOpenerCompetitiveNaturalNtRebidLines(
   if (!OPENER_COMPETITIVE_NT_IDS.includes(rule.id)) return [];
   const candidate = result.ruleDiagnostics.find((entry) => entry.rule.id === rule.id)
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
+  if (candidate?.callEvidence?.openerNtInvitation !== undefined) return getOpenerNtInvitationLines(candidate);
   const info = candidate?.callEvidence?.openerCompetitiveNaturalNtRebid;
   if (candidate === undefined || info === undefined) return [];
   const own = suitPlural(`1${info.openingSuit}` as Call);
@@ -9518,10 +9595,6 @@ export function getOpenerCompetitiveNaturalNtRebidLines(
       decision = 'Pass declines the natural 2NT game invitation. The selected acceptance ' +
         'starts at 14 HCP; this hand has insufficient HCP for that automatic game action.';
       break;
-    case 'opener-rebid-3nt-after-overcall-natural-2nt':
-      decision = 'Your 14–18 HCP meet the selected game-acceptance range opposite ' +
-        'responder’s 11–12 HCP invitation. Responder already showed the opposing-suit stopper.';
-      break;
     case 'opener-rebid-pass-after-overcall-natural-3nt':
       decision = 'Responder has already chosen game. With ordinary opening strength, ' +
         'Pass leaves 3NT in place; extra slam exploration is not automatic.';
@@ -9538,6 +9611,10 @@ export function getOpenerCompetitiveNaturalNtRebidFailureLines(
     result: BidEvalResult, facts: HandFacts): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const call = result.normalizedCall;
+  if (result.ruleDiagnostics.some(({ rule }) => rule.id === 'opener-rebid-3nt-after-overcall-natural-2nt')) {
+    const ntInvitation = getOpenerNtInvitationFailureLines(result);
+    if (ntInvitation.length > 0) return ntInvitation;
+  }
   for (const entry of result.ruleDiagnostics) {
     if (!OPENER_COMPETITIVE_NT_IDS.includes(entry.rule.id)) continue;
     const candidate = entry.candidates.find((item) =>
