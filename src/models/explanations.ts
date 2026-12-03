@@ -4774,8 +4774,8 @@ export function getNotrumpPartnerResponseLines(result: BidEvalResult, rule: BidR
       if (hcp?.passed !== true) return [];
       return [`${promise}Your ${hcp.actual} HCP meet the ${hcpRangeText(hcp)} requirement for ` +
         `natural 3NT after partner's 20–21 HCP 2NT opening. This places the ` +
-        `partnership in game; balanced distribution is not required under this ` +
-        `treatment ${id}.`];
+        `partnership in game; balanced distribution is not required, but the hand ` +
+        `must have no void under this treatment ${id}.`];
     }
     const context = isTwoNtOpening
       ? 'After a 20–21 HCP 2NT opening, this places the partnership in game without requiring opener to choose.'
@@ -4941,6 +4941,12 @@ export function getNotrumpPartnerResponseFailureLines(result: BidEvalResult): st
         `Opposite partner’s ${sandwich.minHcp}–${sandwich.maxHcp} HCP sandwich 1NT,`;
       return [`${context} ${entered} requires ` +
         `${notrumpHcpText(hcp)}; you have ${hcp.actual} HCP ${id}.`];
+    }
+    const noVoid = checks.find((item) => item.kind === 'shapeProperty' && item.property === 'noVoid');
+    if (noVoid?.passed === false && rule.id === 'respond-to-2nt-w/-3nt-4-10') {
+      return [`Your void calls for additional strain judgment. Partner's 2NT shows strong balanced ` +
+        `values, but does not promise a stopper in every suit. BiddyBop does not automatically ` +
+        `choose 3NT with a void ${id}.`];
     }
     const fourCard = checks.find((item) => item.kind === 'fourCardMajor');
     if (fourCard?.kind === 'fourCardMajor' && !fourCard.passed) {
@@ -8310,6 +8316,10 @@ export function getConventionalResponderRebidLines(result: BidEvalResult, rule: 
     }
     case 'ntConvention': {
       const fit = e.fitFound && e.major !== null;
+      if (e.decision === 'stayman2NtGameNt') {
+        return [`Stayman did not establish an eight-card major-suit fit. With ${e.hcp} HCP, ` +
+          `no void and no five-card major to explore, choose 3NT ${id}.`];
+      }
       if (e.decision.startsWith('stayman')) {
         return [`Stayman ${fit ? `found a major-suit fit in ${e.major === 'H' ? 'hearts' : 'spades'}` :
           'did not establish an eight-card major-suit fit'}. With ${e.hcp} HCP, ${e.decision.includes('Invite') ?
@@ -8324,7 +8334,7 @@ export function getConventionalResponderRebidLines(result: BidEvalResult, rule: 
       if (e.decision === 'transferGameMajor') {
         return [`Your ${e.majorLength}-card ${e.major === 'H' ? 'heart' : 'spade'} suit and ${e.hcp} HCP support major game. Under these agreements, the natural four-level continuation is available without a Texas transfer ${id}.`];
       }
-      return [`You have ${e.hcp} HCP, balanced distribution and exactly five cards in the transferred ${e.major === 'H' ? 'heart' : 'spade'} suit. ${e.decision === 'transferInviteNt' ?
+      return [`You have ${e.hcp} HCP, ${e.balanced ? 'balanced' : 'semi-balanced'} distribution and exactly five cards in the transferred ${e.major === 'H' ? 'heart' : 'spade'} suit. ${e.decision === 'transferInviteNt' ?
         '2NT invites game' : '3NT offers game'} while allowing opener to choose the major with three-card support ${id}.`];
     }
     case 'strongTwoC':
@@ -8400,7 +8410,7 @@ export function getConventionalResponderRebidFailureLines(result: BidEvalResult)
         if (nt.decision.endsWith('Major')) {
           return [`The completed transfer and your ${nt.majorLength}-card ${nt.major === 'H' ? 'heart' : 'spade'} suit establish a major fit. With ${nt.hcp} HCP, ${ntCandidate.call} ${invitation ? 'invites' : 'bids'} game instead of stopping in partscore ${id}.`];
         }
-        return [`With a balanced ${nt.hcp}-HCP hand and five ${nt.major === 'H' ? 'hearts' : 'spades'} after the transfer, ${ntCandidate.call} ${invitation ? 'invites' : 'offers'} notrump game while allowing opener to choose the major with three-card support ${id}.`];
+        return [`With a ${nt.balanced ? 'balanced' : 'semi-balanced'} ${nt.hcp}-HCP hand and five ${nt.major === 'H' ? 'hearts' : 'spades'} after the transfer, ${ntCandidate.call} ${invitation ? 'invites' : 'offers'} notrump game while allowing opener to choose the major with three-card support ${id}.`];
       }
     }
   }
@@ -8416,6 +8426,20 @@ export function getConventionalResponderRebidFailureLines(result: BidEvalResult)
       return [`With ${e.supportPoints} support points, ${e.helpSuit === null ?
         'opener\'s balanced 2NT invitation leaves judgment at eight points' :
         `the ${suitPlural(`1${e.helpSuit}` as Call)} help-suit try ${e.usefulHelp ? 'has useful support' : 'lacks useful support'}`}. The selected guidance does not support ${result.normalizedCall} here ${id}.`];
+    }
+    if (e.kind === 'ntConvention' && e.decision === 'stayman2NtGameNt' &&
+        !e.fitFound && (e.noVoid === false || e.noFiveCardMajor === false)) {
+      const reasons: string[] = [];
+      if (e.noVoid === false) reasons.push('A void calls for additional strain judgment.');
+      if (e.noFiveCardMajor === false) reasons.push('Stayman has not resolved the possible fit in your five-card-or-longer major.');
+      return [`${reasons.join(' ')} This 3NT continuation is not automatically selected ${id}.`];
+    }
+    if (e.kind === 'ntConvention' && e.decision === 'transferGameNt' &&
+        e.balancedOrSemiBalanced !== undefined &&
+        (!e.balancedOrSemiBalanced || e.noOtherFour === false)) {
+      return [`After a 2NT transfer, offering 3NT requires balanced or semi-balanced shape ` +
+        `and fewer than four cards in the other major. ${!e.balancedOrSemiBalanced ?
+          'Your shape requires further judgment.' : 'Your other major remains to be explored.'} ${id}.`];
     }
     if (e.kind === 'ntConvention' && e.decision.startsWith('stayman') && !e.fitFound &&
         (result.normalizedCall === '3H' || result.normalizedCall === '3S' ||

@@ -135,6 +135,7 @@ function runAllRuleTests (): void {
     runAuctionHelperTests,
     runResponderNtConventionTests,
     runTwoNtNaturalResponseEvidenceTests,
+    runTwoNtGamePlacementTests,
     runOpeningPositionAndPassTests,
     runWeakTwoOpeningRangeTests,
     runWeakTwoInquiryExplanationTests,
@@ -6248,7 +6249,7 @@ function runOneNtInterferenceDoubleContinuityTests (): number {
     console.error('FAIL missing 2NT Stayman no-fit example.');
   } else {
     const { board } = makeRuleTestBoard(stayman);
-    const auction: Call[] = [...stayman.practiceAuction, 'Pass'];
+    const auction: Call[] = stayman.practiceAuction.slice(0, 6);
     const system = { ...dontOnSystem, ...stayman.requiredSystem };
     const result = evaluateUserCall('3NT', board, auction, system);
     const rule = result.userCallMatchingRules.find(({ id }) =>
@@ -13197,6 +13198,123 @@ function runDefensiveNtProtectionTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Defensive NT protection: ${cases.length * 4} checks across nine rules (public stoppers, qualification, evidence, scope and endings).`);
+  return failures;
+}
+
+//// Natural game placement after a 2NT opening
+
+/// Synthetic complete boards isolate responder's qualification and evidence from the other hands.
+/// Physical histories also exercise public meanings even when a preceding call would not qualify.
+function runTwoNtGamePlacementTests (): number {
+  const source = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = (['N', 'E', 'S', 'W'] as const).flatMap((seat) => source.deal[seat].cards);
+  const direct: Call[] = ['2NT', 'Pass'];
+  const stayman: Call[] = ['2NT', 'Pass', '3C', 'Pass', '3D', 'Pass'];
+  const transfer: Call[] = ['2NT', 'Pass', '3H', 'Pass', '3S', 'Pass'];
+  const oneNtTransfer: Call[] = ['1NT', 'Pass', '2H', 'Pass', '2S', 'Pass'];
+  const directId = 'respond-to-2nt-w/-3nt-4-10';
+  const staymanId = 'responder-rebid-2nt-stayman-game-3nt';
+  const transferId = 'responder-rebid-nt-transfer-game-3nt';
+  const boundaryId = 'respond-to-2nt-boundary-void-game';
+  const cases: { hand: Record<Suit, string>; auction: Call[]; id: string; qualifies: boolean;
+    boundary?: string; alternative?: Call; config?: Partial<BiddingSystem> }[] = [
+    { hand: { S: '85', H: 'T76', D: '52', C: 'KQT953' }, auction: direct, id: directId, qualifies: true },
+    { hand: { S: '85', H: 'T76', D: '5', C: 'KQT9532' }, auction: direct, id: directId, qualifies: true },
+    { hand: { S: '', H: 'T76', D: '852', C: 'KQT9532' }, auction: direct, id: directId,
+      qualifies: false, boundary: boundaryId },
+    { hand: { S: '', H: '976', D: 'T852', C: 'T95432' }, auction: direct, id: directId,
+      qualifies: false, alternative: 'Pass' },
+    { hand: { S: 'T985', H: '', D: '52', C: 'KQT9532' }, auction: direct, id: directId,
+      qualifies: false, alternative: '3C' },
+    { hand: { S: 'T9854', H: '', D: '52', C: 'KQT953' }, auction: direct, id: directId,
+      qualifies: false, alternative: '3H' },
+    { hand: { S: 'T98754', H: '', D: '52', C: 'KQT93' }, auction: direct, id: directId,
+      qualifies: false, alternative: '4H' },
+    { hand: { S: '', H: 'K8', D: 'Q852', C: 'KQT9532' }, auction: direct, id: directId,
+      qualifies: false, alternative: '3C', config: { stayman: false } },
+    { hand: { S: 'T985', H: '7', D: '852', C: 'KQT93' }, auction: stayman, id: staymanId, qualifies: true },
+    { hand: { S: 'T985', H: '', D: '52', C: 'KQT9532' }, auction: stayman, id: staymanId,
+      qualifies: false, boundary: 'responder-rebid-boundary-after-nt-stayman' },
+    { hand: { S: 'T9854', H: 'KJ76', D: '52', C: 'T9' }, auction: stayman, id: staymanId,
+      qualifies: false, boundary: 'responder-rebid-boundary-after-nt-stayman' },
+    { hand: { S: 'T9854', H: 'KJ76', D: '52', C: 'T9' },
+      auction: ['2NT', 'Pass', '3C', 'Pass', '3H', 'Pass'], id: staymanId,
+      qualifies: false, alternative: '4H' },
+    { hand: { S: 'T9854', H: '76', D: '52', C: 'KQT9' }, auction: transfer, id: transferId, qualifies: true },
+    { hand: { S: 'T9854', H: 'T76', D: '52', C: 'KQT' }, auction: transfer, id: transferId, qualifies: true },
+    { hand: { S: 'T9854', H: '7', D: '852', C: 'KQT9' }, auction: transfer, id: transferId,
+      qualifies: false, boundary: 'responder-rebid-boundary-after-nt-transfer' },
+    { hand: { S: 'T9854', H: 'KJ76', D: '52', C: 'T9' }, auction: transfer, id: transferId,
+      qualifies: false, boundary: 'responder-rebid-boundary-after-nt-transfer' },
+    { hand: { S: 'AQJ86', H: 'K7', D: '52', C: 'QJ93' }, auction: oneNtTransfer, id: transferId,
+      qualifies: false, boundary: 'responder-rebid-boundary-after-nt-transfer' },
+    { hand: { S: 'AQJ86', H: 'K73', D: '52', C: 'QJ9' }, auction: oneNtTransfer, id: transferId, qualifies: true },
+  ];
+  let failures = 0;
+  for (const test of cases) for (const prefix of [[], ['Pass']] as Call[][]) {
+    const auction = [...prefix, ...test.auction];
+    const cards = deck.filter((card) => test.hand[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !test.hand[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid NT game test hand');
+    const seat = getNextSeat('N', auction);
+    const system = { ...defaultBiddingSystem, ...test.config };
+    let previousEvidence: string | undefined;
+    for (const reverse of [false, true]) {
+      const rest = reverse ? remaining.slice().reverse() : remaining;
+      const deal = {} as Board['deal'];
+      let offset = 0;
+      for (const player of ['N', 'E', 'S', 'W'] as const) {
+        if (player === seat) deal[player] = { cards };
+        else { deal[player] = { cards: rest.slice(offset, offset + 13) }; offset += 13; }
+      }
+      const board: Board = { dealer: 'N', deal };
+      const result = evaluateUserCall('3NT', board, auction, system);
+      const status = getBiddingTurnStatus(board, auction, system);
+      const candidate = result.ruleDiagnostics.find(({ rule }) => rule.id === test.id)
+        ?.candidates.find(({ call }) => call === '3NT');
+      const evidence = JSON.stringify(candidate?.callEvidence);
+      const facts = getHandFacts(board.deal[seat]);
+      const conventional = candidate?.callEvidence?.conventionalResponderRebid;
+      const noVoid = candidate?.callEvidence?.requirements?.find((item) =>
+        item.kind === 'shapeProperty' && item.property === 'noVoid');
+      const actualChecks = test.id === directId
+        ? noVoid?.passed === (facts.voidCount === 0)
+        : test.id === staymanId
+          ? conventional?.noVoid === (facts.voidCount === 0) &&
+            conventional?.noFiveCardMajor === !facts.hasFiveCardMajor
+          : test.auction[0] === '2NT'
+            ? conventional?.balancedOrSemiBalanced === facts.balancedOrSemiBalanced &&
+              conventional?.noOtherFour === (facts.lengths.H < 4)
+            : conventional?.balancedOrSemiBalanced === undefined;
+      const calls = getApplicableCandidateCalls(result).map(({ call }) => call);
+      const meaning = getCallPublicMeaning('3NT', makeAuctionPublicContext('N', auction, system), system);
+      const finalAuction: Call[] = [...auction, '3NT', 'Pass', 'Pass', 'Pass'];
+      const rule = result.userCallMatchingRules.find(({ id }) => id === test.id);
+      const lines = rule !== undefined
+        ? (test.id === directId ? getNotrumpPartnerResponseLines : getConventionalResponderRebidLines)(result, rule)
+        : (test.id === directId ? getNotrumpPartnerResponseFailureLines : getConventionalResponderRebidFailureLines)(result);
+      const delivered = getBidExplanationLines({ title: 'NT game placement', call: '3NT', status, result,
+        handFacts: facts, auctionLength: auction.length, previewLines: [], seatLabel: seat, recordedUnjudged: false });
+      const checkExplanation = test.qualifies || test.boundary !== undefined && test.auction[0] === '2NT';
+      if (candidate?.ruleApplies !== test.qualifies || !actualChecks ||
+          (previousEvidence !== undefined && previousEvidence !== evidence) ||
+          (test.boundary !== undefined && (status.kind !== 'scopeBoundary' ||
+            status.rule.id !== test.boundary || calls.length !== 0)) ||
+          (test.alternative !== undefined && (!calls.includes(test.alternative) ||
+            status.kind !== 'supported')) ||
+          (test.qualifies && status.kind !== 'supported') ||
+          (test.id === directId ? meaning.status !== 'known' || !meaning.categories.includes('signoff') :
+            meaning.status !== 'unknown') ||
+          getUnmodeledContinuationForce('N', [...auction, '3NT'], system) !== null ||
+          !auctionIsComplete(finalAuction) || getUnfulfilledForceAtAuctionEnd('N', finalAuction, system) !== null ||
+          (checkExplanation && (lines.length === 0 || lines.some((line) => !delivered.includes(line))))) {
+        failures++;
+        console.error(`FAIL NT game placement: ${test.id}, ${auction.join(' ')}, ${JSON.stringify(test.hand)}.`);
+      }
+      previousEvidence = evidence;
+    }
+  }
+  console.log(`${failures} ***FAILURES***. NT game placement: ${cases.length * 4} checks (shape, qualification, evidence, public meaning, scope and endings).`);
   return failures;
 }
 

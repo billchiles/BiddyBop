@@ -1090,6 +1090,8 @@ export function responderNtConventionApplies (call: Call, context: RuleEvalConte
   const suitLength = info.major === null ? 0 : f.lengths[info.major];
   const otherMajor = info.major === 'H' ? 'S' : 'H';
   const noOtherFour = f.lengths[otherMajor] <= 3;
+  const noVoid = f.voidCount === 0;
+  const noFiveCardMajor = !f.hasFiveCardMajor;
   let success = false;
   switch (choice) {
     case 'staymanInviteNt': success = info.convention === 'stayman' && askedWithFourMajor && invite &&
@@ -1101,7 +1103,7 @@ export function responderNtConventionApplies (call: Call, context: RuleEvalConte
     case 'staymanGameMajor': success = info.convention === 'stayman' && askedWithFourMajor && game &&
       info.matched && call === `4${info.major}`; break;
     case 'stayman2NtGameNt': success = info.convention === 'stayman' && askedWithFourMajor && twoNtGame &&
-      !info.matched && call === '3NT'; break;
+      !info.matched && noVoid && noFiveCardMajor && call === '3NT'; break;
     case 'stayman2NtGameMajor': success = info.convention === 'stayman' && askedWithFourMajor && twoNtGame &&
       info.matched && call === `4${info.major}`; break;
     case 'transferPass': success = info.convention === 'jacoby' && call === 'Pass' &&
@@ -1113,7 +1115,7 @@ export function responderNtConventionApplies (call: Call, context: RuleEvalConte
       suitLength >= 6 && call === `3${info.major}`; break;
     case 'transferGameNt': success = info.convention === 'jacoby' &&
       (first ? game : twoNtGame) && suitLength === 5 && noOtherFour &&
-      f.balanced && call === '3NT'; break;
+      (first ? f.balanced : f.balancedOrSemiBalanced) && call === '3NT'; break;
     case 'transferGameMajor': success = info.convention === 'jacoby' &&
       (first ? game : twoNtGame) && suitLength >= 6 && noOtherFour &&
       !system.texasTransfers && call === `4${info.major}`; break;
@@ -1128,6 +1130,11 @@ export function responderNtConventionApplies (call: Call, context: RuleEvalConte
     opening: info.opening, openerRebid: info.reply, major: info.major,
     majorLength: suitLength, shortSuit: null, helpSuit: null,
     usefulHelp: false, fitFound: info.matched, success,
+    // Retain the additional checks only for the relevant 2NT game decisions.
+    ...(!first && info.convention === 'stayman' && choice === 'stayman2NtGameNt'
+      ? { noVoid, noFiveCardMajor } : {}),
+    ...(!first && info.convention === 'jacoby' && choice === 'transferGameNt'
+      ? { balancedOrSemiBalanced: f.balancedOrSemiBalanced, noOtherFour } : {}),
   } } };
 }
 
