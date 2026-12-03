@@ -123,6 +123,7 @@ function runAllRuleTests (): void {
     runPreemptOpeningHonorEvidenceTests,
     runMixedRebidRegressionTests,
     runResponderAfterMinorJumpRepeatTests,
+    runMinorRaisePlacementTests,
     runOpenerPassAfterPreemptRaiseTests,
     runStrongOpenerAfterMajorSimpleRaiseTests,
     runStrongTwoCFourFourFourOneBoundaryTests,
@@ -12930,6 +12931,58 @@ function runEndingAndScopeStatusTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Ending and unsupported-stage guidance: ${checks} checks.\n`);
+  return failures;
+}
+
+//// Game placement after natural minor raises
+
+/// Synthetic hands isolate the revised placement requirements from the prior bids.
+/// The two added practice deals separately validate the complete setup auctions.
+function runMinorRaisePlacementTests (): number {
+  const source = makeRuleTestBoard(OPENING_BID_TEST_DEALS[0]!).board;
+  const deck = (['N', 'E', 'S', 'W'] as const).flatMap((seat) => source.deal[seat].cards);
+  const cases: { hand: Record<Suit, string>; auction: Call[]; calls: Call[] }[] = [
+    { hand: { S: 'K97', H: '', D: 'AJT65', C: 'AQ654' }, auction: ['1D', 'Pass', '3D', 'Pass'], calls: ['5D'] },
+    { hand: { S: 'K97', H: '', D: 'AJT65', C: 'AQ654' }, auction: ['1D', 'Pass', '2D', 'Pass'], calls: ['Pass'] },
+    { hand: { S: 'K84', H: 'A72', D: 'QJ92', C: 'A85' }, auction: ['1D', 'Pass', '3D', 'Pass'], calls: ['3NT'] },
+    { hand: { S: 'K84', H: 'A72', D: 'AQJ92', C: '82' }, auction: ['1D', 'Pass', '3D', 'Pass'], calls: [] },
+    { hand: { S: '842', H: 'AQ2', D: 'KJ98', C: 'A43' }, auction: ['1D', 'Pass', '3D', 'Pass'], calls: ['3NT'] },
+    { hand: { S: 'A', H: 'K7', D: 'Q82', C: 'AKQJ864' }, auction: ['1C', 'Pass', '2C', 'Pass'], calls: ['3NT', '5C'] },
+    { hand: { S: 'A', H: 'K7', D: 'Q82', C: 'AKJ9864' }, auction: ['1C', 'Pass', '2C', 'Pass'], calls: ['5C'] },
+    { hand: { S: '', H: 'KQ7', D: 'A82', C: 'AKQJ864' }, auction: ['1C', 'Pass', '2C', 'Pass'], calls: ['5C'] },
+    { hand: { S: 'AQ84', H: 'KJ72', D: 'KQ92', C: '5' }, auction: ['1D', 'Pass', '3D', 'Pass'], calls: [] },
+    { hand: { S: 'K7', H: 'A2', D: 'K8', C: 'AKQJ864' }, auction: ['1C', 'Pass', '2C', 'Pass'], calls: ['3NT'] },
+    { hand: { S: 'A', H: 'K7', D: 'Q82', C: 'AKQJ864' }, auction: ['1C', 'Pass', '2C', '2H'], calls: ['5C'] },
+  ];
+  let failures = 0;
+  for (const test of cases) for (const prefix of [[], ['Pass']] as Call[][]) {
+    const auction = [...prefix, ...test.auction];
+    const cards = deck.filter((card) => test.hand[card.suit].includes(card.rank));
+    const remaining = deck.filter((card) => !test.hand[card.suit].includes(card.rank));
+    if (cards.length !== 13 || remaining.length !== 39) throw new Error('Invalid minor placement test hand');
+    const seat = getNextSeat('N', auction);
+    for (const reverse of [false, true]) {
+      const rest = reverse ? remaining.slice().reverse() : remaining;
+      const deal = {} as Board['deal'];
+      let offset = 0;
+      for (const player of ['N', 'E', 'S', 'W'] as const) {
+        if (player === seat) deal[player] = { cards };
+        else { deal[player] = { cards: rest.slice(offset, offset + 13) }; offset += 13; }
+      }
+      const board: Board = { dealer: 'N', deal };
+      const result = getRulesForCurrentContext(board, auction, defaultBiddingSystem);
+      const calls = [...new Set(getApplicableCandidateCalls(result).map((candidate) => candidate.call))].sort();
+      const status = getBiddingTurnStatus(board, auction, defaultBiddingSystem);
+      const meaning = getCallPublicMeaning('3NT', makeAuctionPublicContext('N', auction, defaultBiddingSystem), defaultBiddingSystem);
+      if (JSON.stringify(calls) !== JSON.stringify([...test.calls].sort()) ||
+          status.kind !== (test.calls.length === 0 ? 'scopeBoundary' : 'supported') ||
+          meaning.status !== 'known' || !meaning.categories.includes('natural')) {
+        failures++;
+        console.error(`FAIL minor placement: ${auction.join(' ')} ${JSON.stringify(test.hand)}; expected ${test.calls.join(', ')}, got ${calls.join(', ')} (${status.kind}).`);
+      }
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Minor-raise game placement: ${cases.length * 4} checks (shape, stoppers, solid suit, fit, interference and private-hand isolation).`);
   return failures;
 }
 

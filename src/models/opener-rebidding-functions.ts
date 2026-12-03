@@ -5,7 +5,7 @@ import {
   type CallEvidence,
   type CallRefinementResult, type AuctionEvalContext, type RuleEvalContext, type SuitBid
 } from './bidding-types';
-import { getCardsForSuit, hasPreemptSuitQuality, hasSolidWeakTwoSuit, SUITS, type Suit } from './cards';
+import { getCardsForSuit, hasPreemptSuitQuality, hasSolidSuitTopHonors, SUITS, type Suit } from './cards';
 import {
   cheapestBidInStrainAfter, cheapestNewSuitBid, compareSuitBids,
   getAdvancerCallKindForOpenerRebid, getDirectInterference, getOpeningCallInfo,
@@ -14,7 +14,7 @@ import {
   openerRebidIsReverse, parseSuitBid, responderPreviouslyPassed, type ParsedSuitBid
 } from './auction';
 import { getNegativeDoubleImpliedSuits, getOpenerOpeningBid, getResponderBid,
-         getWeakTwoOpeningBid, hasBasicSuitStopper, orderMajorSuitCandidates }
+         getWeakTwoOpeningBid, guaranteedFitRequirement, hasBasicSuitStopper, orderMajorSuitCandidates }
   from './common-rule-helpers';
 
 
@@ -1598,6 +1598,79 @@ export function openerSandwichNaturalNtApplies (context: RuleEvalContext,
     callEvidence: { requirements } };
 }
 
+//// Opener game placement after natural minor raises
+
+/// Normal strength-based game placement needs suitable NT shape and outside protection.
+/// In a quiet auction only, a strong long minor can provide an alternative source of tricks.
+export function openerMinorRaiseThreeNtApplies (context: RuleEvalContext, min: number,
+    allowLongMinor: boolean): AppliesWhenResult {
+  const opening = getOpenerOpeningBid(context);
+  if (opening?.strain !== 'C' && opening?.strain !== 'D') return { success: false,
+    telemetryLines: ['FAIL: no agreed opening minor.'] };
+  const suit = opening.strain;
+  const f = context.handFacts;
+  const outside = SUITS.filter((other) => other !== suit).map((other) => ({
+    suit: other, length: f.lengths[other], stopped: hasBasicSuitStopper(context, other),
+  }));
+  const minorLength = f.lengths[suit];
+  const solid = hasSolidSuitTopHonors(context.hand, suit);
+  const noVoid = f.voidCount === 0;
+  const ordinaryShape = f.balancedOrSemiBalanced;
+  const ordinary = noVoid && ordinaryShape && outside.filter((holding) => holding.stopped).length >= 2 &&
+    outside.every((holding) => holding.length !== 2 || holding.stopped);
+  // Do not assume that a natural raise promises a particular missing honor or entry.
+  const longMinorAllowed = allowLongMinor && getDirectInterference(context.dealer, context.auction) === 'none' &&
+    getSandwichCallForOpenerRebid(context.dealer, context.auction) === null;
+  const longMinor = longMinorAllowed && noVoid && minorLength >= 7 && solid &&
+    outside.every((holding) => holding.stopped);
+  const requirements: NonNullable<CallEvidence['requirements']> = [
+    { kind: 'hcp', actual: f.hcp, max: 21, passed: f.hcp <= 21 },
+    { kind: 'totalPoints', actual: f.totalPointsWLength, min, valuation: 'length',
+      passed: f.totalPointsWLength >= min },
+  ];
+  // A dedicated sandwich rule has not gone through the reused-rule opposing-suit filter.
+  const sandwichCall = getSandwichCallForOpenerRebid(context.dealer, context.auction);
+  const opposing = sandwichCall === null ? null : parseSuitBid(sandwichCall);
+  if (opposing !== null && opposing.strain !== 'NT') {
+    requirements.push({ kind: 'stopper', suit: opposing.strain,
+      passed: hasBasicSuitStopper(context, opposing.strain) });
+  }
+  const success = requirements.every((check) => check.passed) && (ordinary || longMinor);
+  return { success, telemetryLines: [`${success ? 'PASS' : 'FAIL'}: ${f.totalPointsWLength} length points; ` +
+    `ordinary NT=${ordinary}, long-minor NT=${longMinor}, no void=${noVoid}.`],
+    callEvidence: { requirements, minorRaisePlacement: { kind: 'notrump', suit, minorLength, solid,
+      ordinaryShape, noVoid, longMinorAllowed, outside, ordinary, longMinor } } };
+}
+
+/// Revalue a publicly established natural minor fit for suit game. Responder's minimum
+/// support is five clubs or four diamonds; the actual responder hand is never consulted.
+export function openerMinorRaiseGameApplies (context: RuleEvalContext, limit: boolean): AppliesWhenResult {
+  const opening = getOpenerOpeningBid(context);
+  if (opening?.strain !== 'C' && opening?.strain !== 'D') return { success: false,
+    telemetryLines: ['FAIL: no agreed opening minor.'] };
+  const f = context.handFacts;
+  const minHcp = limit ? 13 : 16;
+  const minPoints = limit ? 18 : 21;
+  const shortness = f.singletonCount + f.voidCount > 0;
+  const requirements: NonNullable<CallEvidence['requirements']> = [
+    { kind: 'hcp', actual: f.hcp, min: minHcp, max: 21, passed: f.hcp >= minHcp && f.hcp <= 21 },
+    { kind: 'totalPoints', actual: f.totalPointsWShortage, min: minPoints, valuation: 'shortage',
+      passed: f.totalPointsWShortage >= minPoints },
+    guaranteedFitRequirement(context, opening.strain, opening.strain === 'C' ? 5 : 4, 9),
+  ];
+  const success = shortness && requirements.every((check) => check.passed);
+  return { success, telemetryLines: [`${success ? 'PASS' : 'FAIL'}: ${f.totalPointsWShortage} shortage points, ` +
+    `known fit and shortness=${shortness}.`], callEvidence: { requirements,
+    minorRaisePlacement: { kind: 'minor', shortness } } };
+}
+
+/// Game interest is not itself a game-placement recommendation. The shared boundary
+/// suppression removes this guidance when an independently qualifying call exists.
+export function openerMinorRaiseGameBoundaryApplies (context: RuleEvalContext, min: number): AppliesWhenResult {
+  const success = context.handFacts.totalPointsWLength >= min;
+  return { success, telemetryLines: [`Game interest after natural minor raise: ${success}.`] };
+}
+
 /// Responder promises five clubs or four diamonds. Require nine combined trumps,
 /// not a hidden assumption that a convenient diamond opening promises four cards.
 export function openerSandwichMinorRaiseApplies (call: Call, context: RuleEvalContext): AppliesWhenResult {
@@ -2924,7 +2997,7 @@ function getWeakTwoInquiryRebidFacts(context: RuleEvalContext, openingSuit: Suit
     hcp,
     minimum: hcp >= 5 && hcp <= 8,
     maximum: hcp >= 9 && hcp <= 11,
-    solidOpeningSuit: hasSolidWeakTwoSuit(context.hand, openingSuit),
+    solidOpeningSuit: hasSolidSuitTopHonors(context.hand, openingSuit),
     hasSideFeature: hasSideAceOrKing(context, openingSuit),
     featureSuit,
     featureHonor,

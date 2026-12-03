@@ -709,9 +709,9 @@ export const OPENER_REBID_AFTER_MINOR_RAISE_TEST_DEALS: RuleTestDeal[] = [
     west: { S: 'J92', H: 'QJT8', D: '52', C: 'A963' },
   },
   {
-    description: '1C-2C-3NT: a seven-card club suit and extreme 3-2-1-7 shape keep five clubs ' +
-                 'as a modeled judgment alternative behind the usual 3NT game.',
-    practiceAuction: ['1C', 'Pass', '2C', 'Pass', '3NT'],
+    description: 'A seven-card agreed minor and outside singleton diamond favor minor game; ' +
+                 '3NT would need stopper and entry judgment beyond the selected treatment.',
+    practiceAuction: ['1C', 'Pass', '2C', 'Pass', '5C'],
     expectedOpeningCalls: [
       { call: '1C', ruleIds: ['open-convenient-minor'] },
     ],
@@ -719,11 +719,9 @@ export const OPENER_REBID_AFTER_MINOR_RAISE_TEST_DEALS: RuleTestDeal[] = [
       { call: '2C', ruleIds: ['respond-to-minor-w/-raise-to-two'] },
     ],
     expectedOpenerRebidCalls: [
-      { call: '3NT', ruleIds: ['opener-rebid-3nt-after-minor-simple-raise'] },
       { call: '5C', ruleIds: ['opener-rebid-game-minor-after-minor-simple-raise'] },
     ],
-    expectedOpenerRebidCallOrder: [['3NT', '5C']],
-    rejectedOpenerRebidCalls: ['Pass', '3C'],
+    rejectedOpenerRebidCalls: ['Pass', '3C', '3NT'],
     north: { S: 'AQ4', H: 'K3', D: '6', C: 'AKJ9864' },
     south: { S: 'J82', H: 'Q74', D: 'A2', C: 'Q7532' },
     east: { S: 'T95', H: 'AJ98', D: 'Q9543', C: 'T' },
@@ -768,9 +766,9 @@ export const OPENER_REBID_AFTER_MINOR_RAISE_TEST_DEALS: RuleTestDeal[] = [
     west: { S: 'T53', H: 'QT53', D: '6', C: 'KT642' },
   },
   {
-    description: '1D-3D-3NT: a seven-card diamond suit and extreme distribution keep five diamonds ' +
-                 'as a natural judgment alternative behind the usual 3NT acceptance.',
-    practiceAuction: ['1D', 'Pass', '3D', 'Pass', '3NT'],
+    description: 'A seven-card agreed minor and outside singleton club favor minor game; ' +
+                 '3NT would need stopper and entry judgment beyond the selected treatment.',
+    practiceAuction: ['1D', 'Pass', '3D', 'Pass', '5D'],
     expectedOpeningCalls: [
       { call: '1D', ruleIds: ['open-convenient-minor'] },
     ],
@@ -778,15 +776,43 @@ export const OPENER_REBID_AFTER_MINOR_RAISE_TEST_DEALS: RuleTestDeal[] = [
       { call: '3D', ruleIds: ['respond-to-minor-w/-limit-raise'] },
     ],
     expectedOpenerRebidCalls: [
-      { call: '3NT', ruleIds: ['opener-rebid-3nt-after-minor-limit-raise'] },
       { call: '5D', ruleIds: ['opener-rebid-game-minor-after-minor-limit-raise'] },
     ],
-    expectedOpenerRebidCallOrder: [['3NT', '5D']],
-    rejectedOpenerRebidCalls: ['Pass'],
+    rejectedOpenerRebidCalls: ['Pass', '3NT'],
     north: { S: 'AQ4', H: 'K3', D: 'AKJ9864', C: '6' },
     south: { S: 'T82', H: 'Q74', D: 'QT753', C: 'AK' },
     east: { S: 'J73', H: 'A986', D: '', C: 'J97543' },
     west: { S: 'K965', H: 'JT52', D: '2', C: 'QT82' },
+  },
+  {
+    description: '1D-3D-5D: Five-five minors, a heart void and a known nine-card diamond fit ' +
+                 'justify considering minor game instead of an unprotected 3NT.',
+    practiceAuction: ['1D', 'Pass', '3D', 'Pass', '5D'],
+    expectedOpeningCalls: [{ call: '1D', ruleIds: ['open-convenient-minor'] }],
+    expectedResponseCalls: [{ call: '3D', ruleIds: ['respond-to-minor-w/-limit-raise'] }],
+    expectedOpenerRebidCalls: [{ call: '5D', ruleIds: ['opener-rebid-game-minor-after-minor-limit-raise'] }],
+    rejectedOpenerRebidCalls: ['3NT', 'Pass'],
+    north: { S: 'K97', H: '', D: 'AJT65', C: 'AQ654' },
+    east: { S: 'AQ42', H: 'J9732', D: '72', C: 'K7' },
+    south: { S: 'JT8', H: 'AK', D: 'K943', C: 'JT93' },
+    west: { S: '653', H: 'QT8654', D: 'Q8', C: '82' },
+  },
+  {
+    description: '1C-2C-3NT: A seven-card AKQJ-headed club suit and basic outside stoppers ' +
+                 'support 3NT despite the singleton ace; five clubs also qualifies.',
+    practiceAuction: ['1C', 'Pass', '2C', 'Pass', '3NT'],
+    expectedOpeningCalls: [{ call: '1C', ruleIds: ['open-convenient-minor'] }],
+    expectedResponseCalls: [{ call: '2C', ruleIds: ['respond-to-minor-w/-raise-to-two'] }],
+    expectedOpenerRebidCalls: [
+      { call: '3NT', ruleIds: ['opener-rebid-3nt-after-minor-simple-raise'] },
+      { call: '5C', ruleIds: ['opener-rebid-game-minor-after-minor-simple-raise'] },
+    ],
+    expectedOpenerRebidCallOrder: [['3NT', '5C']],
+    rejectedOpenerRebidCalls: ['Pass', '3C'],
+    north: { S: 'A', H: 'K7', D: 'Q82', C: 'AKQJ864' },
+    east: { S: 'KJT85', H: 'T984', D: 'J954', C: '' },
+    south: { S: 'Q73', H: 'Q3', D: 'A76', C: 'T9532' },
+    west: { S: '9642', H: 'AJ652', D: 'KT3', C: '7' },
   },
 ];
 

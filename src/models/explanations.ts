@@ -206,6 +206,8 @@ export function getConventionalForcingPassFailureLines(result: BidEvalResult): s
 
 
 function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts): string[] {
+  const minorPlacement = getMinorRaisePlacementFailureLines(result);
+  if (minorPlacement.length > 0) return minorPlacement;
   // These competitive opener rules reuse quiet descriptions, but a rejected call must
   // not inherit the quiet auction's forcing, signoff, or invitation explanation.
   if (result.ruleDiagnostics.some(({ rule, candidates }) =>
@@ -474,6 +476,11 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
   const firstEvidenceLine = lines.length;
   const competitiveOpener = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
+  if (competitiveOpener?.callEvidence?.minorRaisePlacement !== undefined) {
+    lines.push(...getMinorRaisePlacementLines(competitiveOpener));
+    if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
+    return;
+  }
   if (competitiveOpener?.callEvidence?.openerSandwichContinuation !== undefined) {
     lines.push(...getOpenerSandwichContinuationLines(competitiveOpener));
     if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
@@ -8416,6 +8423,81 @@ export function getConventionalResponderRebidFailureLines(result: BidEvalResult)
 //// Opener's rebid after responder raises the original suit
 ///
 
+/// Explain the actual qualified path; a strong long minor is a potential trick source,
+/// not a promise that every card will cash or that partner has the missing honors.
+function getMinorRaisePlacementLines (candidate: CandidateCallMatch): string[] {
+  const e = candidate.callEvidence?.minorRaisePlacement;
+  const points = minorRequirement(candidate, 'totalPoints');
+  const hcp = minorRequirement(candidate, 'hcp');
+  if (e === undefined || points === undefined || hcp === undefined) return [];
+  const id = `[${candidate.rule.id}]`;
+  const strength = `Your ${hcp.actual} HCP and ${points.actual} total points with ${points.valuation} `;
+  if (e.kind === 'minor') {
+    const fit = minorRequirement(candidate, 'guaranteedFit');
+    if (fit === undefined) return [];
+    return [`${strength} meet the selected minor-game strength requirement.  Partner promises at least ` +
+      `${fit.partnerMinimum} ${suitPlural(`1${fit.suit}` as Call)}; your ${fit.ownLength} guarantee ` +
+      `at least ${fit.combinedMinimum} trumps.  Your shortness adds offensive value in the known fit.  ` +
+      `${candidate.call} is a natural game placement; eleven tricks and control of fast losers still require judgment ${id}.`];
+  }
+  const stopped = e.outside.filter((holding) => holding.stopped)
+    .map((holding) => suitPlural(`1${holding.suit}` as Call)).join(', ');
+  const route = e.ordinary ? 'balanced or semi-balanced shape and the selected outside-suit protection' :
+    `${e.minorLength} ${suitPlural(`1${e.suit}` as Call)} headed by AKQJ and basic protection in every outside suit.  ` +
+    'The strong long minor is a potential source of tricks despite the unusual distribution';
+  return [`${strength} qualify for game with ${route}.  Basic stoppers: ${stopped}.  ` +
+    `3NT needs nine tricks, not eleven.  Stoppers are approximations; the missing honors and entries ` +
+    `in partner's hand are not promised by the raise ${id}.`];
+}
+
+/// Report the attempted placement's actual failed checks, including why neither NT path
+/// qualifies, rather than assuming the rejected call is always wrong in bridge.
+function getMinorRaisePlacementFailureLines (result: BidEvalResult): string[] {
+  if (result.userCallMatchingRules.length > 0) return [];
+  for (const diagnostic of result.ruleDiagnostics) {
+    const candidate = diagnostic.candidates.find((item) => item.call === result.normalizedCall &&
+      !item.ruleApplies && item.callEvidence?.minorRaisePlacement !== undefined);
+    const e = candidate?.callEvidence?.minorRaisePlacement;
+    if (candidate === undefined || e === undefined) continue;
+    const reasons: string[] = [];
+    const id = `[${candidate.rule.id}]`;
+    const hcp = minorRequirement(candidate, 'hcp');
+    const points = minorRequirement(candidate, 'totalPoints');
+    if (hcp !== undefined && !hcp.passed) reasons.push(`The selected treatment requires ${strengthRange(hcp)}; you have ${hcp.actual} HCP ${id}.`);
+    if (points !== undefined && !points.passed) reasons.push(`The selected treatment requires ${strengthRange(points, points.valuation)}; ` +
+      `you have ${points.actual} total points with ${points.valuation} ${id}.`);
+    if (e.kind === 'minor') {
+      const fit = minorRequirement(candidate, 'guaranteedFit');
+      if (fit !== undefined && !fit.passed) reasons.push(`Your ${fit.ownLength} cards plus partner's public minimum of ` +
+        `${fit.partnerMinimum} guarantee only ${fit.combinedMinimum} trumps; this treatment requires ${fit.required} ${id}.`);
+      if (!e.shortness) reasons.push(`The distributional minor-game treatment requires a singleton or void ${id}.`);
+    } else {
+      if (!e.noVoid) reasons.push(`Your void has no stopper of its own; the natural minor raise has not promised one in that suit.  ` +
+        `BiddyBop does not recommend 3NT here with a void ${id}.`);
+      else if (!e.ordinary && !e.longMinor) {
+        if (!e.ordinaryShape) reasons.push(`The ordinary 3NT treatment requires balanced or semi-balanced shape ${id}.`);
+        if (e.outside.filter((holding) => holding.stopped).length < 2) reasons.push(`The ordinary treatment requires basic stoppers in at least two outside suits ${id}.`);
+        const weakDoubletons = e.outside.filter((holding) => holding.length === 2 && !holding.stopped)
+          .map((holding) => suitPlural(`1${holding.suit}` as Call));
+        if (weakDoubletons.length > 0) reasons.push(`Your outside doubleton in ${weakDoubletons.join(' and ')} lacks the selected basic stopper ${id}.`);
+        if (e.longMinorAllowed && e.minorLength >= 7) {
+          const missing = e.outside.filter((holding) => !holding.stopped)
+            .map((holding) => suitPlural(`1${holding.suit}` as Call));
+          reasons.push('The narrow long-minor exception requires seven or more cards headed by AKQJ and basic protection in every outside suit.  ' +
+            (!e.solid ? 'Your minor lacks at least one of these top honors.  ' : '') +
+            (missing.length > 0 ? `Outside protection is missing in ${missing.join(' and ')}.  ` : '') +
+            `A less solid suit or reliance on partner for a stopper or entry requires judgment ${id}.`);
+        }
+      }
+      const opponentStopper = minorRequirement(candidate, 'stopper');
+      if (opponentStopper !== undefined && !opponentStopper.passed && opponentStopper.suit !== undefined)
+        reasons.push(`The competitive treatment also requires a basic stopper in the opponent's ${suitPlural(`1${opponentStopper.suit}` as Call)} ${id}.`);
+    }
+    return reasons;
+  }
+  return [];
+}
+
 const OPENER_RAISE_RULE_IDS = [
   'opener-rebid-pass-after-minor-simple-raise',
   'opener-rebid-raise-to-three-after-minor-simple-raise',
@@ -8459,29 +8541,9 @@ export function getOpenerRaiseRebidLines(
       reason = 'With 17–18 length-adjusted points, raising the agreed minor to three ' +
         'invites game. Responder can decline; 3NT is normally the more attractive minor-fit game.';
       break;
-    case 'opener-rebid-3nt-after-minor-simple-raise':
-      reason = 'At 19 or more length-adjusted points, the app selects 3NT as the usual ' +
-        'minor-fit game: nine tricks rather than eleven for five of a minor. ' +
-        'The uncontested rule does not prove that all outside suits are stopped.';
-      break;
-    case 'opener-rebid-game-minor-after-minor-simple-raise':
-      reason = `Your ${suitLength}-card agreed minor, extreme shape and 19+ total points ` +
-        'permit the distributional 5-minor game alternative. It needs eleven tricks; ' +
-        '3NT remains a supported choice when outside suits can be handled.';
-      break;
     case 'opener-rebid-pass-after-minor-limit-raise':
       reason = 'Responder’s natural jump raise to three of the minor invites game. ' +
         'A 12–13-point minimum can decline and stop at the three level.';
-      break;
-    case 'opener-rebid-3nt-after-minor-limit-raise':
-      reason = 'Responder invited with about 11–12 points. The 14+ total-point acceptance ' +
-        'prefers nine tricks in 3NT to eleven in five of the minor. Suit stoppers ' +
-        'and likely tricks still need bridge judgment.';
-      break;
-    case 'opener-rebid-game-minor-after-minor-limit-raise':
-      reason = `Your ${suitLength}-card agreed minor and extreme shape, with 17+ total ` +
-        'points, support choosing five of the minor instead of 3NT. ' +
-        'That alternative requires eleven tricks.';
       break;
     case 'opener-rebid-pass-after-major-limit-raise':
       reason = 'Responder’s jump raise invites game with approximately 11–12 support points. ' +
