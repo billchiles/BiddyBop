@@ -472,7 +472,9 @@ not exact wording.
 
 - Responding to a natural 20-21 HCP 2NT opening, Pass is available with 0-3 HCP regardless
   of distribution; a qualifying suit response takes precedence. With ordinary 4-10 HCP,
-  bid 3NT even when unbalanced if no preferred suit route applies. When Stayman or Jacoby
+  bid 3NT even when unbalanced if no preferred suit route applies and responder has no void.
+  A void with game values and no selected suit route receives judgment guidance, not an automatic
+  3NT or Pass. Responder need not personally stop each suit. When Stayman or Jacoby
   is disabled, the corresponding 3C or 3D call may be natural and game forcing with 10+ HCP,
   a five-card-or-longer minor, and an unbalanced hand; opener's basic continuation is 3NT.
   The usual 25-combined-HCP game guideline is not an absolute requirement.
@@ -482,7 +484,11 @@ not exact wording.
 - After natural 1NT or 2NT, ordinary Stayman replies are one level above the opening: deny
   both majors with D, show H with four or more hearts (including both four-card majors), or
   show S with four or more spades and fewer than four hearts. Jacoby and Texas transfers are
-  completed normally at the next required level.
+  completed normally at the next required level. After 2NT Stayman finds no major fit,
+  responder's 4–10 HCP 3NT requires no void and no five-card-or-longer major still to explore.
+  After a Jacoby transfer, the five-card-major choice-of-games 3NT requires balanced shape
+  after 1NT or balanced/semi-balanced shape after 2NT, with fewer than four cards in the
+  other major. Further opener choice of game is beyond the modeled continuation depth.
 
 - Opener passes direct natural 3NT/6NT/7NT signoffs, natural 4M with Texas off, and weak
   natural 2M signoffs over 1NT with Jacoby off. With Texas enabled, 4H is instead the
