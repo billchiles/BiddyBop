@@ -769,16 +769,33 @@ export const ResponseBidRules: BidRule[] = [
   //
   {
     id: 'respond-to-2nt-w/-3nt-4-10',
-    // With 4-10 HCP, 3NT is the ordinary game destination when no preferred suit response applies.
+    // With 4-10 HCP and no void, 3NT is the ordinary game destination when no preferred suit response applies.
     kind: 'responseBid',
     title: 'Bid 3NT over 2NT with ordinary game values',
     auctionContext: { stage: 'responding', interference: 'none', auction: ['2NT'] },
     calls: ['3NT'],
     callCategory: ['signoff', 'natural'],
-    appliesWhen: { hcp: { min: 4, max: 10 } },
+    appliesWhen: { hcp: { min: 4, max: 10 }, shape: { noVoid: true } },
     guidance: ['A qualifying Stayman, transfer, natural major, or strong natural minor route ' +
-               'takes precedence over this notrump fallback.'],
+               'takes precedence over this notrump fallback.',
+               'A singleton or long minor is permitted; a void requires additional judgment.'],
     meaning: 'Place the contract in 3NT when no preferred suit response is available.',
+  },
+  //
+  {
+    id: 'respond-to-2nt-boundary-void-game',
+    kind: 'scopeBoundary',
+    title: 'Game placement with a void after 2NT',
+    auctionContext: { stage: 'responding', interference: 'none', auction: ['2NT'] },
+    scopeBoundaryWhen: (context) => ({
+      success: context.handFacts.hcp >= 4 && context.handFacts.hcp <= 10 &&
+        context.handFacts.voidCount > 0,
+      telemetryLines: ['Check for a void with ordinary game values after 2NT.'],
+    }),
+    meaning: 'Game values with a void and no qualifying suit response require strain judgment.',
+    guidance: ['Opener promises a strong balanced hand, not a stopper in every suit. ' +
+               'A void may affect suit choice, entries and trick development; 3NT can still be ' +
+               'right in practice, but is not automatically selected here.'],
   },
   //
   {
