@@ -21,12 +21,12 @@ and prints a short summary. It is not part of the normal build or test commands.
 | Executable rule declarations | **741** |
 | Distinct executable rule IDs | **717** |
 | Extra executable declarations from reused IDs | **24** |
-| Scope-boundary declarations | **121** |
-| Distinct scope-boundary IDs | **120** |
-| Combined executable plus scope declarations | **862** |
-| Distinct IDs including scope boundaries | **837** |
-| Distinct IDs with a nonempty meaning | **830** |
-| Distinct IDs with nonempty guidance | **515** |
+| Scope-boundary declarations | **123** |
+| Distinct scope-boundary IDs | **122** |
+| Combined executable plus scope declarations | **864** |
+| Distinct IDs including scope boundaries | **839** |
+| Distinct IDs with a nonempty meaning | **832** |
+| Distinct IDs with nonempty guidance | **519** |
 
 A rule ID can occur in more than one collection, principally responding and
 advancing. The difference between declarations and distinct IDs applies to
@@ -38,16 +38,16 @@ represent independent bidding treatments.
 | Measurement | Count |
 |---|---:|
 | Practice buckets | **70** |
-| Distinct practice-deal definitions | **724** |
-| Practice selections | **724** |
-| Recorded auction calls across practice selections | **3,485** |
-| Calls at supported evaluator stages | **3,164** |
+| Distinct practice-deal definitions | **726** |
+| Practice selections | **726** |
+| Recorded auction calls across practice selections | **3,495** |
+| Calls at supported evaluator stages | **3,174** |
 | Calls without a supported-stage classification | **321** |
 | Practice-guidance notes across selections | **32** |
-| Primary positive call/rule assertions | **1,881** |
-| Primary elimination assertions | **864** |
-| Primary call-order assertions | **31** |
-| Primary recorded-call checks | **1,774** |
+| Primary positive call/rule assertions | **1,886** |
+| Primary elimination assertions | **870** |
+| Primary call-order assertions | **30** |
+| Primary recorded-call checks | **1,780** |
 
 Primary assertion counts use the declared expected calls and rule IDs,
 rejected calls, ordering pairs, and tested auction positions from the practice
@@ -59,16 +59,16 @@ also runs separate regression and agreement-compatibility checks.
 
 | Distinct executable rule IDs | Count |
 |---|---:|
-| Qualified a recorded call | **577** |
+| Qualified a recorded call | **579** |
 | Qualified recorded call or a different alternative | **594** |
 | Considered in evaluator diagnostics | **687** |
 | Cited in generated core feedback | **594** |
-| Cited when not qualifying the entered call | **126** |
+| Cited when not qualifying the entered call | **125** |
 | Not represented by a qualifying call or alternative | **123** |
 
 **Executable rule coverage:** 82.8%.
-**Applicable scope-boundary IDs:** 5 of 120
-(4.2%). Scope boundaries are not qualifying calls.
+**Applicable scope-boundary IDs:** 5 of 122
+(4.1%). Scope boundaries are not qualifying calls.
 
 Unrepresented executable IDs are distinct from the separate scope boundaries.
 A rule considered in diagnostics may have failed an eligibility requirement;
@@ -83,7 +83,7 @@ Neither statistic alone establishes the instructional quality of a rule.
 | Responding | 117 | 3 | 106 | 107 | 10 | 117 |
 | Overcalling / overcaller rebids | 147 | 34 | 111 | 111 | 36 | 145 |
 | Advancing | 121 | 11 | 113 | 114 | 7 | 121 |
-| Opener rebids | 235 | 42 | 174 | 188 | 47 | 217 |
+| Opener rebids | 235 | 44 | 176 | 188 | 47 | 217 |
 | Responder rebids | 108 | 31 | 80 | 81 | 27 | 98 |
 
 **Considered in diagnostics** means that during replay of a recorded decision,
@@ -100,7 +100,7 @@ cannot be added to obtain the distinct-ID counts above.
 |---|---:|---:|---:|---:|---:|
 | opening | 13 | 12 | 92.3% | 1 | 0 / 0 |
 | responding | 117 | 107 | 91.5% | 10 | 1 / 3 |
-| openerRebid | 235 | 188 | 80.0% | 47 | 0 / 42 |
+| openerRebid | 235 | 188 | 80.0% | 47 | 0 / 44 |
 | responderRebid | 108 | 81 | 75.0% | 27 | 0 / 31 |
 | overcalling | 21 | 21 | 100.0% | 0 | 4 / 6 |
 | balancing | 6 | 6 | 100.0% | 0 | 0 / 1 |

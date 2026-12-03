@@ -213,9 +213,9 @@ export function hasPreemptSuitQuality (hand: Hand, suit: Suit): boolean {
     countSuitHonors(hand, suit, ['A', 'K', 'Q', 'J', 'T']) >= 3;
 }
 
-/// hasSolidWeakTwoSuit uses AKQJ as the executable approximation for a six-card suit solid enough
-/// to suggest 3NT after responder's forcing 2NT inquiry.
-export function hasSolidWeakTwoSuit (hand: Hand, suit: Suit): boolean {
+/// AKQJ is our conservative approximation for a long, solid suit as a source of NT tricks.
+/// Length and the auction-specific requirements are checked by the callers.
+export function hasSolidSuitTopHonors (hand: Hand, suit: Suit): boolean {
   return countSuitHonors(hand, suit, ['A', 'K', 'Q', 'J']) === 4;
 }
 

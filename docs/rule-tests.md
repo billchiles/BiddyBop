@@ -430,3 +430,12 @@ and auction; it does not claim that the evaluator first generated and then rejec
 A *call-order assertion* checks relative presentation preference when both calls legitimately
 survive; it does not eliminate the lower-ranked alternative. An expected call/rule pair is a
 *positive assertion*: the recorded call must qualify under that specific executable rule.
+
+The minor-raise game-placement checks distinguish ordinary NT distribution, outside
+stoppers and doubletons from the quiet seven-card AKQJ exception.  Synthetic cases
+verify rejection of voids, insufficient guaranteed fit, a missing top honor and
+the competitive long-minor exception, including initial Passes and redistribution
+of the other three hands.  Two added complete practice auctions teach the five-five
+minor hand with a void and a protected solid long minor; existing seven-card examples
+with an unprotected singleton now teach minor game.  Existing competitive examples
+use revised hands that qualify for the same recorded calls.

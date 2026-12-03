@@ -583,20 +583,29 @@ not exact wording.
 - After `1m-1NT`, a natural `3NT` rebid is 20-21 HCP with semi-balanced but not strict-balanced
   shape.  A strict-balanced 20-21 HCP hand belongs in the 2NT opening.
 
-- After a standard natural `1m-2m` minimum raise, opener passes with 12-16 total points,
-  raises the agreed minor to three with 17-18, and usually bids 3NT with 19+ total points.
-  A very long seven-card-or-longer minor with extreme distribution can keep five of the minor
-  available as a lower-ranked judgment alternative.
+- After a standard natural `1m-2m` minimum raise, opener passes with 12–16 length
+  points or invites with 17–18 by raising to three.  Natural 3NT game placement requires
+  19+ length points and at most 21 HCP, with the NT requirements below.  After a natural
+  `1m-3m` limit raise, 12–13 length points permit Pass; natural 3NT requires 14+ length
+  points and at most 21 HCP with the same NT requirements.
 
-- After a standard natural `1m-3m` limit raise, a bad 12-13-total-point minimum can Pass; with
-  14+ total points, 3NT is the usual game target.  With 17+ total points, a seven-card-or-longer
-  agreed minor, and extreme distribution, five of the minor remains a lower-ranked alternative.
+- Ordinary minor-raise 3NT requires balanced or semi-balanced shape, no void, basic stoppers
+  in at least two outside suits and a basic stopper in every outside doubleton.  In a quiet
+  auction only, an agreed minor of seven or more cards headed by AKQJ, no void, and basic
+  stoppers in all outside suits provide an alternative to the ordinary shape requirement.
+  A, Kx, Qxx and Jxxx or better are the shared basic-stopper approximation.  AKQJ is a
+  conservative executable solid-suit approximation shared with the weak-two 3NT rebid,
+  not a guarantee of running the suit.  Less solid suits, transportation and partner's
+  unpromised outside honors remain matters of judgment.
 
-- Minor-raise 3NT rules do not hard-require opener to hold full stoppers in all outside suits.
-  Guidance uses A, Kx or longer, or Qxx or longer as a conservative full-stopper heuristic when
-  human judgment makes stoppers relevant; Qx, Jxx, and lead/declaring-position-dependent holdings
-  remain judgment cases. The selected natural-minor-raise design excludes inverted minors and
-  stopper-showing continuations.
+- Natural five-minor game placement requires nine or more guaranteed combined trumps
+  (responder promises five clubs or four diamonds), a singleton or void, and 16–21 HCP
+  with 21+ shortage points after a simple raise or 13–21 HCP with 18+ shortage points
+  after a limit raise.  Preserve independent partscore or invitational candidates and
+  the existing preference for 3NT when both games qualify.  With game interest but
+  neither selected game placement, provide judgment guidance rather than inventing
+  a contract.  Inverted minors, stopper-showing continuations and four-minor invitations
+  are not modeled here.
 
 - After a natural `1m-2NT` response showing 11-12 HCP, balanced shape, and no four-card major,
   opener declines with 12 HCP, accepts with 14+ HCP, and keeps both Pass and 3NT available with
@@ -1173,9 +1182,10 @@ level is blocked.
 3m requires 12–16 length points and a guaranteed nine-card fit (four clubs or five diamonds
 opposite responder's five clubs or four diamonds, respectively). These competitive raises
 are nonforcing, not invitations. Retain game in the agreed major with 19+ shortage points,
-or in a seven-card minor with 19+ length points, at most 21 HCP and strongly unbalanced
-shape. Minor-opening 3NT requires 19+ length points, at most 21 HCP, suitable balanced or
-semi-balanced shape and a stopper in the actual natural opposing suit. Minimum fallback
+or in the agreed minor with the natural simple-raise game requirements (16–21 HCP,
+21+ shortage points, nine guaranteed trumps and a singleton or void).  Minor-opening
+3NT uses the ordinary minor-raise NT requirements, 19+ length points, at most 21 HCP
+and a stopper in the actual natural opposing suit; no long-minor exception.  Minimum fallback
 Pass uses 12–16 points in the corresponding valuation; 17+ with no action requires judgment.
 No automatic game tries, special NT escape or Redouble. Pass over Double leaves the doubled
 contract, subject to further bidding.
@@ -1207,8 +1217,9 @@ remain unjudged.
 
 **Natural invitations and higher responses.** Keep existing game-acceptance ranges: major
 limit raise 13+ shortage points; minor limit raise 3NT with 14+ length points, at most 21 HCP,
-suitable NT shape and an actual opposing stopper; long-minor game with 17+ length points,
-seven cards, at most 21 HCP and strongly unbalanced shape. Natural invitational minor 2NT
+the ordinary minor-raise NT requirements and an actual opposing stopper (no long-minor
+exception); minor game with 13–21 HCP, 18+ shortage points, nine guaranteed trumps and
+a singleton or void.  Natural invitational minor 2NT
 acceptance is 3NT with 13–21 HCP, suitable shape and the actual opposing stopper. The quiet
 12–13 minimum invitation-decline range is competitive fallback only: a qualifying acceptance
 suppresses Pass, and Pass leaves the opponent's contract. Stronger or unusually light hands

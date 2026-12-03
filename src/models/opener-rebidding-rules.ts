@@ -36,6 +36,7 @@ import {
   openerDisplacedMinorRepeatApplies, openerSandwichNtApplies, openerSandwichStrengthApplies,
   buildOpenerSandwichContinuationEvidence, openerSandwichTwoLevelStrengthApplies,
   openerSandwichNaturalNtApplies, openerSandwichInvitationStrengthApplies, openerSandwichMinorRaiseApplies,
+  openerMinorRaiseThreeNtApplies, openerMinorRaiseGameApplies, openerMinorRaiseGameBoundaryApplies,
   refineOpenerDisplacedMinorRepeat, refineOpenerVoluntaryJumpRepeat,
   refineForcingOneNtMinorFallback, refineOpenerFiveCardMinorFallback,
   openerExceptionalStrongMinorRebidBoundaryApplies,
@@ -1294,8 +1295,13 @@ export const OpenerRebidRules: BidRule[] = [
       sandwichInterference: 'suitOvercall', openerStrain: 'minor' },
     calls: ['3NT'], callCategory: ['signoff', 'natural'],
     deriveCallPublicMeaning: declaredCallsPublicMeaning,
-    appliesWhen: (_call, context) => openerSandwichNaturalNtApplies(context, 19, 21, 'length', 'balancedOrSemiBalanced'),
-    meaning: 'Natural 3NT with maximum opening values, suitable shape and the actual opposing-suit stopper.',
+    appliesWhen: (_call, context) => openerMinorRaiseThreeNtApplies(context, 19, false),
+    meaning: 'Place the contract in natural 3NT when game values and suitable NT prospects are established.',
+    guidance: ['BiddyBop uses balanced or semi-balanced shape without a void, basic stoppers in at ' +
+               'least two outside suits, and basic protection for every outside doubleton.',
+               'A basic stopper is A, Kx, Qxx or Jxxx or better; it is not a guaranteed trick.',
+               'Competition also requires a stopper in the actual opposing naturally bid suit.',
+               'Nine tricks are needed for 3NT; the minor raise does not promise specific outside honors.'],
   },
   //
   {
@@ -1361,8 +1367,13 @@ export const OpenerRebidRules: BidRule[] = [
       responderCall: { kind: 'raise', level: 3 } },
     calls: ['3NT'], callCategory: ['signoff', 'natural'],
     deriveCallPublicMeaning: declaredCallsPublicMeaning,
-    appliesWhen: (_call, context) => openerSandwichNaturalNtApplies(context, 14, 21, 'length', 'balancedOrSemiBalanced'),
-    meaning: 'Accept the natural invitation with game values, suitable NT shape and a basic opposing-suit stopper.',
+    appliesWhen: (_call, context) => openerMinorRaiseThreeNtApplies(context, 14, false),
+    meaning: 'Place the contract in natural 3NT when game values and suitable NT prospects are established.',
+    guidance: ['BiddyBop uses balanced or semi-balanced shape without a void, basic stoppers in at ' +
+               'least two outside suits, and basic protection for every outside doubleton.',
+               'A basic stopper is A, Kx, Qxx or Jxxx or better; it is not a guaranteed trick.',
+               'Competition also requires a stopper in the actual opposing naturally bid suit.',
+               'Nine tricks are needed for 3NT; the minor raise does not promise specific outside honors.'],
   },
   //
   {
@@ -1482,7 +1493,7 @@ export const OpenerRebidRules: BidRule[] = [
     id: 'opener-rebid-minor-game-after-sandwich-simple-raise',
     callEvidenceBuilder: buildOpenerSandwichContinuationEvidence,
     kind: 'openerRebid',
-    title: 'Consider five of the minor with a very long, unbalanced maximum',
+    title: 'Consider five of the minor with a known fit and useful shortness',
     auctionContext: { stage: 'openerRebid', sandwichResponseKind: 'naturalSimpleRaise',
       sandwichInterference: ['suitOvercall', 'takeoutDouble'], openerStrain: 'minor' },
     calls: ['5C', '5D'],
@@ -1494,11 +1505,12 @@ export const OpenerRebidRules: BidRule[] = [
       return refineOpenerOpeningSuitToLevel(calls, context, 5);
     },
     priority: { rank: 10, note: 'Judgment alternative to the usual 3NT game.' },
-    appliesWhen: { hcp: { max: 21 }, totalPoints: { min: 19 },
-                   suitLengths: [{ min: 7 }], shape: { balancedOrSemiBalanced: false } },
-    meaning: 'A very long minor and strongly unbalanced shape can make the minor-suit game preferable.',
-    guidance: ['3NT remains the usual game target; this is a conservative executable case for ' +
-               'choosing five of the minor when notrump is clearly less attractive.'],
+    appliesWhen: (_call, context) => openerMinorRaiseGameApplies(context, false),
+    meaning: 'Natural minor-suit game placement with a guaranteed fit and distributional strength.',
+    guidance: ['The selected game treatment requires nine or more known combined trumps and a singleton ' +
+               'or void, using shortage-adjusted strength.  Eleven tricks are needed in a minor game; ' +
+               'working honors and fast losers still require judgment.  3NT remains an alternative only ' +
+               'if its own requirements qualify.'],
   },
   //
   //// Competitive suit-opening rebids -- Responder's negative Double
@@ -4410,22 +4422,38 @@ export const OpenerRebidRules: BidRule[] = [
     calls: ['3NT'],
     callCategory: ['signoff', 'natural'],
     priority: { rank: 20, note: '3NT is the usual game target after a minor-suit fit.' },
-    appliesWhen: { hcp: { max: 21 }, totalPoints: { min: 19 } },
-    meaning: 'With maximum values, usually place the contract in 3NT rather than five of the minor.',
-    guidance: ['Outside-suit weakness is a reason for caution.  In an uncontested auction this ' +
-               'rule does not require opener personally to hold a full stopper in every outside ' +
-               'suit; when reused after a suit overcall, the shared competitive filter does require ' +
-               "a stopper in the opponent's suit.",
-               'For human judgment, a conservative full stopper is A, Kx or longer, or Qxx or ' +
-               'longer.  Partial holdings such as Qx or Jxx, or holdings whose effectiveness ' +
-               'depends on which hand declares and who leads the suit, may still be adequate in ' +
-               'practice as a judgment call.'],
+    appliesWhen: (_call, context) => openerMinorRaiseThreeNtApplies(context, 19, true),
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    meaning: 'Place the contract in natural 3NT when game values and suitable NT prospects are established.',
+    guidance: ['BiddyBop uses balanced or semi-balanced shape without a void, basic stoppers in at ' +
+               'least two outside suits, and basic protection for every outside doubleton.',
+               'A basic stopper is A, Kx, Qxx or Jxxx or better; it is not a guaranteed trick.',
+               'In a quiet auction, a seven-card-or-longer minor with AKQJ and basic stoppers in ' +
+               'every outside suit can justify 3NT even with a singleton.  This is a conservative ' +
+               'approximation; other strong minors, missing honors and entries require judgment.',
+               'Nine tricks are needed for 3NT; the minor raise does not promise specific outside honors.'],
+  },
+  //
+  {
+    id: 'opener-rebid-boundary-game-placement-after-minor-simple-raise',
+    kind: 'scopeBoundary',
+    title: 'Game-placement judgment after a natural minor raise',
+    auctionContext: {
+      stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1, openerStrain: 'minor',
+      responderCall: { kind: 'raise', level: 2, jump: 0 },
+      advancerCall: { kind: ['pass', 'raise', 'preemptiveRaise', 'newSuit', 'responsiveDouble'] },
+    },
+    scopeBoundaryWhen: (context) => openerMinorRaiseGameBoundaryApplies(context, 19),
+    meaning: 'The hand has game interest, but neither selected game placement is established.',
+    guidance: ['Investigate outside-suit protection, likely tricks, and entries before choosing 3NT ' +
+               'or five of the minor.  Further stopper-showing bids and natural four-minor ' +
+               'invitations depend on partnership agreements and are not modeled here.'],
   },
   //
   {
     id: 'opener-rebid-game-minor-after-minor-simple-raise',
     kind: 'openerRebid',
-    title: 'Consider five of the minor with a very long, unbalanced maximum',
+    title: 'Consider five of the minor with a known fit and useful shortness',
     auctionContext: {
       stage: 'openerRebid', sandwichInterference: 'none', openerRebidAfterInterference: true, openerLevel: 1, openerStrain: 'minor',
       responderCall: { kind: 'raise', level: 2, jump: 0 },
@@ -4440,11 +4468,12 @@ export const OpenerRebidRules: BidRule[] = [
       return refineOpenerOpeningSuitToLevel(calls, context, 5);
     },
     priority: { rank: 10, note: 'Judgment alternative to the usual 3NT game.' },
-    appliesWhen: { hcp: { max: 21 }, totalPoints: { min: 19 },
-                   suitLengths: [{ min: 7 }], shape: { balancedOrSemiBalanced: false } },
-    meaning: 'A very long minor and strongly unbalanced shape can make the minor-suit game preferable.',
-    guidance: ['3NT remains the usual game target; this is a conservative executable case for ' +
-               'choosing five of the minor when notrump is clearly less attractive.'],
+    appliesWhen: (_call, context) => openerMinorRaiseGameApplies(context, false),
+    meaning: 'Natural minor-suit game placement with a guaranteed fit and distributional strength.',
+    guidance: ['The selected game treatment requires nine or more known combined trumps and a singleton ' +
+               'or void, using shortage-adjusted strength.  Eleven tricks are needed in a minor game; ' +
+               'working honors and fast losers still require judgment.  3NT remains an alternative only ' +
+               'if its own requirements qualify.'],
   },
   //
   {
@@ -4472,23 +4501,38 @@ export const OpenerRebidRules: BidRule[] = [
     calls: ['3NT'],
     callCategory: ['signoff', 'natural'],
     priority: { rank: 20, note: '3NT is the usual game target after a minor-suit fit.' },
-    appliesWhen: { hcp: { max: 21 }, totalPoints: { min: 14 } },
-    meaning: 'Accept the invitation in the usual minor-suit game target, 3NT.',
-    guidance: ['Responder has shown about 11-12 HCP, so a useful 14+ total-point opener has ' +
-               'enough combined strength to consider game.',
-               'Outside-suit weakness is a reason for caution, but this uncontested rule does not ' +
-               'require opener personally to hold a full stopper in every outside suit.',
-               'For human judgment, a conservative full stopper is A, Kx or longer, or Qxx or ' +
-               'longer.  Partial holdings such as Qx or Jxx, or holdings whose effectiveness ' +
-               'depends on which hand declares and who leads the suit, may still be adequate in ' +
-               'practice as a judgment call.'],
+    appliesWhen: (_call, context) => openerMinorRaiseThreeNtApplies(context, 14, true),
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    meaning: 'Place the contract in natural 3NT when game values and suitable NT prospects are established.',
+    guidance: ['BiddyBop uses balanced or semi-balanced shape without a void, basic stoppers in at ' +
+               'least two outside suits, and basic protection for every outside doubleton.',
+               'A basic stopper is A, Kx, Qxx or Jxxx or better; it is not a guaranteed trick.',
+               'In a quiet auction, a seven-card-or-longer minor with AKQJ and basic stoppers in ' +
+               'every outside suit can justify 3NT even with a singleton.  This is a conservative ' +
+               'approximation; other strong minors, missing honors and entries require judgment.',
+               'Nine tricks are needed for 3NT; the minor raise does not promise specific outside honors.'],
+  },
+  //
+  {
+    id: 'opener-rebid-boundary-game-placement-after-minor-limit-raise',
+    kind: 'scopeBoundary',
+    title: 'Game-placement judgment after a natural minor raise',
+    auctionContext: {
+      stage: 'openerRebid', sandwichInterference: 'none', openerLevel: 1, openerStrain: 'minor',
+      responderCall: { kind: 'raise', level: 3, jump: 1 },
+    },
+    scopeBoundaryWhen: (context) => openerMinorRaiseGameBoundaryApplies(context, 14),
+    meaning: 'The hand has game interest, but neither selected game placement is established.',
+    guidance: ['Investigate outside-suit protection, likely tricks, and entries before choosing 3NT ' +
+               'or five of the minor.  Further stopper-showing bids and natural four-minor ' +
+               'invitations depend on partnership agreements and are not modeled here.'],
   },
   //
   {
     id: 'opener-rebid-game-minor-after-minor-limit-raise',
     callEvidenceBuilder: buildOpenerSandwichContinuationEvidence,
     kind: 'openerRebid',
-    title: 'Consider five of the minor with extra values and extreme distribution',
+    title: 'Consider five of the minor with a known fit and useful shortness',
     auctionContext: {
       stage: 'openerRebid', interference: 'none', openerRebidAfterInterference: true, sandwichInterference: ['none', 'suitOvercall'], openerLevel: 1, openerStrain: 'minor',
       responderCall: { kind: 'raise', level: 3, jump: 1 },
@@ -4502,11 +4546,12 @@ export const OpenerRebidRules: BidRule[] = [
       return refineOpenerOpeningSuitToLevel(calls, context, 5);
     },
     priority: { rank: 10, note: 'Judgment alternative to the usual 3NT game.' },
-    appliesWhen: { hcp: { max: 21 }, totalPoints: { min: 17 },
-                   suitLengths: [{ min: 7 }], shape: { balancedOrSemiBalanced: false } },
-    meaning: 'A very long agreed minor and extreme shape can make five of the minor preferable to 3NT.',
-    guidance: ['Keep 3NT available as the usual game; the lower-ranked five-minor candidate marks ' +
-               'a distributional judgment case rather than a mandatory choice.'],
+    appliesWhen: (_call, context) => openerMinorRaiseGameApplies(context, true),
+    meaning: 'Natural minor-suit game placement with a guaranteed fit and distributional strength.',
+    guidance: ['The selected game treatment requires nine or more known combined trumps and a singleton ' +
+               'or void, using shortage-adjusted strength.  Eleven tricks are needed in a minor game; ' +
+               'working honors and fast losers still require judgment.  3NT remains an alternative only ' +
+               'if its own requirements qualify.'],
   },
   //
   //// Minor opening -- Natural invitational 2NT response

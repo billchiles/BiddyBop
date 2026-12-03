@@ -513,6 +513,14 @@ export interface CallEvidence {
   )[];
   suppressedBy?: Call;
 
+  // Game placement after a natural minor raise; the two NT paths are alternatives.
+  minorRaisePlacement?: {
+    kind: 'notrump'; suit: 'C' | 'D'; minorLength: number; solid: boolean;
+    ordinaryShape: boolean; noVoid: boolean; longMinorAllowed: boolean;
+    outside: { suit: Suit; length: number; stopped: boolean }[];
+    ordinary: boolean; longMinor: boolean;
+  } | { kind: 'minor'; shortness: boolean };
+
   // Opening bids
   openingSelection?: {
     call: Call;
