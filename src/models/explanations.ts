@@ -208,6 +208,8 @@ export function getConventionalForcingPassFailureLines(result: BidEvalResult): s
 function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts): string[] {
   const ntInvitation = getOpenerNtInvitationFailureLines(result);
   if (ntInvitation.length > 0) return ntInvitation;
+  const ntGame = getOpenerNaturalOneNtGameFailureLines(result);
+  if (ntGame.length > 0) return ntGame;
   const minorPlacement = getMinorRaisePlacementFailureLines(result);
   if (minorPlacement.length > 0) return minorPlacement;
   // These competitive opener rules reuse quiet descriptions, but a rejected call must
@@ -481,6 +483,11 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
   if (competitiveOpener?.callEvidence?.openerNtInvitation !== undefined) {
     lines.push(...getOpenerNtInvitationLines(competitiveOpener));
+    if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
+    return;
+  }
+  if (competitiveOpener?.rule.kind === 'openerRebid' && competitiveOpener.callEvidence?.ntProtection !== undefined) {
+    lines.push(...getOpenerNaturalOneNtGameLines(competitiveOpener));
     if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
     return;
   }
@@ -6974,7 +6981,7 @@ export function getOpenerOneNtRebidLines(result: BidEvalResult, rule: BidRule): 
       `${hcpCheck.min}–${hcpCheck.max}` : '18–19'} HCP natural 2NT invitation. ` +
       `Your hand is ${balanced ? 'balanced' : 'semi-balanced'}; unlike a jump repeat ` +
       `of ${own}, this rebid uses HCP, not length points. Partner may Pass or bid game ` +
-      `according to their strength.${otherDescription} ${id}`];
+      `according to their strength. This invitation does not establish protection in every suit.${otherDescription} ${id}`];
   }
   if (rule.id === 'opener-rebid-jump-shift-lower-suit-after-minor-1nt' ||
       rule.id === 'opener-rebid-jump-shift-lower-suit-after-major-1nt') {
@@ -6984,10 +6991,7 @@ export function getOpenerOneNtRebidLines(result: BidEvalResult, rule: BidRule): 
       `economical description and establishes a forcing continuation.${otherDescription} ${id}`];
   }
   if (rule.id === 'opener-rebid-3nt-after-minor-1nt') {
-    return [`Your ${hcp} HCP fall in the 20–21 HCP natural game-rebid range. ` +
-      `The hand is semi-balanced but not strictly balanced, which is why the ` +
-      `ordinary 2NT opening was not used. Rebidding 3NT shows these values directly, ` +
-      `rather than making an 18–19 HCP invitation with 2NT.${otherDescription} ${id}`];
+    return getOpenerNaturalOneNtGameLines(candidate);
   }
   if (rule.id.includes('-game-minor-after-minor-1nt') ||
       rule.id.includes('-game-same-major-after-major-1nt')) {
@@ -7406,6 +7410,8 @@ function getOpenerSandwichContinuationLines (candidate: CandidateCallMatch): str
     description = `Your ${value}, ${shapeText} distribution and basic stopper in ${stoppers} qualify for natural ${call}. ` +
       (categories.includes('invitational') ? 'This is an invitation to game.' :
         categories.includes('signoff') ? 'This places the partnership in game.' : 'This describes the minimum balanced range.');
+    if (candidate.rule.id === 'opener-rebid-2nt-after-sandwich-1nt')
+      description += ' The invitation does not establish protection in every suit.';
   } else {
     const suit = call.slice(-1) as keyof typeof lengths;
     const own = suitPlural(`1${openingSuit}` as Call);
@@ -8505,6 +8511,45 @@ function getOpenerNtInvitationFailureLines (result: BidEvalResult): string[] {
         lines.push(`The narrow long-minor exception requires AKQJ, no void and basic stoppers in every outside suit.  ` +
           `Other suit quality, entries and partner's unpromised honors require judgment ${id}.`);
     }
+    if (lines.length > 0) return lines;
+  }
+  return [];
+}
+
+/// Explain strong game placement using the stored requirements and public promises.
+function getOpenerNaturalOneNtGameLines (candidate: CandidateCallMatch): string[] {
+  const hcp = minorRequirement(candidate, 'hcp');
+  if (hcp === undefined) return [];
+  const id = `[${candidate.rule.id}]`;
+  const laterStoppers = (candidate.callEvidence?.requirements ?? []).flatMap((check) =>
+    check.kind === 'stopper' && check.passed && check.suit !== undefined ?
+      [`You have a basic stopper in ${suitPlural(`1${check.suit}` as Call)}, ` +
+        `the suit introduced after responder's NT bid ${id}.`] : []);
+  return [`Responder's natural 1NT shows 6–10 HCP and balanced distribution. ` +
+    `Your ${hcp.actual} HCP meet the ${strengthRange(hcp)} range; semi-balanced (not strictly balanced) shape and selected ` +
+    `partnership suit protection qualify for natural 3NT ${id}.`,
+    ...getNtProtectionSupportLines(candidate, 'Responder', 'competitive 1NT', laterStoppers)];
+}
+
+/// Use the same stored checks for rejected calls, including sandwich continuations.
+function getOpenerNaturalOneNtGameFailureLines (result: BidEvalResult): string[] {
+  if (result.normalizedCall !== '3NT' || result.userCallMatchingRules.length > 0) return [];
+  for (const diagnostic of result.ruleDiagnostics) {
+    const candidate = diagnostic.candidates.find((item) => item.call === '3NT' && !item.ruleApplies &&
+      item.rule.kind === 'openerRebid' && item.callEvidence?.ntProtection !== undefined &&
+      item.callEvidence.openerNtInvitation === undefined);
+    if (candidate === undefined) continue;
+    const id = `[${candidate.rule.id}]`;
+    const lines: string[] = [];
+    for (const check of candidate.callEvidence?.requirements ?? []) {
+      if (check.passed) continue;
+      if (check.kind === 'hcp') lines.push(`This game placement requires ${strengthRange(check)}; you have ${check.actual} HCP ${id}.`);
+      if (check.kind === 'rebidShape') lines.push(`This game placement requires semi-balanced but not strictly balanced shape ${id}.`);
+      if (check.kind === 'stopper' && check.suit !== undefined)
+        lines.push(`The opponent introduced ${suitPlural(`1${check.suit}` as Call)} after responder's NT bid; ` +
+          `your own basic stopper is required ${id}.`);
+    }
+    lines.push(...getNtProtectionFailureLines(candidate, 'responder'));
     if (lines.length > 0) return lines;
   }
   return [];
@@ -9645,12 +9690,10 @@ export function getOpenerCompetitiveNaturalNtRebidLines(
     case 'opener-rebid-2nt-after-overcall-natural-1nt':
       decision = `Your ${facts.balanced ? 'balanced' : 'semi-balanced'} 18–19-HCP hand ` +
         'qualifies for a natural 2NT invitation. Responder may Pass with minimum values ' +
-        'or continue toward game with maximum values.';
+        'or continue toward game with maximum values. The invitation does not establish protection in every suit.';
       break;
     case 'opener-rebid-3nt-after-overcall-natural-1nt':
-      decision = 'Your 20–21 HCP and semi-balanced (but not strictly balanced) shape ' +
-        'satisfy the selected direct game treatment even opposite responder’s 6-HCP minimum.';
-      break;
+      return getOpenerNaturalOneNtGameLines(candidate);
     case 'opener-rebid-pass-after-overcall-natural-2nt':
       decision = 'Pass declines the natural 2NT game invitation. The selected acceptance ' +
         'starts at 14 HCP; this hand has insufficient HCP for that automatic game action.';

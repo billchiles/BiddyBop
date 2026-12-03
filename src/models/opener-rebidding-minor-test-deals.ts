@@ -180,8 +180,8 @@ export const OPENER_REBID_AFTER_MINOR_1NT_TEST_DEALS: RuleTestDeal[] = [
     west: { S: 'JT5', H: 'AQ6', D: '65', C: 'AT832' },
   },
   {
-    description: '1D-1NT: 20 HCP, 5-4-2-2; both a 2H reverse and 3NT remain reasonable ' +
-                 'modeled choices.',
+    description: '1D-1NT: 20 HCP, 5-4-2-2; show the heart suit with a reverse rather than ' +
+                 'place game in NT with an unprotected club doubleton.',
     practiceAuction: ['1D', 'Pass', '1NT', 'Pass', '2H'],
     expectedOpeningCalls: [
       { call: '1D', ruleIds: ['open-convenient-minor'] },
@@ -191,7 +191,6 @@ export const OPENER_REBID_AFTER_MINOR_1NT_TEST_DEALS: RuleTestDeal[] = [
     ],
     expectedOpenerRebidCalls: [
       { call: '2H', ruleIds: ['opener-rebid-reverse-after-minor-1nt'] },
-      { call: '3NT', ruleIds: ['opener-rebid-3nt-after-minor-1nt'] },
     ],
     north: { S: 'A2', H: 'KQJ2', D: 'AKQJ9', C: '85' },
     south: { S: 'K76', H: '985', D: '743', C: 'QJ64' },

@@ -587,7 +587,16 @@ not exact wording.
   maximum jump shift.  For example, 1C-1H-3D because 2D is a reverse, pushing partner to 3C.
 
 - After `1m-1NT`, a natural `3NT` rebid is 20-21 HCP with semi-balanced but not strict-balanced
-  shape.  A strict-balanced 20-21 HCP hand belongs in the 2NT opening.
+  shape, with the shared NT protection assessment. A strict-balanced 20-21 HCP hand belongs in
+  the 2NT opening. Quiet responder 1NT promises balance, not stoppers; direct competitive
+  natural 1NT promises the original opposing suit stopped. The same protection assessment
+  applies to the selected strong competitive 3NT rebids, but a suit introduced after responder's
+  1NT requires opener's actual basic stopper. Retain other natural suit actions; when none fits,
+  strong game values without suitable protection receive strain judgment, not an invented Pass.
+  The descriptive 18–19 HCP balanced or semi-balanced 2NT invitation after a natural 1NT
+  response retains its existing qualification (including the later opposing stopper in sandwich
+  competition). It does not promise comprehensive suit protection; subsequent invitations and
+  acceptances retain their existing strength, shape and fit requirements.
 
 - After a standard natural `1m-2m` minimum raise, opener passes with 12–16 length
   points or invites with 17–18 by raising to three.  Natural 3NT game placement requires
@@ -1204,7 +1213,7 @@ requires five or more in the first suit, four or more in the second and 12–18 
 A genuine reverse requires 17–21 length points and a longer first suit, and starts a new
 one-round force. Retain the seven-card, 19–21 length-point major game. Natural 2NT shows
 18–19 HCP and balanced or semi-balanced shape; minor-opening 3NT shows 20–21 HCP and
-semi-balanced (not strictly balanced) shape. Both require the actual opposing suit stopped;
+semi-balanced (not strictly balanced) shape and the shared NT protection assessment. Both require the actual opposing suit stopped;
 no invented NT escape after Double. Minimum fallback Pass uses 12–16 length points, with
 17+ without a qualifying rebid reaching a judgment boundary. A forcing 1NT does not require
 a manufactured minor after intervention. No displaced minor repeat merely because the two

@@ -1599,6 +1599,31 @@ export function openerSandwichNaturalNtApplies (context: RuleEvalContext,
     callEvidence: { requirements } };
 }
 
+//// Opener natural NT game placement after responder's NT
+
+/// Strong semi-balanced game placement needs protection as well as strength.
+/// A later opposing suit must be stopped by opener, not credited to responder.
+export function openerNaturalOneNtGameApplies (context: RuleEvalContext,
+    treatment: 'quiet' | 'direct' | 'sandwich'): AppliesWhenResult {
+  const opening = getOpenerOpeningBid(context);
+  if (opening === null || opening.strain === 'NT') return { success: false,
+    telemetryLines: ['FAIL: no natural suit opening.'] };
+  const f = context.handFacts;
+  const { promised, laterSuits } = getOpenerNaturalNtStopperPromises(context, treatment);
+  const protection = evaluateNtProtection(context, promised, opening.strain);
+  const requirements: NonNullable<CallEvidence['requirements']> = [
+    { kind: 'hcp', actual: f.hcp, min: 20, max: 21, passed: f.hcp >= 20 && f.hcp <= 21 },
+    { kind: 'rebidShape', shape: 'semiBalancedOnly', passed: f.balancedOrSemiBalanced && !f.balanced },
+    ...laterSuits.map((suit) => ({ kind: 'stopper' as const, suit,
+      passed: hasBasicSuitStopper(context, suit) })),
+  ];
+  const success = requirements.every((check) => check.passed) && protection.passed &&
+    (treatment !== 'sandwich' || laterSuits.length > 0);
+  return { success, telemetryLines: [`${success ? 'PASS' : 'FAIL'}: ${f.hcp} HCP, ` +
+    `semi-balanced=${f.balancedOrSemiBalanced && !f.balanced}, NT protection=${protection.passed}.`],
+    callEvidence: { requirements, ntProtection: protection } };
+}
+
 //// Opener acceptance of a natural 2NT invitation
 
 /// A natural 2NT response has promised balance, but only a competitive response
@@ -1610,17 +1635,7 @@ export function openerNaturalTwoNtAcceptanceApplies (context: RuleEvalContext,
     telemetryLines: ['FAIL: no natural suit opening.'] };
   const f = context.handFacts;
   const suit = opening.strain;
-  const openingInfo = getOpeningCallInfo(context.dealer, context.auction);
-  const priorOvercall = treatment === 'direct' && openingInfo !== null ?
-    parseSuitBid(context.auction[openingInfo.index + 1] ?? 'Pass') : null;
-  const promised: Suit[] = priorOvercall !== null && priorOvercall.strain !== 'NT' ?
-    [priorOvercall.strain] : [];
-  const action = treatment === 'sandwich' ? getSandwichCallForOpenerRebid(context.dealer, context.auction) : null;
-  const sandwich = action === null ? null : parseSuitBid(action);
-  const laterSuits = treatment === 'sandwich' && sandwich !== null && sandwich.strain !== 'NT' ?
-    [sandwich.strain] : treatment === 'direct' ?
-      getOpponentNaturallyBidSuitsForOpenerRebid(context.dealer, context.auction).filter((other) =>
-        !promised.includes(other)) : [];
+  const { promised, laterSuits } = getOpenerNaturalNtStopperPromises(context, treatment);
   const protection = evaluateNtProtection(context, promised, suit);
   const ordinaryShapeRequired = treatment !== 'direct';
   const ordinaryShape = f.balancedOrSemiBalanced;
@@ -1645,6 +1660,25 @@ export function openerNaturalTwoNtAcceptanceApplies (context: RuleEvalContext,
       ordinaryShapeRequired, ordinaryShape, noVoid, longMinorAllowed, longMinor,
       openingSuit: suit, openingLength, solid, ordinary,
     } } };
+}
+
+
+/// Separate the suits responder's natural competitive NT promised to stop from
+/// opposing suits introduced later. Only the public auction supplies these facts.
+function getOpenerNaturalNtStopperPromises (context: AuctionEvalContext,
+    treatment: 'quiet' | 'direct' | 'sandwich'): { promised: Suit[]; laterSuits: Suit[] } {
+  const openingInfo = getOpeningCallInfo(context.dealer, context.auction);
+  const priorOvercall = treatment === 'direct' && openingInfo !== null ?
+    parseSuitBid(context.auction[openingInfo.index + 1] ?? 'Pass') : null;
+  const promised: Suit[] = priorOvercall !== null && priorOvercall.strain !== 'NT' ?
+    [priorOvercall.strain] : [];
+  const action = treatment === 'sandwich' ? getSandwichCallForOpenerRebid(context.dealer, context.auction) : null;
+  const sandwich = action === null ? null : parseSuitBid(action);
+  const laterSuits = treatment === 'sandwich' && sandwich !== null && sandwich.strain !== 'NT' ?
+    [sandwich.strain] : treatment === 'direct' ?
+      getOpponentNaturallyBidSuitsForOpenerRebid(context.dealer, context.auction).filter((other) =>
+        !promised.includes(other)) : [];
+  return { promised, laterSuits };
 }
 
 
