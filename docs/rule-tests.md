@@ -448,3 +448,12 @@ initial Pass and with redistributed other hands (48 checks).  Public natural-sig
 meaning and auction endings are checked even for rejected 3NT calls; evidence is
 invariant to other hands.  The existing sandwich minor-2NT exercise now uses revised
 cards and continues through advancer's, responder's and sandwich overcaller's Passes.
+
+Defensive natural NT continuation checks cover all nine selected invitation and game-acceptance
+rules after partner's natural NT advance.  The 21 synthetic hands are replayed with and without
+an initial Pass and with redistribution of the other hands (84 checks).  Cases distinguish
+publicly protected shortness from unrelated shortness, Qx from a small doubleton, one unstopped
+suit from two, an actual new opposing suit from a negative Double, and an unbalanced weak-two
+suit-overcaller acceptance.  Evidence, scope boundaries, public interpretations and ending
+behavior are checked without reading partner's private hand.  All existing practice auctions
+and qualifying alternatives remain unchanged.

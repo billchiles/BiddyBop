@@ -618,7 +618,7 @@ not exact wording.
 - When partner has described a balanced natural NT hand, contract-placement rules can assess
   the acting hand's own basic stoppers together with any specific opposing-suit stoppers
   publicly promised by partner's earlier competitive NT bid.  Balance alone does not promise
-  particular honors.  The selected opener-acceptance treatment excludes the original suit from
+  particular honors.  The selected NT contract-placement treatment excludes the original suit from
   the protection count only with five or more cards; at most one assessed suit may be unstopped,
   and that holding must be at least three cards or Qx.  Qx is partial protection, not a basic
   stopper.  Direct competitive acceptance may be unbalanced, including a void in the suit
@@ -628,6 +628,17 @@ not exact wording.
   competition.  These are selected teaching checks, not guarantees of nine tricks.  Evidence
   retains the actual checks and distinguishes own stoppers from public promises; later calls
   retain their public meaning regardless of private qualification.
+
+- The shared NT protection assessment also applies to the selected direct, contested,
+  weak-two and sandwich defensive invitations and game acceptances after a natural NT advance.
+  The advance promises balance and stoppers in the naturally bid opposing suits known before
+  that advance.  A negative Double does not promise an additional stopper.  A natural suit
+  overcaller may exclude the original suit with five or more cards; a takeout Doubler assesses
+  all four suits.  A singleton or void in a publicly stopped opposing suit is permissible
+  when the other protection requirements qualify.  Weak-two suit-overcall acceptance uses this
+  assessment instead of requiring balanced or semi-balanced shape.  All existing strength
+  ranges, public meanings, nonforcing declines and scope boundaries are retained.  Descriptive
+  NT bids after suit advances retain their own balance and actual stopper requirements.
 
 - A direct natural `1m-3NT` response is a signoff showing balanced 13-15 HCP with no four-card
   major.  Pass remains available for opener.  With 18-21 HCP, opener may also bid quantitative
@@ -1473,7 +1484,7 @@ cards in partner's suit, repeat the original good six-card-or-longer overcall wi
 retained, but no direct forcing-new-suit obligations, routine third suits, or NT
 escapes are introduced. After a natural 1NT advance (balanced 8–11 HCP and all
 opposing naturally shown suits stopped) and responder Pass, invite with 15–16 HCP
-in 2NT. A full deal validates this invitation; no separate 17+ HCP 3NT ladder is
+and the shared NT protection assessment in 2NT. A full deal validates this invitation; no separate 17+ HCP 3NT ladder is
 added without a reachable reviewed setup. An undisturbed natural 3NT advance in C
 can be accepted with ordinary values, even with a very long overcall suit.
 

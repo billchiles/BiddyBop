@@ -750,7 +750,7 @@ export const OvercallRules: BidRule[] = [
     deriveCallPublicMeaning: (calls, context) => refineSandwichOvercallerRebid(calls, context, 'inviteNt'),
     appliesWhen: (call, context) => sandwichOvercallerRebidApplies(call, context, 'inviteNt'),
     meaning: 'Invite with 15–16 HCP opposite partner’s balanced 8–11 HCP and stoppers in the opposing naturally bid suits.',
-    guidance: ['Working values and stoppers matter; the point range is a selected teaching treatment, not a guarantee of game.'],
+    guidance: ['The selected partnership protection and point requirements are teaching constraints, not a guarantee of game.'],
   },
   {
     id: 'overcaller-rebid-sandwich-pass', kind: 'overcallerRebid',
@@ -1196,7 +1196,7 @@ export const OvercallRules: BidRule[] = [
     calls: ['2NT'],
     appliesWhen: (call, context) => naturalSuitOvercallerRebidApplies(call, context, 'nt-invite'),
     callCategory: ['natural', 'invitational'],
-    meaning: 'Invite game with extras opposite 8–11 balanced points.',
+    meaning: 'Invite game with extras and suitable partnership suit protection opposite 8–11 balanced HCP.',
     guidance: ['Advancer normally declines with a minimum and accepts with sufficient ' +
                'maximum values and adequate notrump stoppers.'],
   },
@@ -1209,7 +1209,7 @@ export const OvercallRules: BidRule[] = [
     calls: ['3NT'],
     appliesWhen: (call, context) => naturalSuitOvercallerRebidApplies(call, context, 'nt-game'),
     callCategory: ['natural', 'signoff'],
-    meaning: 'Bid natural 3NT with sufficient overcall strength to accept game.',
+    meaning: 'Bid natural 3NT with sufficient overcall strength and selected partnership suit protection.',
   },
   //
   //// Natural suit overcall -- Judgment boundaries
@@ -1426,7 +1426,7 @@ export const OvercallRules: BidRule[] = [
     calls: ['2NT'],
     appliesWhen: (call, context) => contestedSuitOvercallerRebidApplies(call, context, 'nt-invite'),
     callCategory: ['invitational'],
-    meaning: 'With extras, invite notrump game by raising advancer to 2NT.',
+    meaning: 'With extras and suitable partnership suit protection, invite notrump game with 2NT.',
   },
   //
   {
@@ -1438,7 +1438,7 @@ export const OvercallRules: BidRule[] = [
     calls: ['3NT'],
     appliesWhen: (call, context) => contestedSuitOvercallerRebidApplies(call, context, 'nt-game'),
     callCategory: ['natural'],
-    meaning: 'A stronger overcaller can accept a natural invitation or improve a 1NT advance.',
+    meaning: 'With sufficient strength and suitable partnership suit protection, accept a natural invitation or improve a 1NT advance.',
   },
   //
   {
@@ -1663,7 +1663,7 @@ export const OvercallRules: BidRule[] = [
     calls: ['3NT'],
     callCategory: ['natural'],
     appliesWhen: (call, context) => weakTwoDoublerRebidApplies(call, context, 'nt-game'),
-    meaning: 'Bid 3NT with suitable combined values opposite the 11–12 HCP invitation.',
+    meaning: 'Bid 3NT with suitable combined values and partnership suit protection opposite the 11–12 HCP invitation.',
   },
   //
   {
@@ -1796,7 +1796,7 @@ export const OvercallRules: BidRule[] = [
     calls: ['3NT'],
     callCategory: ['natural'],
     appliesWhen: (call, context) => weakTwoSuitOvercallerRebidApplies(call, context, 'nt-game'),
-    meaning: 'With upper-range values and suitable shape, raise the natural invitation to game.',
+    meaning: 'With upper-range values and suitable partnership suit protection, raise the natural invitation to game.',
   },
   //
   {
@@ -2067,7 +2067,7 @@ export const OvercallRules: BidRule[] = [
     calls: ['2NT'],
     callCategory: ['invitational'],
     appliesWhen: (call, context) => takeoutDoublerRebidApplies(call, context, 'nt-invite'),
-    meaning: 'Extra values may invite over natural 1NT.',
+    meaning: 'Extra values and suitable partnership suit protection may invite over natural 1NT.',
     guidance: ['Advancer evaluates the invitation with the originally promised opener-suit ' +
                'stopper and useful maximum values; a minimum can Pass.'],
   },
@@ -2081,7 +2081,7 @@ export const OvercallRules: BidRule[] = [
     calls: ['3NT'],
     callCategory: ['natural'],
     appliesWhen: (call, context) => takeoutDoublerRebidApplies(call, context, 'nt-game'),
-    meaning: 'Accept a natural notrump invitation or raise 1NT to game with sufficient strength.',
+    meaning: 'Accept a natural notrump invitation or raise 1NT to game with sufficient strength and partnership suit protection.',
   },
   //
   {

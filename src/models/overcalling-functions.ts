@@ -8,7 +8,7 @@ import {
 import { getCardsForSuit, hasPreemptSuitQuality, hasExceptionalFiveCardSuitQuality, SUITS, type Suit } from './cards';
 import { cheapestBidInStrainAfter, getOpeningCallInfo, isCallAvailableInAuction,
          parseSuitBid, getResponderCall, responseJump, isContractBid, type ParsedSuitBid } from './auction';
-import { guaranteedFitRequirement, hasBasicSuitStopper } from './common-rule-helpers';
+import { guaranteedFitRequirement, hasBasicSuitStopper, evaluateNtProtection } from './common-rule-helpers';
 
 ///
 //// Direct overcall Pass
@@ -562,6 +562,8 @@ export function naturalNotrumpOvercallApplies (call: Call, context: RuleEvalCont
 /// Public physical advance information used for economical rebids. The caller's
 /// auction-context match establishes that substantive actions are reviewed and natural.
 type SandwichOvercallerAdvance = {
+  // Natural opposing suits named before advancer describes NT.
+  opposingSuits: Suit[];
   responseBid: ParsedSuitBid;
   overcallBid: ParsedSuitBid | null;
   advance: Call;
@@ -614,6 +616,8 @@ export function sandwichOvercallerRebidApplies (call: Call, context: RuleEvalCon
     requirements.push({ kind: 'suitLength', suit, actual, min, max,
       passed: (min === undefined || actual >= min) && (max === undefined || actual <= max) });
   };
+  const ntProtection = treatment === 'inviteNt' && own !== undefined && own !== 'NT' ?
+    evaluateNtProtection(context, info.opposingSuits, own) : undefined;
   let possible = true;
   switch (treatment) {
     case 'competeMajor':
@@ -673,10 +677,12 @@ export function sandwichOvercallerRebidApplies (call: Call, context: RuleEvalCon
       else checkPoints(undefined, passCeiling);
       break;
   }
-  const success = possible && requirements.every((item) => item.passed);
+  const success = possible && requirements.every((item) => item.passed) &&
+    (ntProtection === undefined || ntProtection.passed);
   return { success, telemetryLines: [
     `${success ? 'PASS' : 'FAIL'}: ${treatment} after ${info.advanceKind}, ${hcp} HCP and ${points} shortage points.`,
-  ], callEvidence: { requirements, sandwichOvercallerRebid: {
+  ], callEvidence: { requirements, ...(ntProtection === undefined ? {} : { ntProtection }),
+    sandwichOvercallerRebid: {
     treatment, advanceKind: info.advanceKind, advance: info.advance, responderRebid: info.responderRebid,
     hcp, shortagePoints: points, passCeiling, passValuation,
   } } };
@@ -754,7 +760,9 @@ function getSandwichOvercallerAdvance (context: AuctionEvalContext): SandwichOve
       else if (advanceBid.strain !== 'NT') advanceKind = 'newSuit';
     }
   }
-  return { responseBid, overcallBid, advance, advanceBid, responderRebid, advanceKind,
+  const opposingSuits = [parseSuitBid(opening.call), responseBid, parseSuitBid(openerRebid)]
+    .flatMap((bid) => bid !== null && bid.strain !== 'NT' ? [bid.strain] : []);
+  return { opposingSuits: [...new Set(opposingSuits)], responseBid, overcallBid, advance, advanceBid, responderRebid, advanceKind,
     simpleRaise, oneLevelNewSuit, latest: parseSuitBid(latest)! };
 }
 
@@ -916,6 +924,11 @@ export function naturalSuitOvercallerRebidApplies (
   }
   // Give only the failed requirement for the student's actual attempted call.
   // A mismatched auction context or unrelated rule is not a rejection explanation.
+  // Partner's natural NT advance promises balance and the earlier opposing stoppers.
+  const ntProtection = (treatment === 'nt-invite' && info.advanceKind === 'oneNt' && call === '2NT' ||
+    treatment === 'nt-game' && (info.advanceKind === 'oneNt' || info.advanceKind === 'twoNt') && call === '3NT') ?
+    evaluateNtProtection(context, [info.opening], info.suit) : undefined;
+  if (ntProtection !== undefined) success = success && ntProtection.passed;
   let rejection: 'strength' | 'overcallLength' | 'support' | 'preferSupport' |
     'preferRepeat' | 'balanced' | 'stopper' | 'secondSuitLength' | 'forcingPass' |
     undefined;
@@ -980,7 +993,8 @@ export function naturalSuitOvercallerRebidApplies (
     telemetryLines: [success ?
       `PASS: selected ${treatment} continuation after advancer's ${info.advanceKind}.` :
       `FAIL: ${treatment} does not qualify with ${hcp} HCP and ${ownLength} ${info.suit}.`],
-    callEvidence: { naturalSuitOvercallerRebid: {
+    callEvidence: { ...(ntProtection === undefined ? {} : { ntProtection }),
+      naturalSuitOvercallerRebid: {
       treatment, advanceKind: info.advanceKind, overcallSuit: info.suit, overcallLevel: info.level,
       advanceSuit: other, openingSuit: info.opening, hcp, overcallLength: ownLength, support,
       balanced, openerStopper: stopped, secondSuit, secondSuitLength,
@@ -1196,6 +1210,11 @@ export function contestedSuitOvercallerRebidApplies (
   }
   // Only diagnose attempted calls in the appropriate auction. Other bidding choices
   // may be judgment calls; absence of a qualifying rule is not proof they are wrong.
+  // Partner's natural NT advance promises balance and the earlier opposing stoppers.
+  const ntProtection = (treatment === 'nt-invite' && info.advanceKind === 'oneNt' && call === '2NT' ||
+    treatment === 'nt-game' && (info.advanceKind === 'oneNt' || info.advanceKind === 'twoNt') && call === '3NT') ?
+    evaluateNtProtection(context, [info.opening, ...(info.responderSuit === null ? [] : [info.responderSuit])], info.suit) : undefined;
+  if (ntProtection !== undefined) success = success && ntProtection.passed;
   let rejection: 'strength' | 'support' | 'length' | 'balanced' | 'stopper' |
     'preferFit' | 'preferRepeat' | 'upLine' | undefined;
   if (!success) {
@@ -1242,7 +1261,8 @@ export function contestedSuitOvercallerRebidApplies (
   return { success, telemetryLines: [success ?
     `PASS: selected ${treatment} after responder's ${info.responderKind} and advancer's ${info.advanceKind}.` :
     `FAIL: ${treatment} is not supported with ${hcp} HCP in this auction.`],
-    callEvidence: { contestedSuitOvercallerRebid: {
+    callEvidence: { ...(ntProtection === undefined ? {} : { ntProtection }),
+      contestedSuitOvercallerRebid: {
       treatment, responderKind: info.responderKind, advanceKind: info.advanceKind,
       overcallSuit: info.suit, openingSuit: info.opening, responderSuit: info.responderSuit,
       overcallLevel: info.level, advanceSuit: info.advanceSuit,
@@ -1736,6 +1756,9 @@ export function weakTwoDoublerRebidApplies (
           (parseSuitBid(cheapest('NT')!)?.level ?? 8) <= 3));
       break;
   }
+  const ntProtection = action === 'nt-game' && info.kind === 'twoNt' && call === '3NT' ?
+    evaluateNtProtection(context, [info.opening], null) : undefined;
+  if (ntProtection !== undefined) success = success && ntProtection.passed;
   let rejection: 'strength' | 'support' | 'shape' | 'stopper' | undefined;
   if (!success) {
     if (action === 'jump-game' && info.kind === 'jumpSuit' && suit !== null &&
@@ -1757,7 +1780,8 @@ export function weakTwoDoublerRebidApplies (
   return { success, telemetryLines: [success ?
     `PASS: ${action} after a ${ordinary ? 'support-oriented' : 'strong'} weak-two Double.` :
     `FAIL: ${action} does not fit this weak-two Double and advance.`],
-    callEvidence: { weakTwoDefenseRebid: {
+    callEvidence: { ...(ntProtection === undefined ? {} : { ntProtection }),
+      weakTwoDefenseRebid: {
       defense: 'Double', action, advanceKind: info.kind, openingSuit: info.opening,
       advanceSuit: suit, hcp, supportPoints: context.handFacts.totalPointsWShortage,
       support, ownLength: 0, ordinary, strong,
@@ -1811,8 +1835,7 @@ export function weakTwoSuitOvercallerRebidApplies (
       success = info.kind === 'twoNt' && hcp <= 14 && call === 'Pass';
       break;
     case 'nt-game':
-      success = info.kind === 'twoNt' && hcp >= ntMinHcp &&
-        context.handFacts.balancedOrSemiBalanced && call === '3NT';
+      success = info.kind === 'twoNt' && hcp >= ntMinHcp && call === '3NT';
       break;
     case 'game-pass':
       success = info.kind === 'threeNt' && call === 'Pass';
@@ -1843,6 +1866,9 @@ export function weakTwoSuitOvercallerRebidApplies (
       break;
   }
   const stopper = hasBasicSuitStopper(context, info.opening);
+  const ntProtection = action === 'nt-game' && info.kind === 'twoNt' && call === '3NT' ?
+    evaluateNtProtection(context, [info.opening], ownSuit) : undefined;
+  if (ntProtection !== undefined) success = success && ntProtection.passed;
   let rejection: 'strength' | 'length' | 'support' | 'shape' | 'stopper' | undefined;
   if (!success) {
     if ((action === 'cue-game' && info.kind === 'cuebid' ||
@@ -1863,7 +1889,8 @@ export function weakTwoSuitOvercallerRebidApplies (
   return { success, telemetryLines: [success ?
     `PASS: selected ${action} after a natural weak-two-defense overcall.` :
     `FAIL: no selected ${action} in this weak-two-defense auction.`],
-    callEvidence: { weakTwoDefenseRebid: {
+    callEvidence: { ...(ntProtection === undefined ? {} : { ntProtection }),
+      weakTwoDefenseRebid: {
       defense: 'suit', action, advanceKind: info.kind, openingSuit: info.opening,
       advanceSuit: info.advanceSuit, overcallSuit: ownSuit,
       hcp, supportPoints: context.handFacts.totalPointsWShortage,
@@ -2327,6 +2354,11 @@ export function takeoutDoublerRebidApplies (
   }
   // Preserve the exact hand facts and tested decision, including rejections.
   // Text explanations consume this evidence rather than reimplementing eligibility.
+  // Partner's natural NT advance promises balance and the earlier opposing stoppers.
+  const ntProtection = (treatment === 'nt-invite' && info.kind === 'oneNt' && call === '2NT' ||
+    treatment === 'nt-game' && (info.kind === 'oneNt' || info.kind === 'twoNt') && call === '3NT') ?
+    evaluateNtProtection(context, [info.opening], null) : undefined;
+  if (ntProtection !== undefined) success = success && ntProtection.passed;
   let rejection: 'strength' | 'support' | 'shape' | 'stopper' | 'forcing' | undefined;
   if (!success) {
     if (info.kind === 'minimumSuit' && call === 'Pass' && treatment === 'minimum-pass' &&
@@ -2356,7 +2388,8 @@ export function takeoutDoublerRebidApplies (
   return { success, telemetryLines: [success ?
     `PASS: ${treatment} after a ${ordinary ? 'support-oriented' : 'strong'} takeout Double.` :
     `FAIL: ${treatment} does not fit the Double, advance, and hand strength/shape.`],
-    callEvidence: { takeoutDoublerRebid: {
+    callEvidence: { ...(ntProtection === undefined ? {} : { ntProtection }),
+      takeoutDoublerRebid: {
       treatment, advanceKind: info.kind, openingSuit: info.opening,
       partnerSuit: info.suit, hcp, supportPoints: points, support,
       ordinary, strong, balanced: context.handFacts.balanced,
