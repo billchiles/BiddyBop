@@ -48,6 +48,16 @@ function generateProjectStats (): void {
     }
   }
 
+  // Count metadata once per ID, including properties present in any reused declaration.
+  const allRules = groups.flatMap((group) => group.rules);
+  const titleIds = new Set(allRules.filter((rule) => rule.title.trim() !== '').map((rule) => rule.id));
+  const meaningIds = new Set(allRules.filter((rule) => rule.meaning !== undefined &&
+    rule.meaning.trim() !== '').map((rule) => rule.id));
+  const guidanceIds = new Set(allRules.filter((rule) => rule.guidance?.some((line) =>
+    line.trim() !== '') === true).map((rule) => rule.id));
+  const allIds = new Set(allRules.map((rule) => rule.id));
+  const both = [...meaningIds].filter((id) => guidanceIds.has(id)).length;
+
   // A shared rule can qualify in one bidding stage without being reached in another.
   const reachedInStage = new Set<string>();
   const applicableBoundaries = new Set<string>();
@@ -198,9 +208,14 @@ ${[
   tableRow('Scope-boundary declarations', groups.reduce((n, g) => n + g.rules.filter((r) => r.kind === 'scopeBoundary').length, 0)),
   tableRow('Distinct scope-boundary IDs', boundaries.size),
   tableRow('Combined executable plus scope declarations', groups.reduce((n, g) => n + g.rules.length, 0)),
-  tableRow('Distinct IDs including scope boundaries', new Set([...executable.keys(), ...boundaries.keys()]).size),
-  tableRow('Distinct IDs with a nonempty meaning', new Set(groups.flatMap((g) => g.rules.filter((r) => r.meaning?.trim()).map((r) => r.id))).size),
-  tableRow('Distinct IDs with nonempty guidance', new Set(groups.flatMap((g) => g.rules.filter((r) => r.guidance?.some((line) => line.trim())).map((r) => r.id))).size),
+  tableRow('Distinct IDs including scope boundaries', allIds.size),
+  tableRow('Distinct IDs with a nonempty title', titleIds.size),
+  tableRow('Distinct IDs with a nonempty meaning', meaningIds.size),
+  tableRow('Distinct IDs with nonempty guidance', guidanceIds.size),
+  tableRow('Distinct IDs with both meaning and guidance', both),
+  tableRow('Distinct IDs with meaning only', meaningIds.size - both),
+  tableRow('Distinct IDs with guidance only', guidanceIds.size - both),
+  tableRow('Distinct IDs with neither meaning nor guidance', allIds.size - meaningIds.size - guidanceIds.size + both),
 ].join('\n')}
 
 A rule ID can occur in more than one collection, principally responding and
