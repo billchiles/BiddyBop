@@ -271,17 +271,21 @@ bridge terminology.
 Candidate order within a priority group is for display, not a preference or proof
 that the first qualifying call is best. When several calls qualify at the same rank
 (or without ranks), say their order does not imply preference; selecting between them
-may require judgment. For a rejected call, show the supported rule or rules at the
-highest priority as comparisons, including all tied highest-priority alternatives;
-do not arbitrarily promote one tied rule because it was declared first. A rejected
+may require judgment. For a rejected call, explain every distinct qualifying call
+and rule at the highest priority, including ties. Reuse the matched-call explanation of the candidate's
+stored evidence without re-evaluating or changing the entered call. Identify the
+comparison call; use its rule title if no hand-specific explanation is available.
+Emit shared meaning and guidance once per rule in the comparison; do not promote
+one tied candidate because it was declared first. A rejected
 call's failed requirement does not establish a better call when no candidate qualifies.
 An unjudged recorded practice continuation maintains the exercise's auction; it is
 not an evaluated endorsement of that call.
 
 Rule meaning and guidance must remain available in both New Deal and practice mode.
-In a practice substitution, retain hand-specific evidence for the recorded call and
-omit its generic meaning/guidance only if that same rule was already explained in
-the current feedback. Do not globally remove shared teaching to avoid local repeats.
+In a practice substitution, omit hand-specific evidence only for the same call
+and rule already explained in the current feedback. Omit generic meaning/guidance
+if that rule was already explained, even for a different call. Do not globally
+remove shared teaching to avoid local repeats.
 Deal-specific `practiceGuidance` can supplement normal feedback but must not replace
 reusable instruction needed for an equivalent New Deal auction.
 
