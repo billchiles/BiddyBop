@@ -271,7 +271,7 @@ export const OpenerRebidRules: BidRule[] = [
     guidance: ['For very strong balanced hands, an awkward unbalanced shape, or a new suit ' +
                'that would bypass 3NT, do not manufacture a signoff.',
                'Deciding on a control bid, a strain, or a slam investigation requires more ' +
-               'judgment and agreements than this selected strong-2C treatment models.'],
+               'judgment and agreements than the app can reliably address.'],
   },
   //
   //// Notrump openings -- Stayman, transfers, and signoffs
@@ -327,7 +327,7 @@ export const OpenerRebidRules: BidRule[] = [
     callCategory: ['conventional'],
     deriveCallPublicMeaning: refineNtJacobyCompletion,
     meaning: 'Complete the transfer at the next level; opener normally becomes declarer.',
-    guidance: ['This initial treatment does not model superaccepting transfers.'],
+    guidance: ['The app teaches ordinary transfer completions, not superaccepts.'],
   },
   {
     id: 'opener-rebid-complete-texas-after-nt',
@@ -489,8 +489,8 @@ export const OpenerRebidRules: BidRule[] = [
     priority: { rank: 40 },
     appliesWhen: openerNtNaturalThreeMinorApplies,
     meaning: 'Use 3NT as the normal game destination after responder describes a strong long minor.',
-    guidance: ['Responder may continue with additional slam interest; deeper minor-fit slam ' +
-               'machinery is not modeled in this treatment.'],
+    guidance: ['Responder may continue with additional slam interest; further slam investigation with an agreed minor ' +
+               'is outside the app’s teaching scope.'],
   },
   //// 1NT opening -- Opener after responder's takeout Double
   // The existing DONT-on 2S Double promises hearts. When DONT is disabled,
@@ -769,7 +769,7 @@ export const OpenerRebidRules: BidRule[] = [
     callRefinement: (calls, context) => refineOpenerOpeningSuitToLevel(calls, context, 3),
     callCategory: ['natural'],
     appliesWhen: weakTwoRepeatAfterInquiryApplies, // 5-8 minimum or max with no feature/solid suit
-    meaning: 'Minimum weak two; or a maximum without another modeled descriptive message.',
+    meaning: 'Minimum weak two; or a maximum without another suitable descriptive rebid.',
     guidance: ['A 5-8 minimum rebids the opening suit at the three level.',
                'For a 9-11 maximum, a side ace/king or solid-suit 3NT message takes precedence; ' +
                  'repeating the suit is the conservative fallback when neither applies.'],
@@ -1720,12 +1720,12 @@ export const OpenerRebidRules: BidRule[] = [
       advancerCall: { kind: 'pass' },
     },
     scopeBoundaryWhen: openerNegativeDoubleScopeBoundaryApplies,
-    meaning: 'Responder’s negative Double requires action, but no selected deterministic ' +
-             'description fits opener’s hand.',
+    meaning: 'Responder’s negative Double requires action, but choosing a suitable rebid ' +
+             'requires additional bidding judgment.',
     guidance: [
-      'Responder has shown the modeled unbid-suit pattern and enough strength for this negative ' +
+      'Responder has shown the required distribution in the unbid suits and enough strength for this negative ' +
       'Double.  With advancer passing, opener must continue rather than treat the Double as penalty.',
-      'The trainer has no selected deterministic route when opener lacks a modeled implied-suit ' +
+      'Choosing a rebid requires additional judgment when opener lacks an implied-suit ' +
       'fit, six-card repeat, natural NT rebid, or clear major game.  A cuebid or another strong ' +
       'description may be appropriate, but choosing among those actions depends on hand texture ' +
       'and partnership judgment beyond this treatment.',
@@ -1743,10 +1743,10 @@ export const OpenerRebidRules: BidRule[] = [
       },
     },
     scopeBoundaryWhen: openerNegativeDoubleScopeBoundaryApplies,
-    meaning: 'The negative Double is understood, but further competition leaves no deterministic ' +
-             'selected opener action.',
+    meaning: 'The negative Double is understood, but further competition makes choosing opener’s next ' +
+             'action a matter of judgment.',
     guidance: [
-      'Responder has shown the modeled unbid-suit pattern and enough strength for the negative ' +
+      'Responder has shown the required distribution in the unbid suits and enough strength for the negative ' +
       'Double.  Advancer has now supplied additional competitive information or consumed bidding ' +
       'space.',
       'Pass may be right, and bidding on may also be right.  The trainer has already tried the ' +
@@ -2083,8 +2083,8 @@ export const OpenerRebidRules: BidRule[] = [
       advancerCall: { kind: ['raise', 'preemptiveRaise', 'newSuit'] },
     },
     scopeBoundaryWhen: openerForcingResponseCompetitionScopeBoundaryApplies,
-    meaning: 'Opener has extra values, but competition has removed the selected deterministic ' +
-             'descriptive route.',
+    meaning: 'Opener has extra values, but competition has made the next ' +
+             'descriptive bid a matter of judgment.',
     guidance: [
       'Responder has shown a natural suit with at least 6 HCP; it is normally five cards, with ' +
       'the existing minor-opening/1D-overcall exception where a four-card major can qualify.  ' +
@@ -2105,8 +2105,8 @@ export const OpenerRebidRules: BidRule[] = [
       advancerCall: { kind: ['raise', 'preemptiveRaise', 'newSuit'] },
     },
     scopeBoundaryWhen: openerForcingResponseCompetitionScopeBoundaryApplies,
-    meaning: 'Opener has extra values, but competition has removed the selected deterministic ' +
-             'descriptive route.',
+    meaning: 'Opener has extra values, but competition has made the next ' +
+             'descriptive bid a matter of judgment.',
     guidance: [
       'Responder has shown a five-card-or-longer natural suit with at least 10 HCP; without ' +
       'advancer intervening, this response would force opener for one round.  Its strength ' +
@@ -2127,8 +2127,8 @@ export const OpenerRebidRules: BidRule[] = [
       advancerCall: { kind: 'newSuit' },
     },
     scopeBoundaryWhen: openerForcingResponseCompetitionScopeBoundaryApplies,
-    meaning: 'Opener has extra values, but competition has removed the selected deterministic ' +
-             'descriptive route.',
+    meaning: 'Opener has extra values, but competition has made the next ' +
+             'descriptive bid a matter of judgment.',
     guidance: [
       'Responder has shown a natural four-card-or-longer suit with at least 6 HCP; without ' +
       'advancer intervening, this response would force opener for one round after the takeout ' +
@@ -2312,8 +2312,8 @@ export const OpenerRebidRules: BidRule[] = [
       stage: 'openerRebid', sandwichInterference: 'none', openerLevel: 1, openerStrain: 'suit',
       interference: 'suitOvercall', responderCall: { kind: 'notrump', level: 1 },
     },
-    meaning: 'Responder has described a balanced 6-10 HCP hand with a stopper, but opener has no ' +
-             'selected deterministic continuation in this treatment.',
+    meaning: 'Responder has described a balanced 6-10 HCP hand with a stopper, but choosing opener’s next ' +
+             'bid requires more judgment than the app can reliably provide.',
     guidance: [
       'A second suit, another opening-suit rebid, or a notrump continuation may be right depending ' +
       'on opener\'s exact shape, playing strength and suit protection. The trainer stops rather than force the ' +
@@ -2391,7 +2391,7 @@ export const OpenerRebidRules: BidRule[] = [
     meaning: 'With 18+ HCP opposite responder\'s 13-15 HCP, opener has legitimate slam interest.',
     guidance: [
       'Pass at 3NT can still be right, while quantitative or suit-oriented slam exploration may ' +
-      'also be appropriate.  The trainer does not model that control-and-fit judgment here.',
+      'also be appropriate.  The trainer cannot reliably advise on that control-and-fit judgment.',
     ],
   },
   //
@@ -2548,7 +2548,7 @@ export const OpenerRebidRules: BidRule[] = [
     guidance: [
       'Pass may be right and bidding game may be right.  The decision depends heavily on playing ' +
       'strength, trump quality, fit, honor location, and vulnerability, which this trainer does ' +
-      'not model at this competitive level.',
+      'not account for at this competitive level.',
     ],
   },
   {
@@ -2603,7 +2603,7 @@ export const OpenerRebidRules: BidRule[] = [
     guidance: [
       'Doubling the escape for penalties, passing, or pursuing the partnership\'s own contract ' +
       'depends on defensive prospects and penalty judgment that this trainer deliberately does ' +
-      'not model.',
+      'not attempt to resolve.',
     ],
   },
   {
@@ -3285,7 +3285,7 @@ export const OpenerRebidRules: BidRule[] = [
     guidance: ['A natural repeat of the opening minor at two or three may be the practical choice, ' +
                'but the jump repeat is normally only invitational and can be Passed. ' +
                'Choosing an imperfect continuation and exploring game or slam require judgment; ' +
-               'do not Pass simply because no modeled rebid fits.'],
+               'do not Pass simply because the app has no suitable rebid to recommend.'],
   },
   //
   {
@@ -4466,7 +4466,7 @@ export const OpenerRebidRules: BidRule[] = [
     meaning: 'The hand has game interest, but neither selected game placement is established.',
     guidance: ['Investigate outside-suit protection, likely tricks, and entries before choosing 3NT ' +
                'or five of the minor.  Further stopper-showing bids and natural four-minor ' +
-               'invitations depend on partnership agreements and are not modeled here.'],
+               'invitations depend on partnership agreements and are outside the app’s teaching scope.'],
   },
   //
   {
@@ -4544,7 +4544,7 @@ export const OpenerRebidRules: BidRule[] = [
     meaning: 'The hand has game interest, but neither selected game placement is established.',
     guidance: ['Investigate outside-suit protection, likely tricks, and entries before choosing 3NT ' +
                'or five of the minor.  Further stopper-showing bids and natural four-minor ' +
-               'invitations depend on partnership agreements and are not modeled here.'],
+               'invitations depend on partnership agreements and are outside the app’s teaching scope.'],
   },
   //
   {
@@ -4749,7 +4749,7 @@ export const OpenerRebidRules: BidRule[] = [
     appliesWhen: { hcp: { min: 16, max: 21 }, shape: { noVoid: true, noSingleton: true } },
     meaning: 'With no shortness to show, three of the agreed major shows a strong opener and slam interest.',
     guidance: ['Responder continues the game-forcing auction with the knowledge that opener has ' +
-               'substantial extra strength.  Later control bids and keycard methods are not modeled here.'],
+               'substantial extra strength.  Later control bids and keycard methods are outside the app’s teaching scope.'],
   },
   //
   //// Major opening -- Responder's splinter
@@ -4835,7 +4835,7 @@ export const OpenerRebidRules: BidRule[] = [
     callCategory: ['signoff'],
     meaning: 'Responder has made a weak, preemptive, passable jump shift; opener normally stops.',
     guidance: ['An unusually strong opener with an exceptional fit may continue by partnership ' +
-               'judgment, but those exceptional continuations are not modeled here.'],
+               'judgment, but those exceptional continuations are outside the app’s teaching scope.'],
   },
   //
   {
@@ -5016,7 +5016,7 @@ export const OpenerRebidRules: BidRule[] = [
     callCategory: ['signoff'],
     meaning: 'Responder\'s direct four-of-the-major raise is weak, preemptive, and non-forcing.',
     guidance: ['Exceptional slam-oriented hands can explore further in actual play; those control ' +
-               'bids or ace-asking continuations are not modeled in this rule family.'],
+               'bids or ace-asking continuations are outside the app’s guidance in this auction.'],
   },
 
   //
@@ -5064,7 +5064,7 @@ export const OpenerRebidRules: BidRule[] = [
                'Because the major-suit fit is known, revalue with shortage points rather than ' +
                'using HCP alone.',
                'With substantial extra strength and useful controls, slam exploration may be ' +
-               'appropriate in actual play; those continuations are not modeled in this rule family.'],
+               'appropriate in actual play; those continuations are outside the app’s guidance in this auction.'],
   },
 
   //
@@ -5249,8 +5249,8 @@ export const OpenerRebidRules: BidRule[] = [
       advancerCall: { kind: ['preemptiveRaise', 'newSuit', 'responsiveDouble'] },
     },
     scopeBoundaryWhen: openerSimpleRaiseContinuedCompetitionScopeBoundaryApplies,
-    meaning: 'Medium opener values are sufficient to consider continuing, but no single action is ' +
-             'deterministic in this competitive position.',
+    meaning: 'Medium opener values are sufficient to consider continuing, but choosing an action requires ' +
+             'substantial competitive judgment.',
     guidance: [
       'Pass may be right, and bidding on may also be right.  The decision depends heavily on ' +
       'shape, trump texture, honor location, vulnerability, and how high the opponents have pushed ' +
