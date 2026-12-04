@@ -51,32 +51,26 @@ export function getMatchedCallExplanationLines(result: BidEvalResult, rule: BidR
   return lines;
 }
 
-/// A substituted practice call retains its hand-specific evidence. Omit only the
-/// general meaning/guidance of a rule already explained for the student's call;
-/// those shared rule explanations remain available in New Deal and other auctions.
+/// Avoid repeating evidence for the same call and rule, or general guidance for the same rule.
 export function getRecordedCallExplanationLines(enteredResult: BidEvalResult | null,
     recordedResult: BidEvalResult | null, status: BiddingTurnStatus,
     handFacts: HandFacts, auctionLength: number): string[] {
   const matched = recordedResult?.userCallMatchingRules ?? [];
   if (recordedResult !== null && matched.length > 0) {
-    const explainedRuleIds = new Set<string>();
-    if (enteredResult !== null && status.kind === 'supported') {
-      if (enteredResult.userCallMatchingRules.length > 0) {
-        for (const rule of enteredResult.userCallMatchingRules) {
-          explainedRuleIds.add(rule.id);
-        }
-      } else {
-        for (const rule of getTopPriorityComparisonRules(enteredResult)) {
-          explainedRuleIds.add(rule.id);
-        }
-      }
-    }
+    const explained = enteredResult === null || status.kind !== 'supported' ? [] :
+      enteredResult.userCallMatchingRules.length > 0
+        ? getApplicableCandidateCalls(enteredResult).filter((item) => item.call === enteredResult.normalizedCall)
+        : getTopPriorityComparisonCandidates(enteredResult);
     const lines = ['Reason for the recorded call:'];
     for (const rule of matched) {
+      if (explained.some((item) => item.rule.id === rule.id && item.call === recordedResult.normalizedCall)) continue;
+      const includeRuleExplanation = !explained.some((item) => item.rule.id === rule.id);
+      const candidate = getApplicableCandidateCalls(recordedResult).find((item) =>
+        item.rule.id === rule.id && item.call === recordedResult.normalizedCall);
       appendMatchedCallExplanation(lines, recordedResult, rule, handFacts, auctionLength,
-        !explainedRuleIds.has(rule.id));
+        includeRuleExplanation, includeRuleExplanation ? undefined : candidate);
     }
-    return lines;
+    return lines.length === 1 ? ['The recorded call was already explained above.'] : lines;
   }
   if (recordedResult !== null && status.kind === 'supported') {
     return ['This recorded continuation is not supported by an applicable rule ' +
@@ -313,15 +307,13 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
       lines.push('This call does not match a recommendation for this hand and auction. ' +
         'It is not necessarily a wrong bridge call.');
     }
-    const comparisonRules = getTopPriorityComparisonRules(result);
-    if (comparisonRules.length > 0) {
+    const comparisonCandidates = getTopPriorityComparisonCandidates(result);
+    if (comparisonCandidates.length > 0) {
       lines.push('');
-      lines.push(comparisonRules.length === 1
+      lines.push(comparisonCandidates.length === 1
         ? 'Supported bidding guidance for comparison:'
         : 'Equally ranked supported bidding guidance for comparison (no preference implied by order):');
-      for (const rule of comparisonRules) {
-        appendRuleExplanation(lines, sandwichOneNtGuidanceRule(result, rule), handFacts, auctionLength);
-      }
+      appendComparisonExplanations(lines, result, comparisonCandidates, handFacts, auctionLength);
     } else if (reasons.length > 0 && scopeBoundary === undefined) {
       const weakPass = result.normalizedCall === 'Pass' && result.ruleDiagnostics.some(
         ({ rule }) => rule.id === 'respond-to-minor-w/-pass-0-5' ||
@@ -367,20 +359,38 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
   return lines;
 }
 
-/// Comparison feedback explains every rule at the highest supported priority, rather than
-/// arbitrarily selecting whichever equal-ranked rule happens to be declared first.
-function getTopPriorityComparisonRules(result: BidEvalResult): BidRule[] {
+/// Explain the already evaluated alternative without changing the student's result or auction.
+function appendComparisonExplanations(lines: string[], result: BidEvalResult,
+    candidates: CandidateCallMatch[], handFacts: HandFacts, auctionLength: number): void {
+  const explainedRuleIds = new Set<string>();
+  const applicable = getApplicableCandidateCalls(result);
+  for (const candidate of candidates) {
+    const comparisonResult: BidEvalResult = {
+      ...result,
+      normalizedCall: candidate.call,
+      userCallMatchingRules: applicable.filter((item) => item.call === candidate.call).map((item) => item.rule),
+      responderPassForce: null,
+    };
+    if (lines[lines.length - 1] !== '' && explainedRuleIds.size > 0) lines.push('');
+    appendMatchedCallExplanation(lines, comparisonResult, candidate.rule, handFacts, auctionLength,
+      !explainedRuleIds.has(candidate.rule.id), candidate);
+    explainedRuleIds.add(candidate.rule.id);
+  }
+}
+
+/// Keep each distinct qualifying call and rule at the highest supported priority.
+/// Equal-ranked candidates do not acquire a preference from their display order.
+function getTopPriorityComparisonCandidates(result: BidEvalResult): CandidateCallMatch[] {
   const candidates = getApplicableCandidateCalls(result);
   if (candidates.length === 0) return [];
   const highestRank = Math.max(...candidates.map((item) => item.rule.priority?.rank ?? 0));
   const seen = new Set<string>();
   return candidates.filter((candidate) => {
-    if ((candidate.rule.priority?.rank ?? 0) !== highestRank || seen.has(candidate.rule.id)) {
-      return false;
-    }
-    seen.add(candidate.rule.id);
+    const key = `${candidate.call}:${candidate.rule.id}`;
+    if ((candidate.rule.priority?.rank ?? 0) !== highestRank || seen.has(key)) return false;
+    seen.add(key);
     return true;
-  }).map((candidate) => candidate.rule);
+  });
 }
 
 function failureHeading(status: BiddingTurnStatus, call: Call): string {
@@ -477,28 +487,48 @@ export function getOutstandingForceGuidance(
 
 function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, rule: BidRule,
                                       handFacts: HandFacts, auctionLength: number,
-                                      includeRuleExplanation = true): void {
-  const firstEvidenceLine = lines.length;
-  const competitiveOpener = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
+                                      includeRuleExplanation = true,
+                                      introducedCandidate?: CandidateCallMatch): void {
+  const candidate = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
+  const evidenceLines: string[] = [];
+  appendMatchedCallEvidence(evidenceLines, result, rule, handFacts, candidate);
+  // A comparison needs an identifiable call even when its evidence is generic or absent.
+  // Do not restore a redundant title for ordinary successful-call feedback.
+  if (introducedCandidate !== undefined) {
+    lines.push(evidenceLines.length === 0
+      ? `${introducedCandidate.call}: ${candidateTitle(introducedCandidate)} [${rule.id}]`
+      : `${introducedCandidate.call}:`);
+  }
+  lines.push(...evidenceLines);
+  if (includeRuleExplanation) {
+    const hasRuleId = (introducedCandidate !== undefined && evidenceLines.length === 0) ||
+      evidenceLines.some((line) => line.includes(`[${rule.id}]`));
+    const guidanceRule = candidate?.callEvidence?.naturalResponderRebid?.sandwichCall !== undefined &&
+      rule.id === 'responder-rebid-pass-second-suit-after-major-1nt'
+      ? { ...rule, guidance: ['The opponent’s intervention released the original one-round force. ' +
+        'This reviewed natural second suit promises four cards, even with forcing 1NT enabled.'] } : rule;
+    appendRuleExplanation(lines, sandwichOneNtGuidanceRule(result, guidanceRule), handFacts, auctionLength, !hasRuleId);
+  }
+}
+
+/// The same stored hand evidence explains an entered call, comparison, or practice continuation.
+function appendMatchedCallEvidence(lines: string[], result: BidEvalResult, rule: BidRule,
+    handFacts: HandFacts, competitiveOpener: CandidateCallMatch | undefined): void {
   if (competitiveOpener?.callEvidence?.openerNtInvitation !== undefined) {
     lines.push(...getOpenerNtInvitationLines(competitiveOpener));
-    if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
     return;
   }
   if (competitiveOpener?.rule.kind === 'openerRebid' && competitiveOpener.callEvidence?.ntProtection !== undefined) {
     lines.push(...getOpenerNaturalOneNtGameLines(competitiveOpener));
-    if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
     return;
   }
   if (competitiveOpener?.callEvidence?.minorRaisePlacement !== undefined) {
     lines.push(...getMinorRaisePlacementLines(competitiveOpener));
-    if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
     return;
   }
   if (competitiveOpener?.callEvidence?.openerSandwichContinuation !== undefined) {
     lines.push(...getOpenerSandwichContinuationLines(competitiveOpener));
-    if (includeRuleExplanation) appendRuleExplanation(lines, rule, handFacts, auctionLength, false);
     return;
   }
   const handEvidence = getOpeningRequirementSupportLine(result, rule);
@@ -579,16 +609,6 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
   lines.push(...getOpenerCompetitiveNaturalNtRebidLines(result, rule, handFacts));
   lines.push(...getOpenerWeakCompetitiveRebidLines(result, rule, handFacts));
   lines.push(...getOpenerThreeLevelGameForceRebidLines(result, rule, handFacts));
-  if (includeRuleExplanation) {
-    // Do not repeat the ID when the hand-specific explanation already identifies this rule.
-    const hasRuleId = lines.slice(firstEvidenceLine).some((line) =>
-      line.includes(`[${rule.id}]`));
-    const guidanceRule = competitiveOpener?.callEvidence?.naturalResponderRebid?.sandwichCall !== undefined &&
-      rule.id === 'responder-rebid-pass-second-suit-after-major-1nt'
-      ? { ...rule, guidance: ['The opponent’s intervention released the original one-round force. ' +
-        'This reviewed natural second suit promises four cards, even with forcing 1NT enabled.'] } : rule;
-    appendRuleExplanation(lines, sandwichOneNtGuidanceRule(result, guidanceRule), handFacts, auctionLength, !hasRuleId);
-  }
 }
 
 /// Add the actual hand valuation only where it explains a light one-level opening.  The
