@@ -189,11 +189,6 @@ export interface BidRule {
   callEvidenceBuilder?: CallEvidenceBuilder;
   meaning?: string; // what bidder is conveying to partner
   guidance?: string[]; // bid explanation info as well as how to refine and choose a bid
-  // Human-readable alternate treatments or choices worth showing/reviewing.  Not evaluator input.
-  alternatives?: string[];
-  // Developer/author notes about source ambiguity, modeling questions, or future cleanup.  Not user
-  // advice and not evaluator input.
-  reviewNotes?: string[];
   // scopeBoundaryWhen qualifies a no-candidate stopping point without inventing a bid.
   // Omitted means the boundary applies whenever its auction context matches.
   scopeBoundaryWhen?: ScopeBoundaryWhenFunction;

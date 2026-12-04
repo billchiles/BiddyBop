@@ -25,8 +25,13 @@ and prints a short summary. It is not part of the normal build or test commands.
 | Distinct scope-boundary IDs | **125** |
 | Combined executable plus scope declarations | **867** |
 | Distinct IDs including scope boundaries | **842** |
+| Distinct IDs with a nonempty title | **842** |
 | Distinct IDs with a nonempty meaning | **835** |
 | Distinct IDs with nonempty guidance | **522** |
+| Distinct IDs with both meaning and guidance | **515** |
+| Distinct IDs with meaning only | **320** |
+| Distinct IDs with guidance only | **7** |
+| Distinct IDs with neither meaning nor guidance | **0** |
 
 A rule ID can occur in more than one collection, principally responding and
 advancing. The difference between declarations and distinct IDs applies to
