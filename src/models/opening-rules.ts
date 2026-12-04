@@ -231,7 +231,7 @@ export const OpeningBidRules: BidRule[] = [
                  'tricks, defensive strength, vulnerability, and the risk of going down.',
                'With ordinary one-level opening values, prefer describing the hand at the one ' +
                  'level. With weaker values, a more cautious three-level preempt can sometimes ' +
-                 'be reasonable, though this app models three-level preempts with exactly ' +
+                 'be reasonable, though this app teaches three-level preempts with exactly ' +
                  'seven cards; it does not automatically generate that alternative.',
                'Vulnerability and table judgment are explanatory rather than executable ' +
                  'opening constraints in this trainer.'],
