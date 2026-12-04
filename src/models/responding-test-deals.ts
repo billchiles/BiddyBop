@@ -233,7 +233,7 @@ export const RESPONSE_AFTER_MAJOR_OPENING_TEST_DEALS: RuleTestDeal[] = [
   {
     description: '1H-3H: 11 HCP, six-card heart support and two doubletons give 13 support points. ' +
                  'With no suitable new suit for the agreed game-forcing sequence, a conservative ' +
-                 'invitational raise is available rather than leaving the response unmodeled.',
+                 'invitational raise is available when the game-forcing route is unavailable.',
     practiceAuction: ['1H', 'Pass', '3H'],
     requiredSystem: { majorGameForceWithSupport: 'newSuitThenRaise' },
     expectedOpeningCalls: [
@@ -1241,7 +1241,7 @@ export const RESPONSE_TO_STRONG_2C_TEST_DEALS: RuleTestDeal[] = [
   {
     description: '2C-2D: a 10-HCP 4-4-4-1 responder has enough strength for a positive response ' +
                  'but is neither balanced nor equipped with a good 5+ suit, so the waiting bid is ' +
-                 'the modeled descriptive route.',
+                 'the supported response.',
     practiceAuction: ['2C', 'Pass', '2D'],
     expectedOpeningCalls: [
       { call: '2C', ruleIds: ['open-2c-strong-artificial'] },
@@ -1267,7 +1267,7 @@ export const RESPONSE_TO_STRONG_2C_TEST_DEALS: RuleTestDeal[] = [
 export const RESPONSE_TO_WEAK_PREEMPT_TEST_DEALS: RuleTestDeal[] = [
   {
     description: '2H-Pass: a good six-card 6-HCP heart suit qualifies for the weak two; responder ' +
-                 'has only two hearts and Guideline of 17 = 7, so Pass is the modeled action.',
+                 'has only two hearts and Guideline of 17 = 7, so Pass is supported.',
     practiceAuction: ['2H', 'Pass', 'Pass'],
     expectedOpeningCalls: [
       { call: '2H', ruleIds: ['open-weak-two'] },
@@ -1394,7 +1394,7 @@ export const RESPONSE_TO_WEAK_PREEMPT_TEST_DEALS: RuleTestDeal[] = [
   },
   {
     description: '3H-Pass: a good seven-card heart suit with only 9 total points is a three-level ' +
-                 'preempt, not a weak two; responder has two hearts and no modeled structural action.',
+                 'preempt, not a weak two; responder has two hearts and no suitable constructive response.',
     practiceAuction: ['3H', 'Pass', 'Pass'],
     expectedOpeningCalls: [
       { call: '3H', ruleIds: ['open-weak-three'] },
@@ -1443,7 +1443,7 @@ export const RESPONSE_TO_WEAK_PREEMPT_TEST_DEALS: RuleTestDeal[] = [
     west: { S: 'T5', H: 'T54', D: 'KJ98', C: 'AJ73' },
   },
   {
-    description: '4H-Pass: natural eight-card heart preempt. The trainer models the opening ' +
+    description: '4H-Pass: natural eight-card heart preempt. The app teaches the opening ' +
                  'but intentionally teaches no further high-level response system.',
     practiceAuction: ['4H', 'Pass', 'Pass'],
     expectedOpeningCalls: [

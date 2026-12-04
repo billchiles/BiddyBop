@@ -1355,7 +1355,7 @@ export function getNaturalOneNtDefensePassFailureLines(result: BidEvalResult): s
   if (natural === undefined) return [];
   return [`Your hand qualifies for natural ${natural.call} over the opposing strong 1NT. ` +
     `A cautious Pass can be reasonable with vulnerability or defensive considerations ` +
-    `the app does not model [${natural.rule.id}].`];
+    `the app does not account for [${natural.rule.id}].`];
 }
 
 /// The fallback Pass is not an independently qualifying alternative once competition qualifies.
@@ -1372,7 +1372,7 @@ function getCompetitiveOvercallPassFailureLines(result: BidEvalResult): string[]
   return [`Your hand qualifies for ${alternatives.join(' or ')} ` +
     `${passId === DIRECT_OVERCALL_PASS_ID ? 'over the opening bid' : 'in the sandwich seat'}. ` +
     `Experienced players may still choose a cautious Pass based on vulnerability and other ` +
-    `competitive judgment the app does not model [${passId}].`];
+    `aspects of competitive judgment beyond the app’s guidance [${passId}].`];
 }
 
 //// DONT-off natural defense comparisons
@@ -2726,7 +2726,7 @@ export function getMajorNoSupportFailureLines(result: BidEvalResult): string[] {
         ? `A previously passed responder cannot establish a 2/1 game force with ${entered}. ` +
           `That natural response needs a different passed-hand judgment [${ruleId}].`
         : `Because you Passed before partner opened, 1NT is not forcing. ` +
-          `Use the modeled passed-hand treatment when it qualifies [${ruleId}].`);
+          `Use the passed-hand treatment when it qualifies [${ruleId}].`);
       continue;
     }
     if (suit?.passed === false) {
@@ -3047,7 +3047,7 @@ export function getResponderJumpShiftFailureLines(result: BidEvalResult): string
           ? `the longer qualifying suit (${preferred.length} cards versus ${suit.length})`
           : 'the higher-ranking of equally long qualifying suits';
         return [`Both ${entered} and ${selection.selectedCall} have sufficient suit length ` +
-          `for the weak jump-shift treatment, but the evaluator selects ` +
+          `for the weak jump-shift treatment, but the selected treatment favors ` +
           `${selection.selectedCall}: ${reason} [${ruleId}].`];
       }
     }
@@ -4219,7 +4219,7 @@ export function getThreeLevelPreemptResponseLines(result: BidEvalResult, rule: B
       `two or fewer trumps, but this does not establish that game is unlikely ${id}.`,
     ...(newSuit === undefined ? [] : [
       `Natural ${newSuit} also qualifies, showing your good long suit and forcing ` +
-      `one round. Pass and ${newSuit} are both supported by the modeled checks; ` +
+      `one round. Pass and ${newSuit} are both supported for your hand; ` +
       `deciding whether to pursue game requires playing-trick judgment ` +
       '[respond-to-three-level-preempt-w/-new-suit-forcing].'])];
   }
@@ -4285,7 +4285,7 @@ export function getThreeLevelPreemptResponseFailureLines(result: BidEvalResult):
   if (!chosen.economical) return [`${call} is not the cheapest legal bid in that ` +
     `new suit after opener's three-level preempt ${id}.`];
   if (!chosen.belowGame) return [`${call} reaches game in that suit. This treatment ` +
-    `models only natural forcing new suits below game ${id}.`];
+    `covers only natural forcing new suits below game ${id}.`];
   if (chosen.length < chosen.minLength) return [`A natural forcing ${call} response ` +
     `needs at least ${chosen.minLength} ${suitPlural(call)}; you have ` +
     `${chosen.length} ${id}.`];
@@ -4565,7 +4565,7 @@ export function getTakeoutAdvanceFailureLines(result: BidEvalResult): string[] {
     return [`After partner's takeout Double and the opponent's Pass, you normally must ` +
       `choose an unbid suit, even with zero HCP. Passing instead leaves the opponent ` +
       `playing a doubled contract, a penalty-conversion judgment that this treatment ` +
-      `does not model [advance-takeout-double-minimum-suit].`];
+      `does not teach [advance-takeout-double-minimum-suit].`];
   }
   // Prefer evaluated strength, shape, and stopper failures over another rule's
   // refiner excluding the same call for being a different kind of bid.
@@ -4610,7 +4610,7 @@ export function getTakeoutAdvanceFailureLines(result: BidEvalResult): string[] {
       return [`An invitational jump in ${suitPlural(entered)} requires at least four cards; ` +
         `you have ${jumpConsidered.length} [advance-takeout-double-invitational-jump].`];
     }
-    return [`${entered} is not the modeled single-jump invitation in ` +
+    return [`${entered} is not the single-jump invitation in ` +
       `${suitPlural(entered)}. That bid is one level above the cheapest ` +
       `${jumpConsidered.cheapest} response [advance-takeout-double-invitational-jump].`];
   }
@@ -5508,7 +5508,7 @@ export function getCompetitiveRaiseAdvanceFailureLines(result: BidEvalResult): s
     if (ruleId === COMPETITIVE_NT_ID) {
       const evidence = candidate.callEvidence;
       if (evidence?.competitiveNotrump?.levelAllowed === false) {
-        return [`The modeled natural ${entered} advance is not available at this level ` +
+        return [`The natural ${entered} advance is not available at this level ` +
           `of the opponents' auction [${ruleId}].`];
       }
       const failed = evidence?.requirements?.find((item) => !item.passed);
@@ -5851,7 +5851,7 @@ export function getNegativeDoubleAdvanceFailureLines(result: BidEvalResult): str
       if (pass.hcp >= 10) {
         return [`The limited Pass treatment after responder's negative Double calls ` +
           `for fewer than 10 HCP; you have ${pass.hcp}. This does not necessarily ` +
-          `establish a better modeled call ${id}.`];
+          `establish a better call that the app can recommend ${id}.`];
       }
       continue;
     }
@@ -6889,7 +6889,7 @@ export function getNaturalSuitOvercallerRebidFailureLines(result: BidEvalResult)
       case 'forcingPass':
         explanation = `${advanceKind === 'supportCuebid' ?
           "Partner's support cuebid" : "Partner's new suit"} is forcing for one round. ` +
-          'Pass cannot satisfy that obligation, even if no natural rebid is modeled.';
+          'Pass cannot satisfy that obligation, even if the app has no suitable natural rebid to recommend.';
         break;
     }
     return [`${explanation} [${diagnostic.rule.id}]`];
@@ -6981,7 +6981,7 @@ export function getOpenerOneNtRebidLines(result: BidEvalResult, rule: BidRule): 
     return [`Responder's unpassed 1NT over a major is forcing under the selected agreement, ` +
       `so you cannot Pass. With ${hcp} HCP and ${openingLength} ${own}, no ordinary ` +
       `six-card repeat, economical four-card second suit, strength-qualified reverse, ` +
-      `or 18–19 HCP natural 2NT was available under the refiner's checks. ` +
+      `or 18–19 HCP natural 2NT qualifies for your hand. ` +
       `${selected} is ${fallback === 'two-card-club' ?
         'the rare educational fallback on only two clubs because neither minor has three' :
         `a manufactured ${rebidLength}-card minor fallback`}. ` +
@@ -7245,7 +7245,7 @@ export function getOpenerOneLevelNewSuitRebidLines(result: BidEvalResult, rule: 
     if (diagnostic?.callEvidence?.openerFiveCardMinorFallback !== 'eligible') return [];
     explanation = `This is the rare five-card minor fallback: your ${openingLength} ${own} would ` +
       `normally be too short for a simple repeat, which promises six. The one-round force ` +
-      `cannot be Passed, and the evaluator found no four-card support, economical second ` +
+      `cannot be Passed, and you have no suitable four-card support, economical second ` +
       `suit, or suitable natural 1NT rebid. Responder needs three ${own} to guarantee an ` +
       `eight-card fit here. The app includes this unusual fallback for educational value; ` +
       `real-life judgment remains important.`;
@@ -7253,7 +7253,7 @@ export function getOpenerOneLevelNewSuitRebidLines(result: BidEvalResult, rule: 
     explanation = `Your balanced ${hcp}-HCP hand qualifies for natural 1NT (12–14 HCP). ` +
       `With only ${responseSupport} ${partner}, you lack the usual four-card raise. ` +
       (id.includes('-minor-') ?
-        `The evaluator also found no four-card second suit available at the one level; ` +
+        `You also have no four-card second suit available at the one level; ` +
         `such a suit should normally be shown before 1NT.` :
         `This describes your minimum without suggesting four-card spade support.`);
   } else if (id.includes('-2nt-after-')) {
@@ -7524,7 +7524,7 @@ export function getOpenerOneLevelNewSuitRebidFailureLines(result: BidEvalResult)
     }
     return [`Responder's one-level new-suit response is forcing for one round. ` +
       `Opener must make another call if the opponents Pass; an awkward hand or an ` +
-      `unmodeled continuation does not cancel that obligation.`];
+      `auction requiring additional judgment does not cancel that obligation.`];
   }
   for (const diagnostic of family) {
     const candidate = diagnostic.candidates.find((item) =>
@@ -7610,7 +7610,7 @@ export function getOpenerOneLevelNewSuitRebidFailureLines(result: BidEvalResult)
       'four-card support or a qualifying natural 1NT rebid' :
       'an economical four-card second suit';
     return [`The rare five-card minor repeat is a fallback only when opener has no ` +
-      `normal descriptive rebid. The evaluator found ${why} instead. ` +
+      `normal descriptive rebid. Your hand qualifies for ${why} instead. ` +
       `[${fallback?.rule.id}]`];
   }
   return [];
@@ -8786,7 +8786,7 @@ export function getOpenerRaiseRebidLines(
     case 'opener-rebid-game-raise-after-major-simple-raise':
       reason = 'With 19+ shortage-adjusted support points and the major fit known, ' +
         'the app bids game directly rather than inviting. Very strong hands may ' +
-        'still have slam ambitions outside this modeled continuation.';
+        'still have slam ambitions requiring additional bidding judgment.';
       break;
     case 'opener-rebid-splinter-after-major-simple-raise':
       reason = `Your ${suitLength === 0 ? 'void' : 'singleton'} in ${suitPlural(call)}, ` +
@@ -9246,7 +9246,7 @@ export function getOpenerGameResponseRebidLines(
       reason = `Your ${facts.hcp} HCP do not turn responder's preemptive 4-major ` +
         'raise into a slam invitation. It promises at least five-card major ' +
         'support and fewer than ten shortage-adjusted support points. ' +
-        'Pass accepts the placed game; exceptional slam exploration is not modeled.';
+        'Pass accepts the placed game; exceptional slam exploration requires judgment beyond the app’s guidance.';
       break;
     default:
       return [];
@@ -9274,7 +9274,7 @@ export function getOpenerGameResponseRebidFailureLines(result: BidEvalResult): s
   if ((result.normalizedCall === '4H' || result.normalizedCall === '4S') &&
       result.ruleDiagnostics.some((entry) => entry.rule.id === 'opener-rebid-pass-after-minor-3nt')) {
     return [`After a minor opening and natural 3NT response, no major-suit fit ` +
-      'has been established. The app models Pass or, with extra strength, a ' +
+      'has been established. The app recommends Pass or, with extra strength, a ' +
       'quantitative 4NT instead.'];
   }
   return [];

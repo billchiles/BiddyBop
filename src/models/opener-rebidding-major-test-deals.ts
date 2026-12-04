@@ -492,7 +492,7 @@ export const OPENER_REBID_AFTER_MAJOR_STANDARD_TWO_LEVEL_NEW_SUIT_TEST_DEALS: Ru
     west: { S: '9632', H: 'Q62', D: 'J85', C: 'K73' },
   },
   {
-    description: "1S-2H: 16 HCP / 19 total and 20 shortage points, seven powerful spades and three hearts; either 4S or 4H is a modeled game choice.",
+    description: "1S-2H: 16 HCP / 19 total and 20 shortage points, seven powerful spades and three hearts; either 4S or 4H is a supported game choice.",
     practiceAuction: ['1S', 'Pass', '2H', 'Pass', '4S'],
     requiredSystem: { twoLevelNewSuitResponse: 'standard' },
     expectedOpeningCalls: [

@@ -162,7 +162,7 @@ export const OPENER_REBID_AFTER_MINOR_1NT_TEST_DEALS: RuleTestDeal[] = [
   },
   {
     description: '1D-1NT: 12 HCP / 14 total, 6-3-2-2; both Pass and 2D remain reasonable ' +
-                 'modeled choices.',
+                 'choices.',
     practiceAuction: ['1D', 'Pass', '1NT', 'Pass', '2D'],
     expectedOpeningCalls: [
       { call: '1D', ruleIds: ['open-convenient-minor'] },
@@ -558,7 +558,7 @@ export const OPENER_REBID_AFTER_MINOR_STANDARD_TWO_LEVEL_NEW_SUIT_TEST_DEALS: Ru
   },
   {
     description: '1D-2C Standard: 16 HCP becomes 19 total points with seven diamonds and 20 ' +
-                 'shortage points with club support; both 5D and 5C are modeled game choices.',
+                 'shortage points with club support; both 5D and 5C are supported game choices.',
     practiceAuction: ['1D', 'Pass', '2C', 'Pass', '5D'],
     requiredSystem: { twoLevelNewSuitResponse: 'standard' },
     expectedOpeningCalls: [
@@ -840,7 +840,7 @@ export const OPENER_REBID_AFTER_MINOR_2NT_TEST_DEALS: RuleTestDeal[] = [
   },
   {
     description: '1D-2NT-3NT: at 13 HCP the invitation is a judgment case, so both Pass and 3NT ' +
-                 'remain modeled choices.',
+                 'remain supported choices.',
     practiceAuction: ['1D', 'Pass', '2NT', 'Pass', '3NT'],
     expectedOpeningCalls: [
       { call: '1D', ruleIds: ['open-convenient-minor'] },

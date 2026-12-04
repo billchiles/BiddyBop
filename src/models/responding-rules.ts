@@ -223,7 +223,7 @@ export const ResponseBidRules: BidRule[] = [
                  note: 'Modern weak jump-shift treatment.' },
     priority: { rank: 110, note: 'Configured jump-shift treatment outranks the generic response.' },
     appliesWhen: { hcp: { min: 4, max: 7 } },
-    guidance: ['With two equally long 6+ suits, use the higher-ranking suit for a deterministic ' +
+    guidance: ['With two equally long 6+ suits, use the higher-ranking suit for a consistent ' +
                'preemptive choice.'],
     meaning: 'Weak, non-forcing jump shift with a six-card suit; preemptive and passable.',
   },
@@ -1190,7 +1190,7 @@ export const ResponseBidRules: BidRule[] = [
     },
     calls: ['Pass'],
     callCategory: ['signoff'],
-    meaning: 'Leave partner\'s high-level preempt in place; no further responses are modeled.',
+    meaning: 'Leave partner\'s high-level preempt in place; the app does not teach further responses.',
     guidance: ['These rare natural preempts are included as opening examples. Whether to bid on ' +
                'depends on fit, playing tricks, vulnerability, and high-level judgment beyond ' +
                'the chosen responder treatment. This Pass is not a universal bridge requirement.'],
@@ -1223,7 +1223,7 @@ export const ResponseBidRules: BidRule[] = [
     meaning: 'Informational negative Double: enough strength and the specified unbid-major holding, ' +
       'or both unbid minors when the majors have been bid. It does not promise every unbid suit.',
     guidance: ['This is a negative (takeout-oriented) double, never a penalty-double rule.',
-               'Modeled after non-jump suit overcalls at levels one and two; jump preempts follow later.'],
+               'This treatment applies after non-jump suit overcalls at levels one and two; jump overcalls have separate guidance.'],
   },
   //
   {
@@ -1476,9 +1476,9 @@ export const ResponseBidRules: BidRule[] = [
       telemetryLines: ['10+ HCP may warrant a penalty-oriented Double or other ' +
                        'partnership action outside this natural-response subset.'],
     }),
-    meaning: 'Responder has substantial values but no qualifying modeled call.',
+    meaning: 'Responder has substantial values but no call the app can reliably recommend.',
     guidance: ['A penalty-oriented Double is common against a natural 1NT overcall, but ' +
-               'requires defensive judgment and follow-ups not modeled here.',
+               'requires defensive judgment and follow-ups outside the app’s guidance.',
                'Do not choose a weak natural suit response merely to keep bidding.'],
   },
   //
@@ -1551,7 +1551,7 @@ export const ResponseBidRules: BidRule[] = [
     priority: { rank: 70 },
     meaning: 'Nonforcing, economical three-level raise with 8-10 support points; not a jump raise.',
     guidance: ['For a minor opening, prefer four-card diamond or five-card club support; ' +
-               'these additional minimums are enforced by the raise refiner.'],
+               'these are the minimum support lengths for this competitive raise.'],
   },
   //
   {
@@ -1599,7 +1599,7 @@ export const ResponseBidRules: BidRule[] = [
     meaning: 'Negative double with 10+ HCP over a two-level jump or 12+ HCP over a ' +
              'three-level jump, plus suitable unbid-suit holdings.',
     guidance: ['Four cards in each unbid major (or each unbid minor when no major remains) ' +
-               'is the conservative modeled subset; this is never a penalty double.'],
+               'is the requirement in this conservative treatment; this is never a penalty double.'],
   },
   //
   {
@@ -1616,7 +1616,7 @@ export const ResponseBidRules: BidRule[] = [
     priority: { rank: 95 },
     meaning: 'Artificial cuebid in the opponent suit showing 3+ major support and 13+ ' +
              'shortage-adjusted support points, with game-going intent.',
-    guidance: ['Only cuebids of two-level jump overcalls after a major opening are modeled; ' +
+    guidance: ['The app teaches this cuebid only after a two-level jump overcall of a major opening; ' +
                'a minor-opening cuebid can instead ask about a stopper and is deferred.'],
   },
   //
@@ -1647,7 +1647,7 @@ export const ResponseBidRules: BidRule[] = [
                    supportLength: { min: 3 } },
     priority: { rank: 75 },
     meaning: 'Constructive major-suit game bid with 13+ shortage-adjusted support points and 3+ trumps.',
-    guidance: ['The already modeled weak raise to game with 5+ support remains a separate ' +
+    guidance: ['The weak raise to game with 5+ support remains a separate ' +
                'preemptive alternative; this rule does not calculate playing tricks.'],
   },
  ];

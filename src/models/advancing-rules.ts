@@ -187,7 +187,7 @@ export const AdvanceRules: BidRule[] = [
     appliesWhen: takeoutDoubleMinimumSuitAdvanceApplies,
     meaning: 'Natural compulsory economical suit advance, possibly with zero HCP.',
     guidance: ['Prefer a four-card or longer unbid suit; use a three-card fallback if necessary. ' +
-      'The selected treatment allows up to 11 length points when no modeled invitation qualifies. ' +
+      'The selected treatment allows up to 11 length points when no invitation qualifies. ' +
       'A cheapest three-level response is not a jump invitation. Stronger hands or penalty conversion require judgment.'],
   },
   {
@@ -391,7 +391,7 @@ export const AdvanceRules: BidRule[] = [
              'relay/correction.',
     guidance: ['After Double, relay to 2C. After 2C or 2D, pass with a fit or bid the next suit ' +
                'to ask partner to pass or correct. After 2H, choose the preferred major.',
-               'Game inquiries and continuations after responder competes are not modeled.'],
+               'Game inquiries and continuations after responder competes are outside the app’s teaching scope.'],
   },
   //// Natural defense of strong 1NT -- Selected advances
   // A natural two-level overcall shows six or more cards in the named suit.
@@ -616,7 +616,7 @@ export const AdvanceRules: BidRule[] = [
     meaning: 'A non-jump, new-suit advance at the two level: 5+ cards, 10+ HCP, ' +
              'forcing one round.',
     guidance: ['Bid economically; a jump in a new suit would require a different, ' +
-               'stronger agreement that is not yet modeled.'],
+               'stronger agreement outside the app’s teaching scope.'],
   },
   {
     id: 'advance-one-level-suit-overcall-three-notrump',
@@ -720,7 +720,7 @@ export const AdvanceRules: BidRule[] = [
     meaning: 'Non-jump three-level new suit: 12+ HCP, a good 5+ card suit, ' +
              'forcing one round.',
     guidance: ['Suit quality uses the shared test: two of A/K/Q or three of A/K/Q/J/T. ' +
-               'Jump new-suit advances remain unmodeled.'],
+               'The app does not teach jump advances in a new suit.'],
   },
   {
     id: 'advance-two-level-suit-overcall-three-notrump',
@@ -841,7 +841,7 @@ export const AdvanceRules: BidRule[] = [
     priority: { rank: 20 },
     appliesWhen: { totalPoints: { min: 12, valuation: 'length' } },
     meaning: 'Direct major-suit game with 12+ length-adjusted points and a 5+ card unbid major.',
-    guidance: ['This deterministic game treatment assumes partner has an ordinary takeout double. ' +
+    guidance: ['This game treatment assumes partner has an ordinary takeout double. ' +
                'It does not replace judgment about honor location or a strong off-shape double.'],
   },
   //
@@ -891,7 +891,7 @@ export const AdvanceRules: BidRule[] = [
              'the next competitive choice judgment-dependent.',
     guidance: ['With stronger values, Pass, Double, competing in partner’s suit, or naming ' +
                'a new suit may all warrant consideration. Their meanings and safety depend on ' +
-               'shape, vulnerability, and partnership agreements not modeled here.'],
+               'shape, vulnerability, and partnership agreements beyond the app’s guidance.'],
   },
   // Other artificial responder actions and high-level raises are not handled by the
   // ordinary natural-raise or new-suit advancing rules.
@@ -944,7 +944,7 @@ export const AdvanceRules: BidRule[] = [
     appliesWhen: overcallResponderRaisePassApplies,
     meaning: 'Pass when responder’s raise removes any obligation to act and no clearer bid fits.',
     guidance: ['Unlike the auction after a takeout double and Pass, advancer is not forced to bid.',
-               'This explicit Pass applies only to the modeled simple-raise auction.'],
+               'This explicit Pass applies only to this simple-raise auction.'],
   },
   //
   {
@@ -1041,7 +1041,7 @@ export const AdvanceRules: BidRule[] = [
     appliesWhen: responsiveDoubleAfterOvercallRaiseApplies,
     priority: { rank: 20 },
     meaning: 'Takeout-oriented responsive Double with 7+ length points and both unbid suits.',
-    guidance: ['This is not a penalty Double. The modeled subset requires four cards in ' +
+    guidance: ['This is not a penalty Double. This conservative treatment requires four cards in ' +
                'each unbid suit, no five-card natural suit, and fewer than three cards in ' +
                'partner’s suit.'],
   },
@@ -1141,7 +1141,7 @@ export const AdvanceRules: BidRule[] = [
     appliesWhen: responsiveDoubleAfterTwoLevelOvercallRaiseApplies,
     priority: { rank: 20 },
     meaning: 'Takeout-oriented responsive Double with 9+ length points and both unbid suits.',
-    guidance: ['The modeled subset requires four cards in each unbid suit, no five-card natural ' +
+    guidance: ['This conservative treatment requires four cards in each unbid suit, no five-card natural ' +
                'suit, and fewer than three cards in partner’s overcalled suit.'],
   },
   //// Takeout Double -- After responder raises opener
@@ -1202,7 +1202,7 @@ export const AdvanceRules: BidRule[] = [
     appliesWhen: responsiveDoubleAfterTakeoutRaiseApplies,
     priority: { rank: 20 },
     meaning: 'Takeout-oriented responsive Double with 6-11 length points and multiple unbid suits.',
-    guidance: ['The modeled subset requires at least two four-card unbid suits and no five-card ' +
+    guidance: ['This conservative treatment requires at least two four-card unbid suits and no five-card ' +
                'natural suit. Partner is asked to choose a fit; this is not a penalty Double.'],
   },
   //
@@ -1235,7 +1235,7 @@ export const AdvanceRules: BidRule[] = [
     calls: ['Pass'],
     callCategory: ['signoff'],
     appliesWhen: overcallResponderNaturalActionPassApplies,
-    meaning: 'Pass with limited values when responder has acted and no modeled natural ' +
+    meaning: 'Pass with limited values when responder has acted and no suitable natural ' +
              'action fits.',
     guidance: ['Responder’s natural call removes any obligation for advancer to keep bidding.'],
   },
@@ -1452,7 +1452,7 @@ export const AdvanceRules: BidRule[] = [
     calls: ['Pass'],
     callCategory: ['signoff'],
     appliesWhen: overcallNegativeDoublePassApplies,
-    meaning: 'Pass when responder’s negative Double leaves no modeled constructive advance.',
+    meaning: 'Pass when responder’s negative Double leaves no suitable constructive advance.',
     guidance: ['Responder’s Double is artificial; advancer is not required to keep bidding.'],
   },
   //
@@ -1537,7 +1537,7 @@ export const AdvanceRules: BidRule[] = [
     callCategory: ['natural'],
     priority: { rank: 20 },
     appliesWhen: naturalNotrumpAfterNegativeDoubleApplies,
-    meaning: 'Natural balanced notrump with the modeled range and a stopper in opener’s suit.',
+    meaning: 'Natural balanced notrump with the appropriate strength and a stopper in opener’s suit.',
     guidance: ['A descriptive natural NT call is preferred to a general strength-showing ' +
                'Redouble.'],
   },

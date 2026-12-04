@@ -197,6 +197,7 @@ only when the property itself must always exist but its value may be `undefined`
 - Prefer meaningful domain terminology to internal rule identifiers, state names, or algorithm descriptions in the main interface. Keep diagnostics available separately when they help investigate errors.
 - Distinguish what an application cannot determine from what it has determined to be incorrect.
 - Keep user messages concise, but do not omit important qualifications or outcomes.
+- In instructional text, avoid implementation terms such as modeled, deterministic, evaluator, and refiner. Explain the bidding facts directly; when no reliable recommendation is possible, say which aspects require experience, judgment, or partnership agreements. Preserve the distinction between a teaching limitation and an incorrect call.
 
 ## Refactoring and Code Generation
 

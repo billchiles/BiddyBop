@@ -75,7 +75,7 @@ export const ResponderRebidRules: BidRule[] = [
   },
   {
     id: 'responder-rebid-boundary-after-strong-2c', kind: 'scopeBoundary',
-    title: 'Strong 2C: forcing suit continuations and unmodeled slam judgment',
+    title: 'Strong 2C: forcing suit continuations and further slam judgment',
     auctionContext: { stage: 'responderRebid', sandwichInterference: 'none', openerCalls: ['2C'] },
     scopeBoundaryWhen: (context) => ({
       success: getResponderStrongTwoC(context) !== null,
@@ -213,7 +213,7 @@ export const ResponderRebidRules: BidRule[] = [
   },
   {
     id: 'responder-rebid-boundary-after-opener-minor-splinter', kind: 'scopeBoundary',
-    title: "Unmodeled decisions after opener's splinter agreeing a minor",
+    title: "Judgment-dependent decisions after opener's splinter agreeing a minor",
     auctionContext: { stage: 'responderRebid', sandwichInterference: 'none', openerLevel: 1, openerStrain: 'minor' },
     agreement: { setting: 'splinters', value: true },
     scopeBoundaryWhen: (context) => {
@@ -385,7 +385,7 @@ export const ResponderRebidRules: BidRule[] = [
                'six-card-major game signoff. A Jacoby transfer followed by four of that major ' +
                'can have a different, slam-interest meaning; this is not automatically recommended.',
                'Further slam-oriented, two-suited, and judgment-dependent continuations are ' +
-               'not modeled.'],
+               'outside the app’s teaching scope.'],
   },
   //// Responder after opener cooperates with direct 1NT-3M slam interest
   // The earlier 3M showed a long major and slam interest, not a Jacoby transfer.
@@ -1057,7 +1057,7 @@ export const ResponderRebidRules: BidRule[] = [
     guidance: ['After 1H-1NT-2S, opener\'s reverse requires another bid even from a minimum. ' +
                'After a strong jump shift, look for an eight-card fit or suitable notrump ' +
                'contract. Selecting a further natural description requires judgment beyond ' +
-               'these modeled continuations.'],
+               'the app’s guidance.'],
   },
   //
   {

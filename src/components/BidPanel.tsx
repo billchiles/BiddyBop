@@ -160,7 +160,7 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
       if (stage === 'responding' && intervention !== 'none' &&
           getApplicableCandidateCalls(result).length === 0) {
         explanation.push(intervention === 'suitOvercall'
-          ? 'No modeled response qualifies after this natural suit overcall.  Pass is available, ' +
+          ? 'No response meets the selected requirements after this natural suit overcall.  Pass is available, ' +
             'but the app does not automatically infer Pass as the best action.'
           : 'Responder treatments after this intervention may be incomplete.  Pass is available, ' +
             'but no recommendation is established from the empty candidate list.');
@@ -540,7 +540,7 @@ function getNextTurnGuidance(seat: Seat, status: BiddingTurnStatus, practiceComp
 function getStageLabel(stage: BidStage | null): string {
   switch (stage) {
     case null:
-      return 'unmodeled turn';
+      return 'no bidding guidance';
     case 'opening':
       return 'opening';
     case 'responding':
