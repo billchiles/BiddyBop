@@ -77,8 +77,8 @@ export const OvercallRules: BidRule[] = [
     title: 'Pass without a suitable sandwich intervention',
     auctionContext: { stage: 'sandwichOvercalling', sandwichResponseKind: 'naturalOneLevelNewSuit' },
     calls: ['Pass'], callCategory: ['signoff'], appliesWhen: { hcp: { max: 17 } },
-    meaning: 'Pass with at most 17 HCP when no modeled constructive sandwich action qualifies.',
-    guidance: ['Experienced players may also choose Pass with some qualifying competitive hands; vulnerability and judgment are not modeled.'],
+    meaning: 'Pass with at most 17 HCP when no suitable constructive sandwich action qualifies.',
+    guidance: ['Experienced players may also choose Pass with some qualifying competitive hands; the app does not account for vulnerability or all aspects of competitive judgment.'],
   },
   {
     id: 'sandwich-overcall-boundary-strong-after-one-level-new-suit', kind: 'scopeBoundary',
@@ -134,7 +134,7 @@ export const OvercallRules: BidRule[] = [
     title: 'Pass without a suitable sandwich intervention',
     auctionContext: { stage: 'sandwichOvercalling', sandwichResponseKind: 'naturalOneNt' },
     calls: ['Pass'], callCategory: ['signoff'], appliesWhen: { hcp: { max: 17 } },
-    meaning: 'Pass with at most 17 HCP when no modeled constructive action or exceptional judgment boundary qualifies.',
+    meaning: 'Pass with at most 17 HCP when no constructive action qualifies and the hand does not require exceptional judgment.',
     guidance: ['Experienced players may also choose a cautious Pass with qualifying competitive hands.'],
   },
   {
@@ -152,7 +152,7 @@ export const OvercallRules: BidRule[] = [
     title: 'Pass without a suitable sandwich intervention',
     auctionContext: { stage: 'sandwichOvercalling', sandwichResponseKind: 'naturalSimpleRaise' },
     calls: ['Pass'], callCategory: ['signoff'], appliesWhen: { hcp: { max: 17 } },
-    meaning: 'Pass with at most 17 HCP when no modeled constructive action or exceptional judgment boundary qualifies.',
+    meaning: 'Pass with at most 17 HCP when no constructive action qualifies and the hand does not require exceptional judgment.',
     guidance: ['Experienced players may also choose a cautious Pass with qualifying competitive hands.'],
   },
   {
@@ -227,7 +227,7 @@ export const OvercallRules: BidRule[] = [
       'higherGameForcingResponse', 'naturalGamePlacement'] },
     calls: ['Pass'], callCategory: ['signoff'],
     meaning: 'Pass when no selected constructive intervention or exceptional-hand judgment boundary qualifies.',
-    guidance: ['Competition against a game force, game placement or a high preempt may require judgment not modeled here.'],
+    guidance: ['Competition against a game force, game placement or a high preempt may require judgment beyond the app’s guidance.'],
   },
   {
     id: 'sandwich-overcall-boundary-after-two-level-new-suit', kind: 'scopeBoundary',
@@ -285,8 +285,8 @@ export const OvercallRules: BidRule[] = [
     appliesWhen: { hcp: { max: 17 } },
     callEvidenceBuilder: naturalOneNtDefenseComparisonEvidence,
     meaning: 'Pass when no sound natural two-level suit overcall qualifies against 1NT.',
-    guidance: ['A six-card-or-longer good suit and at least 7 HCP are needed for the ' +
-               'modeled natural overcall. A conservative Pass can also be sensible with ' +
+    guidance: ['A six-card-or-longer good suit and at least 7 HCP are needed for a ' +
+               'natural suit overcall against 1NT. A conservative Pass can also be sensible with ' +
                'marginal values; vulnerability and defensive tricks require judgment.'],
   },
   //
@@ -334,7 +334,7 @@ export const OvercallRules: BidRule[] = [
       '3NT', '4C', '4D', '4H', '4S', '4NT', '5C', '5D', '5H', '5S', '5NT',
       '6C', '6D', '6H', '6S', '6NT', '7C', '7D', '7H', '7S', '7NT',
     ] },
-    meaning: 'The app does not model defensive bidding against this high-level opening.',
+    meaning: 'The app does not teach defensive bidding against this high-level opening.',
     guidance: ['Penalty, sacrifice, and high-level competitive decisions depend on judgment ' +
                'and partnership methods that the app cannot evaluate reliably.'],
   },
@@ -342,7 +342,7 @@ export const OvercallRules: BidRule[] = [
   {
     id: 'overcall-boundary-strong-hand-vs-1nt',
     kind: 'scopeBoundary',
-    title: 'Strong defensive hand without a modeled action over 1NT',
+    title: 'Strong defensive hand requiring defensive judgment over 1NT',
     auctionContext: { stage: 'overcalling', openerCalls: ['1NT'] },
     agreement: { setting: 'dont', value: true },
     scopeBoundaryWhen: (context) => ({
@@ -372,7 +372,7 @@ export const OvercallRules: BidRule[] = [
     meaning: 'A strong hand without a sound natural suit needs a competitive decision ' +
              'that the app does not calculate automatically.',
     guidance: ['Penalty Double might be considered with defensive tricks, but the app ' +
-               'does not model a reliable penalty-Double test. A good six-card suit may ' +
+               'cannot reliably recommend a penalty Double. A good six-card suit may ' +
                'qualify for a natural overcall even with more than 17 HCP.'],
   },
   //
@@ -484,7 +484,7 @@ export const OvercallRules: BidRule[] = [
     meaning: 'A non-jump one-level overcall: normally 8–17 HCP and a good five-card suit ' +
              'or any six-card-or-longer suit. A particularly strong suit can justify 7 HCP.',
     guidance: ['With 7 HCP, the trainer requires at least two of A/K/Q and the 10 in a ' +
-               'five-card-or-longer suit; vulnerability is not modeled.',
+               'five-card-or-longer suit; the app does not account for vulnerability.',
                'With 18+ HCP and a strong suit-oriented hand, begin with a takeout Double. ' +
                'A balanced 18-HCP hand with an opener-suit stopper may instead qualify for 1NT.'],
   },
@@ -502,7 +502,7 @@ export const OvercallRules: BidRule[] = [
              'suit. Longer good suits permit a lower HCP minimum (11 with six, 10 with seven, ' +
              '9 with eight or more).',
     guidance: ['A jump overcall is preemptive and uses a separate weak-jump treatment.',
-               'This is a sounder action than a one-level overcall; vulnerability is not modeled.'],
+               'This is a sounder action than a one-level overcall; the app does not account for vulnerability.'],
   },
   // Natural 1NT overcalls are balanced 15-18 HCP with a stopper in opener's suit.
   {
@@ -594,7 +594,7 @@ export const OvercallRules: BidRule[] = [
              'without promising support for all unbid suits.',
     guidance: ['Exceptionally powerful distributional hands with fewer than 18 HCP require ' +
                'judgment; the app does not estimate playing tricks for this exception.',
-               'General penalty decisions are not modeled; selected natural doubler rebids are modeled.'],
+               'Penalty decisions require judgment beyond the app’s guidance; it teaches selected natural rebids after a takeout Double.'],
   },
   //
   // Direct defenses to opposing weak 2D/2H/2S openings. They reuse the existing
@@ -625,7 +625,7 @@ export const OvercallRules: BidRule[] = [
     meaning: 'Natural three-level overcall of a weak two: 15+ points with length, up to 17 HCP, ' +
              'and a good 6+ card suit.',
     guidance: ['Higher-level natural competition needs more shape and strength; the app does not ' +
-               'model jump-overcall treatments over weak twos.'],
+               'teach jump-overcall treatments over weak twos.'],
   },
   //
   {
@@ -934,7 +934,7 @@ export const OvercallRules: BidRule[] = [
                       interference: 'notrumpOvercall' },
     scopeBoundaryWhen: naturalOneNtOvercallerSlamBoundaryApplies,
     meaning: 'Advancer made a forcing ace inquiry or forcing 5NT slam invitation.',
-    guidance: ['Gerber ace replies and forcing 5NT continuations are deliberately not modeled. ' +
+    guidance: ['Gerber ace replies and forcing 5NT continuations are outside the app’s teaching scope. ' +
                'Do not treat this as a signoff or an automatic Pass.'],
   },
   //
@@ -1101,7 +1101,7 @@ export const OvercallRules: BidRule[] = [
     guidance: ['This is a minimum description, not a promise of extra high-card strength. ' +
                'It answers advancer’s one-round force.',
                'Advancer’s next judgment, including notrump and slam exploration, ' +
-               'is beyond the modeled bidding depth.'],
+               'is beyond the continuations taught here.'],
   },
   //
   {
@@ -1223,7 +1223,7 @@ export const OvercallRules: BidRule[] = [
     meaning: 'Advancer’s artificial cuebid promised support and requires an overcaller reply.',
     guidance: ['The overcall does not fit the selected minimum return or strong major description. ' +
                'Pass cannot satisfy the cuebid’s force; further strength and game judgment ' +
-               'remain outside the modeled replies.'],
+               'are beyond the app’s guidance.'],
   },
   //
   {
@@ -1471,7 +1471,7 @@ export const OvercallRules: BidRule[] = [
                       interference: 'suitOvercall' },
     scopeBoundaryWhen: (context) => contestedSuitOvercallerBoundaryApplies(context, 'nonforcing'),
     meaning: 'A nonforcing raise, suit bid, or NT advance may permit Pass; extra-value action may depend on fit and playing strength.',
-    guidance: ['No selected additional action fits this hand; marginal competition is not modeled.'],
+    guidance: ['No selected additional action fits this hand; marginal competition requires additional judgment.'],
   },
   //
   {
@@ -1561,7 +1561,7 @@ export const OvercallRules: BidRule[] = [
     callCategory: ['conventional'],
     deriveCallPublicMeaning: refineWeakTwoTwoNtJacobyCompletion,
     meaning: 'Complete the transfer to advancer’s requested major.',
-    guidance: ['This compact treatment does not model transfer superaccepts.'],
+    guidance: ['The app teaches ordinary transfer completions, not superaccepts.'],
   },
   //
   {
@@ -1955,7 +1955,7 @@ export const OvercallRules: BidRule[] = [
     callRefinement: refineDontOvercallerCorrection,
     callCategory: ['conventional'],
     meaning: 'Accept advancer’s relay when it reaches the concealed suit, or correct to that suit.',
-    guidance: ['This models only the basic DONT landing sequence. Game inquiries and ' +
+    guidance: ['The app teaches only the basic DONT landing sequence. Game inquiries and ' +
                'continuations after responder competes remain unsupported.'],
   },
   //// Takeout Double -- Doubler rebids after advancer acts
@@ -2193,7 +2193,7 @@ export const OvercallRules: BidRule[] = [
     scopeBoundaryWhen: (context) => takeoutDoublerBoundaryApplies(context, 'forcing'),
     meaning: 'Partner asked the doubler to describe a suit or strength, not to Pass.',
     guidance: ['Without a clear natural fit or stopped notrump description, consider the ' +
-               'best strain and playing strength; no automatic signoff is modeled.'],
+               'best strain and playing strength; the app does not recommend an automatic signoff.'],
   },
   //
   {
@@ -2230,7 +2230,7 @@ export const OvercallRules: BidRule[] = [
     meaning: 'After both sides compete further, the doubler cannot choose a mechanical continuation.',
     guidance: ['Pass may be reasonable after a nonforcing advance, but a forcing call from ' +
                'partner changes the obligation. Further competition and penalty decisions ' +
-               'require partnership judgment not modeled here.'],
+               'require partnership judgment beyond the app’s guidance.'],
   },
   //
   //// Fourth-seat balancing after a one-level suit opening and two Passes
