@@ -10983,8 +10983,8 @@ function runBidExplanationDeliveryTests (): number {
   console.log(`${failures} ***FAILURES***. Explanation delivery: ${checks} checks.\n`);
   return failures;
 }
-/// A practice substitution must not repeat an already displayed rule's generic
-/// guidance, but must retain hand-specific evidence and all other supported rules.
+/// A practice substitution must not repeat evidence for an already explained call and rule,
+/// or shared guidance for an already explained rule. Other evidence remains available.
 function runRecordedCallFeedbackTests (): number {
   let failures = 0;
   let checks = 0;
@@ -11035,7 +11035,7 @@ function runRecordedCallFeedbackTests (): number {
     const handEvidence = fullMatchedLines.slice(0, -ruleLines.length);
     checks++;
     const recordedRuleWasCompared = candidates.some((candidate) =>
-      candidate.rule.id === recordedRule.id &&
+      candidate.rule.id === recordedRule.id && candidate.call === '2D' &&
       (candidate.rule.priority?.rank ?? 0) === highestRank);
     if ((recordedRuleWasCompared &&
          teachingLines.some((line) => !includesTeaching(rejectedLines, line))) ||
@@ -11043,7 +11043,9 @@ function runRecordedCallFeedbackTests (): number {
           ? correctionLines.some((line) => teachingLines.includes(withoutRuleId(line)))
           : teachingLines.some((line) => !includesTeaching(correctionLines, line))) ||
         handEvidence.length === 0 ||
-        handEvidence.some((line) => !correctionLines.includes(line)) ||
+        (recordedRuleWasCompared
+          ? handEvidence.some((line) => !rejectedLines.includes(line) || correctionLines.includes(line))
+          : handEvidence.some((line) => !correctionLines.includes(line))) ||
         getApplicableCandidateCalls(recorded).length !== candidates.length) {
       failures++;
       console.error('FAIL recorded-call feedback: duplicate rule guidance or missing recorded-call evidence.');
@@ -11066,6 +11068,51 @@ function runRecordedCallFeedbackTests (): number {
     if (teachingLines.some((line) => !includesTeaching(newDealLines, line))) {
       failures++;
       console.error('FAIL recorded-call feedback: shared rule guidance missing outside practice correction.');
+    }
+  }
+  // A single rule can qualify two calls with different suit evidence. Both are compared,
+  // but practice substitution for a different call retains only its own evidence.
+  const twoSuits = OPENER_REBID_AFTER_INTERFERENCE_TEST_DEALS.find((item) =>
+    item.practiceAuction.join(' ') === '1D 1S Double 2S 3D' && item.east?.S === 'KQJ52');
+  if (twoSuits === undefined) {
+    failures++;
+    console.error('FAIL recorded-call feedback: missing two-suit overcall deal.');
+  } else {
+    const { board } = makeRuleTestBoard(twoSuits);
+    const auction: Call[] = ['1D'];
+    const system = { ...defaultBiddingSystem, ...twoSuits.requiredSystem };
+    const status = getBiddingTurnStatus(board, auction, system);
+    const facts = getHandFacts(board.deal.E);
+    const pass = evaluateUserCall('Pass', board, auction, system);
+    const hearts = evaluateUserCall('1H', board, auction, system);
+    const spades = evaluateUserCall('1S', board, auction, system);
+    const rule = spades.userCallMatchingRules.find((item) => item.id === 'overcall-simple-suit-at-one-level');
+    checks++;
+    if (rule === undefined || !hearts.userCallMatchingRules.some((item) => item.id === rule.id) ||
+        pass.userCallMatchingRules.length !== 0 || status.kind !== 'supported') {
+      failures++;
+      console.error('FAIL recorded-call feedback: expected two supported calls under one rule.');
+    } else {
+      const before = JSON.stringify(pass);
+      const compared = getBidExplanationLines({ title: 'Rejected overcall', call: 'Pass', status,
+        result: pass, handFacts: facts, auctionLength: auction.length,
+        previewLines: [], seatLabel: 'East', recordedUnjudged: false });
+      const heartEvidence = getNaturalOvercallSupportLine(hearts, rule);
+      const spadeEvidence = getNaturalOvercallSupportLine(spades, rule);
+      const general = getRuleExplanationLines(rule, facts, auction.length)
+        .filter((line) => line !== '').map((line) => line.replace(` [${rule.id}]`, ''));
+      const normalized = compared.map((line) => line.replace(` [${rule.id}]`, ''));
+      const correctionAfterPass = getRecordedCallExplanationLines(pass, spades, status, facts, auction.length);
+      const correctionAfterHearts = getRecordedCallExplanationLines(hearts, spades, status, facts, auction.length);
+      checks++;
+      if (JSON.stringify(pass) !== before || heartEvidence === null || spadeEvidence === null ||
+          heartEvidence === spadeEvidence || !compared.includes(heartEvidence) || !compared.includes(spadeEvidence) ||
+          general.some((line) => normalized.filter((item) => item === line).length !== 1) ||
+          correctionAfterPass.includes(spadeEvidence) || !correctionAfterHearts.includes(spadeEvidence) ||
+          general.some((line) => correctionAfterHearts.some((item) => item.replace(` [${rule.id}]`, '') === line))) {
+        failures++;
+        console.error('FAIL recorded-call feedback: comparison evidence, shared guidance or substitution delivery.');
+      }
     }
   }
   console.log(`${failures} ***FAILURES***. Recorded-call feedback: ${checks} checks.\n`);
