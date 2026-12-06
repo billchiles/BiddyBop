@@ -4,7 +4,7 @@ import { STRAIN_ORDER, type AdvancerCallKind, type BidStage, type BiddingSystem,
          type Call, type DirectInterference, type Strain, type SuitBid } from './bidding-types';
 import { SEATS, type Seat, type Suit } from './cards';
 
-/// OpeningCallInfo identifies the auction's first contract bid.
+/// OpeningBidInfo identifies the auction's first contract bid.
 ///
 export interface OpeningBidInfo {
   // Zero-based index of the opening bid in the full auction model.
@@ -15,6 +15,7 @@ export interface OpeningBidInfo {
   call: SuitBid;
 }
 
+/// ParsedSuitBid is structure vs Call type which is a string of level and suit.
 export interface ParsedSuitBid {
   level: number;
   strain: Strain;
@@ -27,11 +28,14 @@ export interface PartnerOneNtSuitInterference {
   opponentOpening: ParsedSuitBid | null;
 }
 
-/// Select the bidding-rule stage for the next physical turn, using the opening bid's seat and
-/// position and the subsequent auction calls. The opening bid need not be the dealer's first call.
-/// Stages identify rule buckets, not recommended bids or which individual rules will qualify.
-/// Return null when the next turn's auction context maps to no modeled bidding-rule stage; this
-/// does not imply the real bridge auction or recorded practice exercise has ended.
+/// getNextBiddingRuleStage selects the bidding-rule stage for the next physical turn, using the
+/// opening bid's seat and position and the subsequent auction calls.  The opening bid need not be
+/// the dealer's first call.  The stage can vary for a given seat, for example, opener+3 could be
+/// advancing, balancing, or sandwich overcalling.  Stages identify rule buckets, not recommended
+/// bids or which individual rules will qualify.  Return null when the next turn's auction context
+/// maps to no modeled bidding-rule stage; this does not imply the real bridge auction or preset
+/// practice exercise has ended.
+///
 export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
                                          system: BiddingSystem): BidStage | null {
   if (auctionIsComplete(auction)) return null;
@@ -39,19 +43,17 @@ export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
   if (opening === null) {
     return 'opening';
   }
-  const nextSeat = getNextSeat(dealer, auction);
-  const responder = getPartnerSeat(opening.seat);
-  const overcaller = getSeatForCallIndex(dealer, opening.index + 1);
-  const advancer = getPartnerSeat(overcaller);
   const overcallIndex = opening.index + 1;
   const overcall = auction[overcallIndex];
-  if (nextSeat === overcaller && auction.length === overcallIndex) {
+  // Exact displacement from the opening bid determines both the bidding seat and its physical turn
+  // relative to opener.
+  if (auction.length === overcallIndex) {
     return 'overcalling';
   }
-  if (nextSeat === responder && auction.length === opening.index + 2) {
+  if (auction.length === opening.index + 2) {
     return 'responding';
   }
-  if (nextSeat === advancer && auction.length === opening.index + 3) {
+  if (auction.length === opening.index + 3) {
     if (overcall !== undefined && (isContractBid(overcall) || overcall === 'Double')) {
       return 'advancing';
     }
@@ -67,8 +69,10 @@ export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
       }
     }
   }
-  // A substantive fourth-seat action creates a separate physical continuation. Its public
-  // meaning (including unsupported actions) is resolved by the evaluator, not the router.
+  // A legal non-Pass call by the fourth seat after opening-pass-response establishes sandwich
+  // interference.  Identify the bidding stage for the current seat based on the number of calls
+  // since the opening bid.  Determining what those calls mean and which bidding rules apply is the
+  // responsibility of the evaluator.
   const opened = parseSuitBid(opening.call);
   const response = auction[opening.index + 2];
   const sandwichCall = auction[opening.index + 3];
@@ -85,9 +89,9 @@ export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
       default: return null;
     }
   }
-  // The overcaller acts again after opener, overcaller, responder, advancer, and opener have each
-  // had their next physical turn.  Only selected overcaller-rebid meanings are modeled so far.
-  if (nextSeat === overcaller && auction.length === opening.index + 5 &&
+  // The direct overcaller's second turn occurs five calls after the opening bid.
+  // Only selected overcaller-rebid meanings are supported.
+  if (auction.length === opening.index + 5 &&
       overcall !== undefined && (isContractBid(overcall) || overcall === 'Double')) {
     return 'overcallerRebid';
   }
@@ -95,11 +99,13 @@ export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
   // competition guard.  This treatment recognizes only reviewed responder/advancer patterns with
   // explicit opener continuations.  Rule-context matching supplies a second guard so unrelated
   // uncontested opener-rebid meanings still cannot leak into these auctions.
+  const responder = getPartnerSeat(opening.seat);
   const opponentsBid = auction.some((call, index) =>
     index > opening.index && (isContractBid(call) || call === 'Double') &&
     getSeatForCallIndex(dealer, index) !== opening.seat &&
     getSeatForCallIndex(dealer, index) !== responder);
   const partnershipCalls = getOpeningPartnershipCalls(dealer, auction, opening.seat);
+  const nextSeat = getNextSeat(dealer, auction);
   if (nextSeat === opening.seat) {
     // Competitive opener turns are recognized from the physical four-call round, including a
     // responder Pass that is intentionally absent from partnershipCalls.  The competitive gate
@@ -119,11 +125,24 @@ export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
     return 'responderRebid';
   }
   return null;
-}
+} // getNextBiddingRuleStage()
 
-/// isSupportedCompetitiveOpenerRebid recognizes only physical auctions whose responder/advancer
-/// pattern has an explicitly modeled opener continuation.  Passing advancer cases remain the broad
-/// selected base; natural advancer competition is admitted only for reviewed families below.
+/// isSupportedCompetitiveOpenerRebid determines whether the app provides bidding guidance for
+/// opener's first rebid after direct opposing interference.  Coverage depends on the combination of
+/// opening bid, overcall, response, and advance.  This serves two purposes: identifying the bidding
+/// stage and restricting consideration of opener-rebid rules to competitive auction contexts we
+/// support.
+///
+/// The app covers a wider range of auctions when advancer Passes.  Further opposing competition is
+/// supported only for specific combinations of responder and advancer calls.
+///
+/// Returning true means the opener-rebid rules should be considered, not that any particular rebid
+/// qualifies or that a recommendation is possible.
+///
+/// WARNING: When adding or extending competitive opener-rebid rules, review this function as well.
+/// Otherwise, new rules may never be reached, or existing rules may be evaluated in auction
+/// contexts for which they were not designed.
+///
 function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
     opening: OpeningBidInfo, system: BiddingSystem): boolean {
   if (auction.length !== opening.index + 4) {
@@ -137,7 +156,6 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
       advance === undefined) {
     return false;
   }
-
   // After a one-level suit opening, reuse reviewed natural responses and explicitly modeled
   // artificial continuations.  An advancer raise is admitted only where opener's next decision
   // has been reviewed rather than inferred from the compact partnership auction.
@@ -230,7 +248,7 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
       if (responseBid.level === 1) return true;
       return (responseBid.level === 2 || responseBid.level === 3) &&
         cheapestBidInStrainAfter(overcallBid, responseBid.strain) === response;
-    }
+    } // interference was suit overcall
     if (interference === 'jumpSuitOvercall') {
       // The app reviews the first opener continuation after responder's selected action and
       // advancer Pass. Reopening after responder Pass and later competition stay separate.
@@ -254,7 +272,7 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
       }
       return (responseBid.level === 2 || responseBid.level === 3) &&
         cheapestBidInStrainAfter(overcallBid, responseBid.strain) === response;
-    }
+    } // interference was jump in a suit
     if (interference === 'takeoutDouble') {
       const responseBid = parseSuitBid(response);
       if (advance !== 'Pass') {
@@ -295,7 +313,7 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
         return responseBid.level === 2 || responseBid.level === 3;
       }
       return responseBid.level >= 1 && responseBid.level <= 3;
-    }
+    } // interference was takeout double
     if (interference === 'notrumpOvercall' && advance === 'Pass') {
       if (response === 'Pass') return true;
       const responseBid = parseSuitBid(response);
@@ -307,8 +325,7 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
       return responseBid.level === 2;
     }
     return false;
-  }
-
+  } // opening was 1 level suit
   // Natural two-level interference over our 1NT has selected continuations after
   // Double, a natural suit, 2NT invitation, or 3NT signoff. An opposing raise
   // after a natural suit is recognized only in DONT-off, to reach judgment guidance.
@@ -336,14 +353,16 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
       responseBid.strain !== overcallBid.strain &&
       (responseBid.level === 2 || responseBid.level === 3) &&
       cheapestBidInStrainAfter(overcallBid, responseBid.strain) === response;
-  }
+  } // opening was 1NT
   return false;
-}
+} //isSupportedCompetitiveOpenerRebid()
 
-/// getAdvancerCallKindForOpenerRebid classifies the fourth physical call by its competitive
-/// meaning before opener acts again.  This keeps opener rules from inferring meaning from text
-/// alone: for example, 3H can be a raise, a preemptive raise, or an artificial cuebid depending on
-/// the auction.
+/// getAdvancerCallKindForOpenerRebid classifies advancer's call from the public auction before
+/// opener's first rebid.  The same literal bid may be a simple raise, preemptive raise, new suit,
+/// or artificial cuebid, depending on the preceding calls.  Centralize this interpretation for
+/// stage determination, rule-context matching, and opener-rebid requirements.  This classification
+/// does not establish whether the advance qualified or whether opener has a supported rebid.
+///
 export function getAdvancerCallKindForOpenerRebid (dealer: Seat, auction: Call[]):
     AdvancerCallKind | null {
   const opening = getOpeningCallInfo(dealer, auction);
@@ -365,7 +384,6 @@ export function getAdvancerCallKindForOpenerRebid (dealer: Seat, auction: Call[]
   const advanceBid = parseSuitBid(advance);
   if (advanceBid === null) return 'other';
   if (advanceBid.strain === 'NT') return 'notrump';
-
   const interference = getDirectInterference(dealer, auction);
   if (interference === 'suitOvercall') {
     const overcallBid = parseSuitBid(overcall);
@@ -386,7 +404,6 @@ export function getAdvancerCallKindForOpenerRebid (dealer: Seat, auction: Call[]
       ? 'preemptiveRaise'
       : 'other';
   }
-
   if (interference === 'takeoutDouble') {
     const responseBid = parseSuitBid(response);
     const responderNaturalSuit = responseBid !== null && responseBid.strain !== 'NT' &&
@@ -395,10 +412,13 @@ export function getAdvancerCallKindForOpenerRebid (dealer: Seat, auction: Call[]
     return advanceBid.strain === openingBid.strain ? 'cuebid' : 'newSuit';
   }
   return 'other';
-}
+} //getAdvancerCallKindForOpenerRebid
 
-/// Actual fourth-seat intervention after an initial Pass and one-level suit opening.
-/// At opener's second turn only; callers determine its public meaning separately.
+/// getSandwichCallForOpenerRebid returns the sandwich-seat call when opener is about to make their
+/// first rebid.  Require a one-level suit opening, a Pass by the direct overcalling seat, a
+/// contract bid by responder, and a non-Pass call by the sandwich seat.  Return null otherwise.  Do
+/// not interpret the meaning of the sandwich call.
+///
 export function getSandwichCallForOpenerRebid (dealer: Seat, auction: Call[]): Call | null {
   const opening = getOpeningCallInfo(dealer, auction);
   if (opening === null || ! /^1[CDHS]$/.test(opening.call) ||
@@ -409,7 +429,7 @@ export function getSandwichCallForOpenerRebid (dealer: Seat, auction: Call[]): C
     action !== 'Pass' ? action : null;
 }
 
-/// getOpponentNaturallyBidSuitsForOpenerRebid returns the suits the opponents have actually
+/// xxxgetOpponentNaturallyBidSuitsForOpenerRebid returns the suits the opponents have actually
 /// introduced naturally before opener's second turn.  Artificial cuebids and Doubles do not add
 /// a suit merely because they name or imply one.
 export function getOpponentNaturallyBidSuitsForOpenerRebid (dealer: Seat, auction: Call[]): Suit[] {
@@ -744,6 +764,7 @@ export function cheapestBidInStrainAfter (previous: ParsedSuitBid, strain: Strai
 
 
 //// Recorded practice auction
+
 /// On a different student choice, use the recorded continuation only while the previous
 /// calls still match the exercise and its next recorded call is legal.
 export function getRecordedPracticeCorrection (auction: Call[], entered: Call,

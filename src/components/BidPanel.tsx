@@ -38,6 +38,8 @@ export interface BidPanelProps {
   children?: ReactNode;
 }
 
+/// BidPanel is the main entry point and renders <BidPanel> elements.
+///
 export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, testDeal,
                            practiceDealIdentification, children }: BidPanelProps) {
   const [bidText, setBidText] = useState('');
@@ -47,13 +49,19 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
   const [auction, setAuction] = useState<Call[]>([]);
   const [explanationLines, setExplanationLines] = useState<string[]>(() =>
     getInitialExplanationLines(testDeal, practiceDealIdentification));
+  // reportNotice just holds null or a message confirming what happened when the user clicked Report
   const [reportNotice, setReportNotice] = useState<{ text: string; version: number } | null>(null);
+  // practiceComplete says the current practice deal's preset auction completed
   const practiceComplete = isPracticeSequenceComplete(auction, testDeal?.practiceAuction);
   // Rule feedback is independent of bridge legality and preset practice completion.
   // An unsupported turn still accepts legal calls; later turns may be supported again.
   const biddingTurnStatus = useMemo(() => getBiddingTurnStatus(board, auction, biddingSystem),
     [board, auction, biddingSystem]);
+  // auctionComplete may be false when practiceComplete is true, and often is
   const auctionComplete = biddingTurnStatus.kind === 'auctionComplete';
+  // For a completed bridge auction, identify any earlier publicly established forcing commitment
+  // that the partnership failed to honor.  Used for instructional feedback, not to determine
+  // auction legality.
   const unfulfilledAuctionForce = useMemo(() => auctionComplete ?
     getUnfulfilledForceAtAuctionEnd(board.dealer, auction, biddingSystem) : null,
     [board.dealer, auction, biddingSystem, auctionComplete]);
@@ -61,8 +69,8 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     (biddingTurnStatus.kind === 'supported' && !practiceComplete) ? null :
     getUnmodeledContinuationForce(board.dealer, auction, biddingSystem),
     [board.dealer, auction, biddingSystem, biddingTurnStatus, practiceComplete]);
-  // At an unjudged practice turn, show the preset continuation without
-  // implying its alternatives have been evaluated.
+  // At an unjudged practice turn, show the preset continuation without implying its alternatives
+  // have been evaluated.
   const practiceRecordedCall = testDeal?.practiceAuction[auction.length];
   const hasFollowingPracticeCall = testDeal !== undefined &&
     auction.length + 1 < testDeal.practiceAuction.length;
@@ -71,17 +79,19 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     followingSeat: hasFollowingPracticeCall
       ? getNextSeat(board.dealer, [...auction, practiceRecordedCall]) : null,
     followingStage: hasFollowingPracticeCall
-      ? getNextBiddingRuleStage(board.dealer, [...auction, practiceRecordedCall], biddingSystem) : null,
+      ? getNextBiddingRuleStage(board.dealer, [...auction, practiceRecordedCall], biddingSystem) 
+      : null,
   };
-  // The next-turn note is informational. It never blocks a legal auction continuation.
+  // The next-turn note is informational.  It never blocks a legal auction continuation.
   const turnGuidance = getNextTurnGuidance(getNextSeat(board.dealer, auction),
     biddingTurnStatus, practiceComplete, outstandingForce, practiceStep, unfulfilledAuctionForce);
   const presentedExplanation = [...explanationLines, ...turnGuidance].map(labelExplanationRuleIds);
   const displayedExplanation = [...presentedExplanation,
     ...(reportNotice === null ? [] : ['', reportNotice.text])];
-  // Scroll to the last *reviewed* call, not a preview of the next seat's turn.
+  // Scroll to the last reviewed call, not a preview of the next seat's turn.
   // Before the first call, keep the New Deal heading at the top.
-  const reviewedHeadingIndex = explanationLines.findLastIndex((line) => line.startsWith('------------ '));
+  const reviewedHeadingIndex = explanationLines.findLastIndex((line) => 
+                                                                line.startsWith('------------ '));
   // Start a fresh auction and explanation when the board, agreements, or loaded practice deal changes.
   useEffect(() => {
     setBidText('');
@@ -107,13 +117,12 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     }
     // Process the submitted bid for the current seat in either New Deal or practice mode.
     commitUserCall();
-  }
-
-  // Read and validate the student's bid for the next seat.  Invalid or unavailable calls do
-  // not advance the auction.  Evaluate a legal call against the current auction when guidance
-  // is available.  In practice mode, if the auction still follows the preset sequence, use its
-  // next legal call instead of a different student choice to preserve the lesson.  Advance just
-  // one turn and explain both the student's choice and any substituted practice call.
+  } // handleSubmit()
+  // Read and validate the student's bid for the current bidding seat.  Invalid or unavailable calls
+  // do not advance the auction.  Evaluate a legal call against the current auction when guidance is
+  // available.  In practice mode, if the auction still follows the preset sequence, use its next
+  // legal call instead of a different student choice to preserve the lesson.  Advance just one turn
+  // and explain both the student's choice and any substituted practice call.
   function commitUserCall(): void {
     const seat = getNextSeat(board.dealer, auction);
     const normalizedCall = normalizeCallInput(bidText);
@@ -136,17 +145,16 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     const result = biddingTurnStatus.kind === 'noModeledStage' ? null :
       evaluateUserCall(normalizedCall, board, auction, biddingSystem);
     const enteredAuction: Call[] = [...auction, recordedCall ?? normalizedCall];
-    setAuction(enteredAuction);
+    setAuction(enteredAuction); // auction state variable updates on next render, not immediately
     setBidText('');
     const notes = getPracticeGuidanceLines(board.dealer, auction, enteredAuction, testDeal);
     const recordedResult = result !== null && recordedCall !== null
       ? evaluateUserCall(recordedCall, board, auction, biddingSystem) : null;
     finishBidEntry(seat, normalizedCall, biddingTurnStatus, result, notes,
       recordedCall === null ? null : { call: recordedCall, result: recordedResult });
-  }
-
-  /// Explain a judged or unjudged legal call. Both paths use the same auction update above.
-  /// An unjudged Pass is neither a rule failure nor a recommendation to Pass.
+  } // commitUserCall()
+  // Explain a judged or unjudged legal call. Both paths use the same auction update above.
+  // An unjudged Pass is neither a rule failure nor a recommendation to Pass.
   function finishBidEntry(seat: Seat, call: Call, status: BiddingTurnStatus,
                           result: BidEvalResult | null, practiceNotes: string[],
                           correction: { call: Call; result: BidEvalResult | null } | null): void {
@@ -166,8 +174,8 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
       if (stage === 'responding' && intervention !== 'none' &&
           getApplicableCandidateCalls(result).length === 0) {
         explanation.push(intervention === 'suitOvercall'
-          ? 'No response meets the selected requirements after this natural suit overcall.  Pass is available, ' +
-            'but the app does not automatically infer Pass as the best action.'
+          ? 'No response meets the selected requirements after this natural suit overcall.  ' +
+            'Pass is available, but the app does not automatically infer Pass as the best action.'
           : 'Responder treatments after this intervention may be incomplete.  Pass is available, ' +
             'but no recommendation is established from the empty candidate list.');
       }
@@ -192,7 +200,7 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
       explanation[0] === '' ? explanation : ['', ...explanation]));
     onTelemetry(result === null ? [`Recorded unjudged ${getSeatLabel(seat)} ${call}.`] :
       [`Evaluating ${title}.`, ...result.telemetryLines]);
-  }
+  } //finishBidEntry()
 
   function reportInvalidInput(seat: Seat, stage: BidStage | null): void {
     const lines = [
@@ -201,11 +209,7 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     setExplanationLines((current) => appendExplanation(current, ['', ...lines]));
     onTelemetry(lines);
   }
-
-  function showReportNotice(text: string): void {
-    setReportNotice((prior) => ({ text, version: (prior?.version ?? 0) + 1 }));
-  }
-
+  // reportState called when Report button clicked
   function reportState(includeTelemetry: boolean): void {
     // The confirmation belongs to the visible panel, not the copied report.
     const report = buildReportText(board, auction, presentedExplanation,
@@ -219,13 +223,16 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
       .then(() => showReportNotice('Report copied to clipboard.'))
       .catch(() => showReportNotice('Could not copy report. Check clipboard permissions.'));
   }
-
+  function showReportNotice(text: string): void {
+    setReportNotice((prior) => ({ text, version: (prior?.version ?? 0) + 1 }));
+  }
+  // more state for BidPanel
   const inputDisabled = auctionComplete || practiceComplete;
   const activeSeat = inputDisabled ? null : getNextSeat(board.dealer, auction);
   const nextBidLabel = practiceComplete ? 'Practice sequence complete' :
     getNextBidLabel(board.dealer, auction, auctionComplete);
   const auctionRows = buildAuctionRows(auction, board.dealer);
-
+  // render ...
   return (
     <section className="bidPanel" aria-label="Bid evaluation">
       <section className="trainerWorkspace">
@@ -349,10 +356,11 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
       </section>
     </section>
   );
-}
+} //BidPanel()
 
 /// Start each deal with an empty transcript; recorded practice calls and their
 /// coaching notes become visible only after the student enters that physical turn.
+///
 function getInitialExplanationLines(testDeal?: RuleTestDeal,
                                     identification?: PracticeDealIdentification): string[] {
   if (testDeal === undefined) return ['============== New Deal =============='];
