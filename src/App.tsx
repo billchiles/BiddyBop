@@ -83,9 +83,10 @@ export default function App() {
     }
     const result = makeRuleTestBoard(testDeal);
     const practiceDealIdentification: PracticeDealIdentification = {
-      selection: `${bucket.label} [${bucket.id}], deal ${index + 1} of ${testDeals.length}`,
-      replay: `Select ${bucket.label} [${bucket.id}] and click Test Deal ${index + 1} ` +
-        `times (${index + 1} of ${testDeals.length}), using the same bidding agreements.`,
+      bucketId: bucket.id,
+      bucketLabel: bucket.label,
+      dealNumber: index + 1,
+      dealCount: testDeals.length,
     };
     setState({
       board: result.board,
