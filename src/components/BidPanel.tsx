@@ -21,8 +21,8 @@ export interface PracticeDealIdentification {
 }
 
 
-/// BidPanel evaluates the student's call for each seat. In a selected practice lesson,
-/// the recorded call becomes the next physical auction call even when the student chose
+/// BidPanel evaluates the student's call for each seat.  In a selected practice lesson,
+/// the preset call becomes the next physical auction call even when the student chose
 /// another legal call, keeping the remaining exercise on its intended auction.
 export interface BidPanelProps {
   board: Board;
@@ -45,7 +45,7 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     getInitialExplanationLines(testDeal, practiceDealIdentification));
   const [reportNotice, setReportNotice] = useState<{ text: string; version: number } | null>(null);
   const practiceComplete = isPracticeSequenceComplete(auction, testDeal?.practiceAuction);
-  // Rule feedback is independent of bridge legality and recorded practice completion.
+  // Rule feedback is independent of bridge legality and preset practice completion.
   // An unsupported turn still accepts legal calls; later turns may be supported again.
   const biddingTurnStatus = useMemo(() => getBiddingTurnStatus(board, auction, biddingSystem),
     [board, auction, biddingSystem]);
@@ -57,7 +57,7 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     (biddingTurnStatus.kind === 'supported' && !practiceComplete) ? null :
     getUnmodeledContinuationForce(board.dealer, auction, biddingSystem),
     [board.dealer, auction, biddingSystem, biddingTurnStatus, practiceComplete]);
-  // At an unjudged practice turn, show the recorded continuation without
+  // At an unjudged practice turn, show the preset continuation without
   // implying its alternatives have been evaluated.
   const practiceRecordedCall = testDeal?.practiceAuction[auction.length];
   const hasFollowingPracticeCall = testDeal !== undefined &&
@@ -78,19 +78,18 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
   // Scroll to the last *reviewed* call, not a preview of the next seat's turn.
   // Before the first call, keep the New Deal heading at the top.
   const reviewedHeadingIndex = explanationLines.findLastIndex((line) => line.startsWith('------------ '));
-
+  // initial setup
   useEffect(() => {
     setBidText('');
     setAuction([]);
     setExplanationLines(getInitialExplanationLines(testDeal, practiceDealIdentification));
     setReportNotice(null);
   }, [board, biddingSystem, testDeal, practiceDealIdentification]);
-
   // New deals and successful bids leave the next call ready for keyboard entry.
   useEffect(() => {
     if (!auctionComplete && !practiceComplete) bidInputRef.current?.focus();
   }, [board, auction, auctionComplete, practiceComplete]);
-
+  // handle use input bid
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setReportNotice(null);
@@ -101,12 +100,13 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
       onTelemetry(['Bidding input is disabled. Select New Deal or Test Deal.']);
       return;
     }
-
+    // ??? why are we calling commit practice deal user call when bidpanel refreshes???
     commitUserCall();
-  }
+  } // BidPanel()
 
-  /// Evaluate each seat's entered call before using the recorded practice continuation, when
-  /// needed, to preserve the remaining lesson. Never skip an unentered recorded call.
+  /// Evaluate each seat's entered call before using the preset practice continuation, when
+  /// needed, to preserve the remaining lesson.  Never skip an unentered preset call.
+  /// ??? I'm not sure what this is doing based on this description.
   function commitUserCall(): void {
     const seat = getNextSeat(board.dealer, auction);
     const normalizedCall = normalizeCallInput(bidText);
@@ -114,8 +114,7 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
       reportInvalidInput(seat, getNextBiddingRuleStage(board.dealer, auction, biddingSystem));
       return;
     }
-
-    // A recorded practice substitution must never bypass legality of the student's actual call.
+    // A preset practice substitution must never bypass legality of the student's actual call.
     if (! isCallAvailableInAuction(normalizedCall, auction)) {
       const lines = [`${normalizedCall} is not available in this auction, check that level ` +
                      `and suit are higher than previous suit call.`];
