@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent, type ReactNode } from 'react';
 import { evaluateUserCall, getApplicableCandidateCalls, getBiddingTurnStatus, getUnmodeledContinuationForce,
          getUnfulfilledForceAtAuctionEnd, normalizeCallInput,
          type BidEvalResult, type BiddingTurnStatus, type UnmodeledContinuationForce,
          type UnfulfilledAuctionForce } from '../models/biddingEvaluation';
 import { getNextBiddingRuleStage, getNextSeat, getDirectInterference, getRecordedPracticeCorrection, isPracticeSequenceComplete, isCallAvailableInAuction } from '../models/auction';
 import { getHandFacts, SEATS, SUITS, type Board, type Hand, type Seat } from '../models/cards';
-import type { RuleTestDeal } from '../models/test-deals-registry';
+import type { RuleTestDeal, RuleTestDealBucketId } from '../models/test-deals-registry';
 import { type BidStage, type BiddingSystem, type Call } from '../models/bidding-types';
 import { DealCompass } from './DealCompass';
 import { getBidExplanationLines, getRecordedCallExplanationLines, getRuleExplanationLines,
@@ -13,11 +13,15 @@ import { getBidExplanationLines, getRecordedCallExplanationLines, getRuleExplana
 
 const MAX_EXPLANATION_LINES = 1200;
 
-/// Human-readable locator captured when a practice exercise is selected, so changing
-/// the dropdown later cannot change the identity shown in its Report.
+/// Identifies the practice selection that produced the current board.  Capture it when
+/// loading the deal so later changes to the practice controls do not misidentify that board
+/// in the explanation or Report.  The position and count refer to deals compatible with
+/// the bidding agreements at selection time, not permanent IDs for individual deals.
 export interface PracticeDealIdentification {
-  selection: string;
-  replay: string;
+  bucketId: RuleTestDealBucketId; // ID of the selected practice bucket.
+  bucketLabel: string; // Human-readable name of that bucket.
+  dealNumber: number; // One-based position among the compatible deals in the bucket.
+  dealCount: number; // Number of compatible deals when this deal was selected.
 }
 
 
@@ -78,7 +82,7 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
   // Scroll to the last *reviewed* call, not a preview of the next seat's turn.
   // Before the first call, keep the New Deal heading at the top.
   const reviewedHeadingIndex = explanationLines.findLastIndex((line) => line.startsWith('------------ '));
-  // initial setup
+  // Start a fresh auction and explanation when the board, agreements, or loaded practice deal changes.
   useEffect(() => {
     setBidText('');
     setAuction([]);
@@ -89,8 +93,9 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
   useEffect(() => {
     if (!auctionComplete && !practiceComplete) bidInputRef.current?.focus();
   }, [board, auction, auctionComplete, practiceComplete]);
-  // handle use input bid
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+  // Handle Commit or Enter through the form's onSubmit event, not during component rendering.
+  // Prevent the browser's default form submission from navigating away from the app.
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
     setReportNotice(null);
     bidInputRef.current?.focus();
@@ -100,13 +105,15 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
       onTelemetry(['Bidding input is disabled. Select New Deal or Test Deal.']);
       return;
     }
-    // ??? why are we calling commit practice deal user call when bidpanel refreshes???
+    // Process the submitted bid for the current seat in either New Deal or practice mode.
     commitUserCall();
-  } // BidPanel()
+  }
 
-  /// Evaluate each seat's entered call before using the preset practice continuation, when
-  /// needed, to preserve the remaining lesson.  Never skip an unentered preset call.
-  /// ??? I'm not sure what this is doing based on this description.
+  // Read and validate the student's bid for the next seat.  Invalid or unavailable calls do
+  // not advance the auction.  Evaluate a legal call against the current auction when guidance
+  // is available.  In practice mode, if the auction still follows the preset sequence, use its
+  // next legal call instead of a different student choice to preserve the lesson.  Advance just
+  // one turn and explain both the student's choice and any substituted practice call.
   function commitUserCall(): void {
     const seat = getNextSeat(board.dealer, auction);
     const normalizedCall = normalizeCallInput(bidText);
@@ -122,8 +129,8 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
       onTelemetry(lines);
       return;
     }
-    // All legal calls advance the physical auction, even when no rule evaluates this turn.
-    // Practice mode substitutes the recorded call after evaluating the student's legal choice.
+    // Determine whether a preset practice call should replace the student's legal choice.
+    // Evaluate the student's choice using the auction before adding either call.
     const recordedCall = getRecordedPracticeCorrection(
       auction, normalizedCall, testDeal?.practiceAuction);
     const result = biddingTurnStatus.kind === 'noModeledStage' ? null :
@@ -352,7 +359,7 @@ function getInitialExplanationLines(testDeal?: RuleTestDeal,
   return [
     '============== New Practice Deal ==============',
     ...(identification === undefined ? [] : [
-      `Practice selection: ${identification.selection}`,
+      `Practice selection: ${formatPracticeSelection(identification)}`,
     ]),
   ];
 }
@@ -413,8 +420,10 @@ function buildReportText(board: Board, auction: Call[], explanationLines: string
     ...(testDeal === undefined ? [] : [
       `Practice deal: ${testDeal.description}`,
       ...(identification === undefined ? [] : [
-        `Practice selection: ${identification.selection}`,
-        `To replay: ${identification.replay}`,
+        `Practice selection: ${formatPracticeSelection(identification)}`,
+        `To replay: Select ${identification.bucketLabel} [${identification.bucketId}] and click Test Deal ` +
+          `${identification.dealNumber} times (${identification.dealNumber} of ${identification.dealCount}), ` +
+          'using the same bidding agreements.',
       ]),
       `Recorded practice auction: ${testDeal.practiceAuction.join(' ')}`,
     ]),
@@ -436,6 +445,12 @@ function buildReportText(board: Board, auction: Call[], explanationLines: string
       ...telemetryLines,
     ]),
   ].join('\n');
+}
+
+/// Use the captured selection for both the explanation heading and the Report.
+function formatPracticeSelection(identification: PracticeDealIdentification): string {
+  return `${identification.bucketLabel} [${identification.bucketId}], ` +
+    `deal ${identification.dealNumber} of ${identification.dealCount}`;
 }
 
 function formatHand(hand: Hand): string {
