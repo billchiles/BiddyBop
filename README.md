@@ -17,7 +17,7 @@ Walker, without reproducing any one complete system.
 
 Run the web version directly in your browser:
 
-[Open Bridge Bidding Trainer](YOUR_GITHUB_PAGES_URL)
+[Open Bridge Bidding Trainer](https://billchiles.github.io/BiddyBop/)
 
 No installation is required for the web version.
 

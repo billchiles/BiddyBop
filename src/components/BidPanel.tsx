@@ -40,7 +40,7 @@ export interface BidPanelProps {
 
 /// BidPanel is the main entry point and renders <BidPanel> elements.
 ///
-export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, testDeal,
+export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, testDeal,
                            practiceDealIdentification, children }: BidPanelProps) {
   const [bidText, setBidText] = useState('');
   const [showAllHands, setShowAllHands] = useState(false);
@@ -105,7 +105,7 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
   }, [board, auction, auctionComplete, practiceComplete]);
   // Handle Commit or Enter through the form's onSubmit event, not during component rendering.
   // Prevent the browser's default form submission from navigating away from the app.
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>): void {
+  function handleSubmit (event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
     setReportNotice(null);
     bidInputRef.current?.focus();
@@ -118,12 +118,13 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     // Process the submitted bid for the current seat in either New Deal or practice mode.
     commitUserCall();
   } // handleSubmit()
-  // Read and validate the student's bid for the current bidding seat.  Invalid or unavailable calls
-  // do not advance the auction.  Evaluate a legal call against the current auction when guidance is
+  // commitUserCall is chain called from handleSubmit which handles more UI oriented actions, while
+  // this validates and evals the call and updates the auction.  Invalid or unavailable calls do not
+  // advance the auction.  Evaluate a legal call against the current auction when guidance is
   // available.  In practice mode, if the auction still follows the preset sequence, use its next
   // legal call instead of a different student choice to preserve the lesson.  Advance just one turn
   // and explain both the student's choice and any substituted practice call.
-  function commitUserCall(): void {
+  function commitUserCall (): void {
     const seat = getNextSeat(board.dealer, auction);
     const normalizedCall = normalizeCallInput(bidText);
     if (normalizedCall === null) {
@@ -140,24 +141,25 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     }
     // Determine whether a preset practice call should replace the student's legal choice.
     // Evaluate the student's choice using the auction before adding either call.
-    const recordedCall = getRecordedPracticeCorrection(
-      auction, normalizedCall, testDeal?.practiceAuction);
+    const recordedCall = getRecordedPracticeCorrection(auction, normalizedCall, 
+                                                       testDeal?.practiceAuction);
     const result = biddingTurnStatus.kind === 'noModeledStage' ? null :
       evaluateUserCall(normalizedCall, board, auction, biddingSystem);
     const enteredAuction: Call[] = [...auction, recordedCall ?? normalizedCall];
     setAuction(enteredAuction); // auction state variable updates on next render, not immediately
     setBidText('');
     const notes = getPracticeGuidanceLines(board.dealer, auction, enteredAuction, testDeal);
-    const recordedResult = result !== null && recordedCall !== null
-      ? evaluateUserCall(recordedCall, board, auction, biddingSystem) : null;
+    const recordedResult = result !== null && recordedCall !== null ?
+      evaluateUserCall(recordedCall, board, auction, biddingSystem) : null;
     finishBidEntry(seat, normalizedCall, biddingTurnStatus, result, notes,
       recordedCall === null ? null : { call: recordedCall, result: recordedResult });
   } // commitUserCall()
-  // Explain a judged or unjudged legal call. Both paths use the same auction update above.
-  // An unjudged Pass is neither a rule failure nor a recommendation to Pass.
-  function finishBidEntry(seat: Seat, call: Call, status: BiddingTurnStatus,
-                          result: BidEvalResult | null, practiceNotes: string[],
-                          correction: { call: Call; result: BidEvalResult | null } | null): void {
+  // finishBidEntry is chain called from commitUserCall which updates the model while this finalizes
+  // and explains a judged or unjudged legal call.  Both explanations use the same auction update
+  // above.  An unjudged Pass is neither a rule failure nor a recommendation to Pass.
+  function finishBidEntry (seat: Seat, call: Call, status: BiddingTurnStatus,
+                           result: BidEvalResult | null, practiceNotes: string[],
+                           correction: { call: Call; result: BidEvalResult | null } | null): void {
     const stage = status.kind === 'supported' || status.kind === 'scopeBoundary' ||
       status.kind === 'noApplicableRule' ? status.stage : null;
     const handFacts = getHandFacts(board.deal[seat]);
@@ -201,16 +203,16 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     onTelemetry(result === null ? [`Recorded unjudged ${getSeatLabel(seat)} ${call}.`] :
       [`Evaluating ${title}.`, ...result.telemetryLines]);
   } //finishBidEntry()
-
-  function reportInvalidInput(seat: Seat, stage: BidStage | null): void {
+  //
+  function reportInvalidInput (seat: Seat, stage: BidStage | null): void {
     const lines = [
       `Invalid ${getSeatLabel(seat)} ${getStageLabel(stage)} input: "${bidText}".`,
     ];
     setExplanationLines((current) => appendExplanation(current, ['', ...lines]));
     onTelemetry(lines);
   }
-  // reportState called when Report button clicked
-  function reportState(includeTelemetry: boolean): void {
+  // reportState is the click event handler for the Report button
+  function reportState (includeTelemetry: boolean): void {
     // The confirmation belongs to the visible panel, not the copied report.
     const report = buildReportText(board, auction, presentedExplanation,
       biddingSystem, testDeal, practiceDealIdentification,
@@ -222,8 +224,9 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
     navigator.clipboard.writeText(report)
       .then(() => showReportNotice('Report copied to clipboard.'))
       .catch(() => showReportNotice('Could not copy report. Check clipboard permissions.'));
-  }
-  function showReportNotice(text: string): void {
+  } // reportState()
+  // showReportNotice only used in reportState wraps the useState setter call for text arg
+  function showReportNotice (text: string): void {
     setReportNotice((prior) => ({ text, version: (prior?.version ?? 0) + 1 }));
   }
   // more state for BidPanel
@@ -276,77 +279,9 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
               <button className="bidButton" type="button"
                 onClick={() => helpDialogRef.current?.close()}>Close</button>
             </div>
-            <p>
-              BiddyBop is a contract bridge bidding practice app.  You can practice with
-              random deals or prepared practice auctions, choose calls for all four seats,
-              and learn why bids do or do not fit the hand, auction, and partnership
-              agreements.  The app teaches common decisions it can explain reliably and
-              explains when a decision calls for more judgment and experience.
-            </p>
-            <p>
-              BiddyBop blends SAYC-based treatments with selected modern treatments
-              (such as splinters and invitational 2NT responses to minor openings)
-              and a few teaching simplifications.  It is neither strict SAYC nor a
-              complete 2/1 system.
-            </p>
-            <p>
-              Use <strong>Bidding System</strong> to select your partnership agreements.  These
-              agreements apply to all four seats and affect which practice deals
-              are available.
-            </p>
-            <p>
-              Choose <strong>New Deal</strong> for a random deal or choose a practice
-              topic and click <strong>Test Deal</strong> for a prepared auction exercise.
-            </p>
-            <p>
-              Enter each call, including Pass, for all four seats to get more practice
-              and feedback.  Type your call (such as 1H, 1NT, Double, or Pass) and click
-              <strong> Commit</strong> or press Enter.  Decide using only the current
-              bidder's hand, the auction, and the selected agreements—even if you expose
-              all hands for all bidding.  Read the explanations to see which calls fit,
-              why they qualify, and which alternatives the app recognizes or prefers.
-            </p>
-            <p>
-              BiddyBop enables practicing many reliable, common bidding rules and
-              guidelines.  The app does not always represent the best bid in every hand
-              and auction situation as bidding advances around the table or as more
-              nuanced judgment, experience, and hand features are required to bid.
-            </p>
-            <p>
-              Some bidding decisions depend on relatively well-defined partnership
-              agreements, while others depend heavily on judgment.  For the latter,
-              BiddyBop uses selected strength, suit-quality, and distribution requirements
-              that it can evaluate consistently.  Experienced players may reasonably
-              make different choices, particularly in competitive auctions.  More than one bid may be reasonable.  If no bid
-              qualifies, that does not mean you should Pass.
-            </p>
-            <p>
-              <strong>New Deal</strong> generates a new deal with North as dealer.  <strong>North Opens</strong>
-              ensures North has a hand that qualifies for an opening.  The
-              <strong> Show hands</strong> selector lets you see only the hand currently
-              bidding or all four hands.
-            </p>
-            <p>
-              <strong>Test Deal</strong> follows a preset teaching auction.  If you enter
-              a different legal call, the app explains your choice but uses the preset
-              call to continue the lesson.  The preset call is not necessarily the only
-              reasonable choice.  An exercise ends at its intended final call, which may
-              be before the bridge auction ends.
-            </p>
-            <p>
-              Each click of <strong>Test Deal</strong> selects the next compatible
-              exercise in the selected topic, cycling back to the first after the last.  You can select New Deal or Test Deal
-              at any time.
-            </p>
-            <p>
-              <strong>FEEDBACK:</strong> To report bidding feedback that seems incomplete
-              or incorrect, click <strong>Report</strong> to copy the deal, auction,
-              selected agreements, and explanations.  Email bill_chiles@hotmail.com with
-              your comments and paste the copied report into your message.
-            </p>
+            {getHelpText()}
           </dialog>
         </section>
-
         <section className="trainerRightColumn">
           <AuctionGrid rows={auctionRows} />
           <ExplanationPanel lines={displayedExplanation} board={board}
@@ -358,11 +293,11 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
   );
 } //BidPanel()
 
-/// Start each deal with an empty transcript; recorded practice calls and their
-/// coaching notes become visible only after the student enters that physical turn.
+/// getInitialExplanationLines starts each deal with an empty transcript.  Preset practice calls
+/// and their coaching notes become visible only after the student enters that physical turn.
 ///
-function getInitialExplanationLines(testDeal?: RuleTestDeal,
-                                    identification?: PracticeDealIdentification): string[] {
+function getInitialExplanationLines (testDeal?: RuleTestDeal,
+                                     identification?: PracticeDealIdentification): string[] {
   if (testDeal === undefined) return ['============== New Deal =============='];
   return [
     '============== New Practice Deal ==============',
@@ -372,8 +307,11 @@ function getInitialExplanationLines(testDeal?: RuleTestDeal,
   ];
 }
 
-/// Reveal only the notes for the recorded practice call just entered.
-/// Indexing by physical auction position, rather than seat or stage, supports repeated North turns.
+/// getPracticeGuidanceLines returns deal-specific guidance for newly committed preset practice
+/// calls, including calls substituted for the student's choices.  Assume the committed auction
+/// follows the preset practice sequence, that is, current includes the preset call even if user
+/// input another call.
+///
 function getPracticeGuidanceLines (dealer: Seat, previous: Call[], current: Call[],
                                    testDeal?: RuleTestDeal): string[] {
   if (testDeal?.practiceGuidance === undefined || testDeal.practiceGuidance.length === 0) {
@@ -381,11 +319,6 @@ function getPracticeGuidanceLines (dealer: Seat, previous: Call[], current: Call
   }
   const notes: string[] = [];
   for (let index = previous.length; index < current.length; index += 1) {
-    // No deal-specific coaching after a user deviates from the recorded practice auction.
-    if (current.slice(0, index + 1).some((call, position) =>
-        call !== testDeal.practiceAuction[position])) {
-      break;
-    }
     const seat = SEATS[(SEATS.indexOf(dealer) + index) % SEATS.length];
     const call = current[index];
     if (seat === undefined || call === undefined) {
@@ -398,11 +331,11 @@ function getPracticeGuidanceLines (dealer: Seat, previous: Call[], current: Call
     }
   }
   return notes;
-}
+} // getPracticeGuidanceLines()
 
 /// Explanation is scoped to the current deal (reset on redeal). A simple line cap prevents
 /// long auctions or repeated invalid entries from growing an unbounded browser transcript.
-function appendExplanation(current: string[], added: string[]): string[] {
+function appendExplanation (current: string[], added: string[]): string[] {
   const updated = [...current, ...added];
   if (updated.length <= MAX_EXPLANATION_LINES) return updated;
   return ['Earlier explanation from this deal omitted (history limit).',
@@ -415,12 +348,14 @@ function labelExplanationRuleIds(line: string): string {
   return line.replace(/\[([a-z][a-z0-9/._-]*-[a-z0-9/._-]*)\]/gi, '[RuleID: $1]');
 }
 
-/// Report reuses the explanation displayed to the learner, including rule IDs, rather than
-/// building and maintaining a second explanation/diagnostics stream.
-function buildReportText(board: Board, auction: Call[], explanationLines: string[],
-                         biddingSystem: BiddingSystem, testDeal: RuleTestDeal | undefined,
-                         identification: PracticeDealIdentification | undefined,
-                         telemetryLines: string[] | null): string {
+/// buildReportText builds the report text for copying to the clipboard, including the deal, bidding
+/// agreements, auction, any practice deal identification, and explanations.  Include telemetry when
+/// requested.
+///
+function buildReportText (board: Board, auction: Call[], explanationLines: string[],
+                          biddingSystem: BiddingSystem, testDeal: RuleTestDeal | undefined,
+                          identification: PracticeDealIdentification | undefined,
+                          telemetryLines: string[] | null): string {
   const stage = getNextBiddingRuleStage(board.dealer, auction, biddingSystem);
   return [
     'Bridge Bidding Trainer — Report',
@@ -429,9 +364,9 @@ function buildReportText(board: Board, auction: Call[], explanationLines: string
       `Practice deal: ${testDeal.description}`,
       ...(identification === undefined ? [] : [
         `Practice selection: ${formatPracticeSelection(identification)}`,
-        `To replay: Select ${identification.bucketLabel} [${identification.bucketId}] and click Test Deal ` +
-          `${identification.dealNumber} times (${identification.dealNumber} of ${identification.dealCount}), ` +
-          'using the same bidding agreements.',
+        `To replay: Select ${identification.bucketLabel} [${identification.bucketId}] and click ` +
+        `Test Deal ${identification.dealNumber} times (${identification.dealNumber} of ` +
+        `${identification.dealCount}), using the same bidding agreements.`,
       ]),
       `Recorded practice auction: ${testDeal.practiceAuction.join(' ')}`,
     ]),
@@ -453,7 +388,82 @@ function buildReportText(board: Board, auction: Call[], explanationLines: string
       ...telemetryLines,
     ]),
   ].join('\n');
-}
+} //buildReportText()
+
+function getHelpText (): ReactNode {
+  return (
+    <> {/* react fragment to bundle <p> elts, using <div> might have styling/reaction issues */}
+      <p>
+        BiddyBop is a contract bridge bidding practice app.  You can practice with
+        random deals or prepared practice auctions, choose calls for all four seats,
+        and learn why bids do or do not fit the hand, auction, and partnership
+        agreements.  The app teaches common decisions it can explain reliably and
+        explains when a decision calls for more judgment and experience.
+      </p>
+      <p>
+        BiddyBop blends SAYC-based treatments with selected modern treatments
+        (such as splinters and invitational 2NT responses to minor openings)
+        and a few teaching simplifications.  It is neither strict SAYC nor a
+        complete 2/1 system.
+      </p>
+      <p>
+        Use <strong>Bidding System</strong> to select your partnership agreements.  These
+        agreements apply to all four seats and affect which practice deals
+        are available.
+      </p>
+      <p>
+        Choose <strong>New Deal</strong> for a random deal or choose a practice
+        topic and click <strong>Test Deal</strong> for a prepared auction exercise.
+      </p>
+      <p>
+        Enter each call, including Pass, for all four seats to get more practice
+        and feedback.  Type your call (such as 1H, 1NT, Double, or Pass) and click
+        <strong> Commit</strong> or press Enter.  Decide using only the current
+        bidder's hand, the auction, and the selected agreements—even if you expose
+        all hands for all bidding.  Read the explanations to see which calls fit,
+        why they qualify, and which alternatives the app recognizes or prefers.
+      </p>
+      <p>
+        BiddyBop enables practicing many reliable, common bidding rules and
+        guidelines.  The app does not always represent the best bid in every hand
+        and auction situation as bidding advances around the table or as more
+        nuanced judgment, experience, and hand features are required to bid.
+      </p>
+      <p>
+        Some bidding decisions depend on relatively well-defined partnership
+        agreements, while others depend heavily on judgment.  For the latter,
+        BiddyBop uses selected strength, suit-quality, and distribution requirements
+        that it can evaluate consistently.  Experienced players may reasonably
+        make different choices, particularly in competitive auctions.  More than one bid may be 
+        reasonable.  If no bid qualifies, that does not mean you should Pass.
+      </p>
+      <p>
+        <strong>New Deal</strong> generates a new deal with North as dealer.  
+        <strong>North Opens</strong> ensures North has a hand that qualifies for an opening.  The
+        <strong> Show hands</strong> selector lets you see only the hand currently
+        bidding or all four hands.
+      </p>
+      <p>
+        <strong>Test Deal</strong> follows a preset teaching auction.  If you enter
+        a different legal call, the app explains your choice but uses the preset
+        call to continue the lesson.  The preset call is not necessarily the only
+        reasonable choice.  An exercise ends at its intended final call, which may
+        be before the bridge auction ends.
+      </p>
+      <p>
+        Each click of <strong>Test Deal</strong> selects the next compatible
+        exercise in the selected topic, cycling back to the first after the last.  
+        You can select New Deal or Test Deal at any time.
+      </p>
+      <p>
+        <strong>FEEDBACK:</strong> To report bidding feedback that seems incomplete
+        or incorrect, click <strong>Report</strong> to copy the deal, auction,
+        selected agreements, and explanations.  Email bill_chiles@hotmail.com with
+        your comments and paste the copied report into your message.
+      </p>
+    </>
+  );
+} getHelpText()
 
 /// Use the captured selection for both the explanation heading and the Report.
 function formatPracticeSelection(identification: PracticeDealIdentification): string {

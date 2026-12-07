@@ -31,8 +31,9 @@ export const OPENING_BID_TEST_DEALS: RuleTestDeal[] = [
     west: { S: 'KJ98', H: '3', D: 'J9532', C: 'AT7' },
   },
   {
-    description: 'The same 14-HCP balanced hand with the five-card-major upgrade disabled: ' +
-                 'open 1H; 1NT is below the standard 15-HCP minimum.',
+    description: 'Open 1H with this balanced 14-HCP hand. Without the optional agreement ' +
+                 'five-card-major-1NT to add one point, the hand falls short of the 15-HCP ' +
+                 'minimum for opening 1NT.',
     practiceAuction: ['1H'],
     requiredSystem: { oneNtOpening: '15-17', oneNtFiveCardLengthUpgrade: false },
     expectedOpeningCalls: [

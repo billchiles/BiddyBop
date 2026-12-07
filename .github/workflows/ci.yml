@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -9,6 +10,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -25,6 +30,11 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      - name: Upload GitHub Pages artifact
+        if: github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
 
   rule-tests:
     name: rule-tests
@@ -40,3 +50,21 @@ jobs:
         run: npm ci
       - name: Rule tests
         run: npm run test:rules
+
+  deploy:
+    name: deploy
+    if: github.ref == 'refs/heads/master'
+    needs: [build, rule-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
