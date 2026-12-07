@@ -92,7 +92,7 @@ A `BidRule` is therefore more than a hand predicate: its auction context, agreem
 ```text
 BidPanel.handleSubmit()
   -> commitUserCall()
-     -> normalizeCallInput() / isCallAvailableInAuction()
+     -> normalizeCallInput() / isLegalCall()
      -> evaluateUserCall() -> getRulesForCurrentContext()
         -> OpeningBidRules -> candidate requirements/evidence
      -> setAuction([...auction, normalizedCall])

@@ -10,10 +10,10 @@ import { type AdvancerCallContext, type AuctionContext, type BidRule, type Call,
 import { getHandFacts, type Board, type HandFacts, type Suit, type Seat } from './cards';
 import { auctionIsComplete, getNextBiddingRuleStage, getNextSeat, getOpeningCallInfo,
          getOpeningPartnershipCalls, getPartnerOpeningCall, getResponderCall,
-         getStrainFromSuitBid, isCallAvailableInAuction, isContractBid, parseSuitBid, responseJump,
+         getStrainFromSuitBid, isLegalCall, isContractBid, parseSuitBid, responseJump,
          getAdvancerCallKindForOpenerRebid, getDirectInterference,
          getOpponentNaturallyBidSuitsForOpenerRebid, getSandwichCallForOpenerRebid, getPartnerOneNtSuitInterference,
-         getSeatForCallIndex, getPartnerSeat, responderPreviouslyPassed, isMajorOneNtForcing,
+         getSeatAtOffset, getPartnerSeat, responderPreviouslyPassed, isMajorOneNtForcing,
          cheapestBidInStrainAfter }
   from './auction';
 import { OpeningBidRules } from './opening-rules';
@@ -354,12 +354,12 @@ export function getUnmodeledContinuationForce (dealer: Seat, auction: Call[],
   for (let index = lastIndex; index >= 0; index -= 1) {
     const call = auction[index];
     if (call === undefined || call === 'Pass') continue;
-    const forceSeat = getSeatForCallIndex(dealer, index);
+    const forceSeat = getSeatAtOffset(dealer, index);
     const partner = getPartnerSeat(forceSeat);
     const subsequent = auction.slice(index + 1);
     const opponentActed = subsequent.some((later, offset) => later !== 'Pass' &&
-      getSeatForCallIndex(dealer, index + offset + 1) !== forceSeat &&
-      getSeatForCallIndex(dealer, index + offset + 1) !== partner);
+      getSeatAtOffset(dealer, index + offset + 1) !== forceSeat &&
+      getSeatAtOffset(dealer, index + offset + 1) !== partner);
     if (opponentActed && !includeOpposingCompetition) continue;
     const { context, meaning } = getHistoricalMeaning(index);
     if (context.stage === null || meaning.status !== 'known' || isGamePlacement(call, meaning)) continue;
@@ -367,7 +367,7 @@ export function getUnmodeledContinuationForce (dealer: Seat, auction: Call[],
       // Only our partnership's public game placement satisfies its game commitment.
       const reachedGame = subsequent.some((later, offset) => {
         const laterIndex = index + offset + 1;
-        const seat = getSeatForCallIndex(dealer, laterIndex);
+        const seat = getSeatAtOffset(dealer, laterIndex);
         if ((seat !== forceSeat && seat !== partner) || !isGameContract(later)) return false;
         const laterInfo = getHistoricalMeaning(laterIndex);
         if (isGamePlacement(later, laterInfo.meaning)) return true;
@@ -384,7 +384,7 @@ export function getUnmodeledContinuationForce (dealer: Seat, auction: Call[],
     // obligation. Once partner has acted, the individual force has been satisfied.
     if (oneRound === null && (index === lastIndex ||
         (index === lastIndex - 1 && auction[lastIndex] === 'Pass' &&
-          getSeatForCallIndex(dealer, lastIndex) !== partner)) &&
+          getSeatAtOffset(dealer, lastIndex) !== partner)) &&
         meaning.categories.includes('forcing')) {
       oneRound = { kind: 'oneRoundForce', lastStage: context.stage, forcingSeat: forceSeat };
     }
@@ -470,11 +470,11 @@ function placesUnsupportedNaturalGame (call: Call, index: number, dealer: Seat, 
   const game = parseSuitBid(call);
   if (game === null || (call !== '3NT' &&
       (game.level !== 4 || (game.strain !== 'H' && game.strain !== 'S')))) return false;
-  const seat = getSeatForCallIndex(dealer, index);
+  const seat = getSeatAtOffset(dealer, index);
   const partner = getPartnerSeat(seat);
   return auction.slice(0, index).some((previous, previousIndex) => {
     if (call === '3NT' ? previous !== '2NT' : parseSuitBid(previous)?.strain !== game.strain) return false;
-    const previousSeat = getSeatForCallIndex(dealer, previousIndex);
+    const previousSeat = getSeatAtOffset(dealer, previousIndex);
     if (previousSeat !== seat && previousSeat !== partner) return false;
     const { meaning } = getHistoricalMeaning(previousIndex);
     return meaning.status === 'known' && meaning.categories.includes('natural');
@@ -535,7 +535,7 @@ export function getRulesForStage (stage: BidStage | null): BidRule[] {
 /// executable qualification/refinement must explicitly identify its reviewed public calculation.
 export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
                                       system: BiddingSystem): CallPublicMeaning {
-  if (!isCallAvailableInAuction(call, context.auction)) {
+  if (!isLegalCall(call, context.auction)) {
     return { status: 'unknown', categories: [] };
   }
   const rules = getActiveBiddingRules(getRulesForStage(context.stage), system);
@@ -547,7 +547,7 @@ export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
       continue;
     }
     const mechanicallyAvailable = rule.calls.filter((candidate) =>
-      isCallAvailableInAuction(candidate, context.auction));
+      isLegalCall(candidate, context.auction));
     const available = filterSandwichResponderPublicCalls(filterReusedOpenerRebidPublicCalls(
       filterOpenerGameForceCompetitionCalls(rule, mechanicallyAvailable, context, system),
       getReusedOpenerRebidOpponentSuits(rule, context, system)), context, system);
@@ -645,7 +645,7 @@ function getRuleCalls (rule: BidRule, context: RuleEvalContext,
     return { calls: [], telemetryLines: [] };
   }
   const mechanicallyAvailable = rule.calls.filter((call) =>
-    isCallAvailableInAuction(call, context.auction));
+    isLegalCall(call, context.auction));
   const removed = rule.calls.filter((call) => ! mechanicallyAvailable.includes(call));
   const telemetryLines = removed.length === 0 ? [] :
     [`Unavailable in this auction: ${removed.join(', ')}.`];
@@ -1849,7 +1849,7 @@ export function getSandwichInterference (context: AuctionEvalContext,
   const action = auction[opening.index + 3];
   if (response === undefined || !isContractBid(response) || action === undefined ||
       action === 'Pass') return 'none';
-  if (!isCallAvailableInAuction(action, auction.slice(0, opening.index + 3))) return 'other';
+  if (!isLegalCall(action, auction.slice(0, opening.index + 3))) return 'other';
   const info = getSandwichResponseInfo(context, system);
   if (info === null || !info.categories.includes('natural') ||
       info.categories.includes('conventional') || info.categories.includes('gameForcing')) return 'other';

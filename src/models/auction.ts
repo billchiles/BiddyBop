@@ -1,4 +1,6 @@
-/// Shared bridge-auction parsing, seat navigation, and auction-shape helpers.
+/// Shared bridge-auction parsing, seat navigation, and auction-shape helpers, queries about calls
+/// in auction contest and fundamental fetchers.
+///
 
 import { STRAIN_ORDER, type AdvancerCallKind, type BidStage, type BiddingSystem,
          type Call, type DirectInterference, type Strain, type SuitBid } from './bidding-types';
@@ -22,7 +24,8 @@ export interface ParsedSuitBid {
 }
 
 /// PartnerOneNtSuitInterference identifies a natural two-level suit bid over partner's natural 1NT.
-/// opponentOpening is present when partner's 1NT was an overcall rather than an opening bid.
+/// Partner could have opened or overcalled.  opponentOpening is non-null when partner's 1NT was an
+/// overcall rather than an opening bid.
 export interface PartnerOneNtSuitInterference {
   interference: ParsedSuitBid;
   opponentOpening: ParsedSuitBid | null;
@@ -64,7 +67,7 @@ export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
       const response = auction[opening.index + 2];
       if (response === 'Pass') return 'balancing';
       if (response !== undefined && isContractBid(response) &&
-          isCallAvailableInAuction(response, auction.slice(0, opening.index + 2))) {
+          isLegalCall(response, auction.slice(0, opening.index + 2))) {
         return 'sandwichOvercalling';
       }
     }
@@ -78,9 +81,9 @@ export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
   const sandwichCall = auction[opening.index + 3];
   if (opened !== null && opened.level === 1 && opened.strain !== 'NT' && overcall === 'Pass' &&
       response !== undefined && isContractBid(response) &&
-      isCallAvailableInAuction(response, auction.slice(0, opening.index + 2)) &&
+      isLegalCall(response, auction.slice(0, opening.index + 2)) &&
       sandwichCall !== undefined && sandwichCall !== 'Pass' &&
-      isCallAvailableInAuction(sandwichCall, auction.slice(0, opening.index + 3))) {
+      isLegalCall(sandwichCall, auction.slice(0, opening.index + 3))) {
     switch (auction.length - opening.index) {
       case 4: return 'openerRebid';
       case 5: return 'sandwichAdvancing';
@@ -102,8 +105,8 @@ export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
   const responder = getPartnerSeat(opening.seat);
   const opponentsBid = auction.some((call, index) =>
     index > opening.index && (isContractBid(call) || call === 'Double') &&
-    getSeatForCallIndex(dealer, index) !== opening.seat &&
-    getSeatForCallIndex(dealer, index) !== responder);
+    getSeatAtOffset(dealer, index) !== opening.seat &&
+    getSeatAtOffset(dealer, index) !== responder);
   const partnershipCalls = getOpeningPartnershipCalls(dealer, auction, opening.seat);
   const nextSeat = getNextSeat(dealer, auction);
   if (nextSeat === opening.seat) {
@@ -195,7 +198,7 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
         return responseBid.level === 1 && advancerKind === 'raise' &&
           cheapestBidInStrainAfter(responseBid, overcallBid.strain) === advance;
       }
-      // Ordinary simple raises retain their existing natural continuations. This also recognizes
+      // Ordinary simple raises retain their existing natural continuations.  This also recognizes
       // advancer's cheapest artificial cuebid of opener's suit, without treating it as natural.
       if (responseBid.strain === openingBid.strain && responseBid.level === 2) {
         if (advancerKind === 'cuebid') {
@@ -221,7 +224,7 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
           (responseBid.level === 4 && (openingBid.strain === 'H' || openingBid.strain === 'S'));
       }
       if (advance !== 'Pass') {
-        // Responder's natural three-level new suit is game forcing. An ordinary
+        // Responder's natural three-level new suit is game forcing.  An ordinary
         // raise of advancer's original suit cannot cancel that commitment.
         if (responseBid.level === 3 && responseBid.strain !== openingBid.strain &&
             responseBid.strain !== overcallBid.strain &&
@@ -251,7 +254,7 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
     } // interference was suit overcall
     if (interference === 'jumpSuitOvercall') {
       // The app reviews the first opener continuation after responder's selected action and
-      // advancer Pass. Reopening after responder Pass and later competition stay separate.
+      // advancer Pass.  Reopening after responder Pass and later competition stay separate.
       if (advance !== 'Pass' || response === 'Pass') return false;
       const overcallBid = parseSuitBid(overcall);
       if (overcallBid === null || overcallBid.strain === 'NT' ||
@@ -326,9 +329,9 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
     }
     return false;
   } // opening was 1 level suit
-  // Natural two-level interference over our 1NT has selected continuations after
-  // Double, a natural suit, 2NT invitation, or 3NT signoff. An opposing raise
-  // after a natural suit is recognized only in DONT-off, to reach judgment guidance.
+  // Natural two-level interference over our 1NT has selected continuations after Double, a natural
+  // suit, 2NT invitation, or 3NT signoff.  An opposing raise after a natural suit is recognized
+  // only in DONT-off, to reach judgment guidance.
   if (opening.call === '1NT') {
     const overcallBid = parseSuitBid(overcall);
     if (overcallBid === null || overcallBid.level !== 2 || overcallBid.strain === 'NT') {
@@ -347,7 +350,7 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
     // After a natural suit response, DONT-off also recognizes the opposing
     // three-level raise, but offers judgment guidance rather than a forced bid.
     if (system.dont !== false || advance !== `3${overcallBid.strain}` ||
-        !isCallAvailableInAuction(advance, auction.slice(0, opening.index + 3))) return false;
+        !isLegalCall(advance, auction.slice(0, opening.index + 3))) return false;
     const responseBid = parseSuitBid(response);
     return responseBid !== null && responseBid.strain !== 'NT' &&
       responseBid.strain !== overcallBid.strain &&
@@ -375,7 +378,7 @@ export function getAdvancerCallKindForOpenerRebid (dealer: Seat, auction: Call[]
       advance === undefined) {
     return null;
   }
-  // Existing quiet opener rules also require a physical fourth-seat Pass. Other
+  // Existing quiet opener rules also require a physical fourth-seat Pass.  Other
   // fourth-seat calls are direct advances only when the direct opponent intervened.
   if (advance === 'Pass') return 'pass';
   if (overcall === 'Pass') return null;
@@ -429,64 +432,63 @@ export function getSandwichCallForOpenerRebid (dealer: Seat, auction: Call[]): C
     action !== 'Pass' ? action : null;
 }
 
-/// xxxgetOpponentNaturallyBidSuitsForOpenerRebid returns the suits the opponents have actually
+/// getOpponentNaturallyBidSuitsForOpenerRebid returns the suits the opponents have actually
 /// introduced naturally before opener's second turn.  Artificial cuebids and Doubles do not add
 /// a suit merely because they name or imply one.
+///
 export function getOpponentNaturallyBidSuitsForOpenerRebid (dealer: Seat, auction: Call[]): Suit[] {
   const opening = getOpeningCallInfo(dealer, auction);
   if (opening === null) return [];
   const suits = new Set<Suit>();
   const interference = getDirectInterference(dealer, auction);
   if (interference === 'suitOvercall' || interference === 'jumpSuitOvercall') {
-    const overcallCall = auction[opening.index + 1];
-    const overcall = overcallCall === undefined ? null : parseSuitBid(overcallCall);
-    if (overcall !== null && overcall.strain !== 'NT') suits.add(overcall.strain as Suit);
+   const overcall = parseSuitBid(auction[opening.index + 1]!)!;
+    suits.add(overcall.strain as Suit);
   }
   if (getAdvancerCallKindForOpenerRebid(dealer, auction) === 'newSuit') {
-    const advanceCall = auction[opening.index + 3];
-    const advance = advanceCall === undefined ? null : parseSuitBid(advanceCall);
-    if (advance !== null && advance.strain !== 'NT') suits.add(advance.strain as Suit);
+    const advance = parseSuitBid(auction[opening.index + 3]!)!;
+    suits.add(advance.strain as Suit);
   }
   return [...suits];
 }
 
-/// getPartnerOneNtSuitInterference recognizes natural two-level interference:
-/// after our 1NT opening DONT-on treats only direct 2S as natural, while
-/// DONT-off treats all four direct 2X overcalls as natural. After our natural
-/// 1NT overcall of a suit opening, responder's suit bid is natural in either mode.
+/// getPartnerOneNtSuitInterference recognizes natural two-level interference: after our 1NT opening
+/// DONT-on treats only direct 2S as natural, while DONT-off treats all four direct 2X overcalls as
+/// natural.  After our natural 1NT overcall of a suit opening, responder's suit bid is natural in
+/// either mode.
 ///
 export function getPartnerOneNtSuitInterference (dealer: Seat, auction: Call[],
-                                                  system: BiddingSystem):
+                                                 system: BiddingSystem):
     PartnerOneNtSuitInterference | null {
   const openingInfo = getOpeningCallInfo(dealer, auction);
   if (openingInfo === null) {
     return null;
   }
   const stage = getNextBiddingRuleStage(dealer, auction, system);
-  if (stage === 'responding' && openingInfo.call === '1NT' &&
-      auction.length === openingInfo.index + 2) {
+  if (stage === 'responding' && openingInfo.call === '1NT') {
     const interference = parseSuitBid(auction[openingInfo.index + 1] ?? 'Pass');
-    // DONT-on 2C/2D/2H show two suits. DONT-off natural 2X shows the named suit.
-    // Do not change the separate natural-1NT-overcall context below.
+    // DONT-on 2C/2D/2H show two suits.  DONT-off natural 2X shows the named suit.
+    // Partner opened 1NT, so there is no opposing opening bid to include.
     return interference !== null && interference.level === 2 &&
       interference.strain !== 'NT' && (!system.dont || interference.strain === 'S')
       ? { interference, opponentOpening: null }
       : null;
   }
   const opening = parseSuitBid(openingInfo.call);
-  if (stage !== 'advancing' || opening === null || opening.level !== 1 ||
-      opening.strain === 'NT' || auction.length !== openingInfo.index + 3 ||
-      auction[openingInfo.index + 1] !== '1NT') {
+  // Require partner's 1NT overcall of an opposing one-level suit opening.
+  if (stage !== 'advancing' || opening!.level !== 1 ||
+    opening!.strain === 'NT' || auction[openingInfo.index + 1] !== '1NT') {
     return null;
   }
   const interference = parseSuitBid(auction[openingInfo.index + 2] ?? 'Pass');
   return interference !== null && interference.level === 2 && interference.strain !== 'NT'
     ? { interference, opponentOpening: opening }
     : null;
-}
+} // getPartnerOneNtSuitInterference()
 
-/// getDirectInterference classifies the opponent's first call immediately after opener's
-/// bid, distinguishing natural suit overcalls, preemptive jumps, and a takeout double.
+/// getDirectInterference classifies the opponent's first call immediately after opener's bid,
+/// distinguishing natural suit overcalls, preemptive jumps, and a takeout double.
+///
 export function getDirectInterference (dealer: Seat, auction: Call[]): DirectInterference {
   const opening = getOpeningCallInfo(dealer, auction);
   if (opening === null) {
@@ -517,15 +519,15 @@ export function getDirectInterference (dealer: Seat, auction: Call[]): DirectInt
   }
   const cheapest = cheapestBidInStrainAfter(openerBid, parsed.strain);
   return cheapest === action ? 'suitOvercall' : 'jumpSuitOvercall';
-}
+} // getDirectInterference()
 
-/// isCallAvailableInAuction checks contract ordering independently of bidding-rule meaning.
-/// Pass is always mechanically available. Double requires the opponents to own the current
-/// undoubled contract; Redouble is available only to that contract's partnership while Double
-/// is in force. Bidding rules still decide whether a legal Double or Redouble has a modeled
-/// meaning.
+/// isLegalCall determines whether the current bidder may legally make the proposed call.  Assume
+/// the auction has not ended and the call is syntactically valid.  Pass is always allowed.  A
+/// contract bid must outrank the previous contract bid, by level and strain.  A player may Double
+/// an opponent's undoubled bid or Redouble an opponent's Double of their partnership's bid.  Does
+/// not consider hand strength, partnership agreements, or bidding strategy.
 ///
-export function isCallAvailableInAuction (call: Call, auction: Call[]): boolean {
+export function isLegalCall (call: Call, auction: Call[]): boolean {
   if (call === 'Double') {
     const lastActionIndex = auction.findLastIndex((action) => action !== 'Pass');
     const lastAction = lastActionIndex < 0 ? undefined : auction[lastActionIndex];
@@ -552,12 +554,12 @@ export function isCallAvailableInAuction (call: Call, auction: Call[]): boolean 
     }
   }
   return true;
-}
+} // isLegalCall()
 
 /// getNextSeat returns the seat whose turn it is after the calls already in the auction.
 ///
 export function getNextSeat (dealer: Seat, auction: Call[]): Seat {
-  return getSeatForCallIndex(dealer, auction.length);
+  return getSeatAtOffset(dealer, auction.length);
 }
 
 export function auctionIsComplete (auction: Call[]): boolean {
@@ -585,38 +587,41 @@ export function getResponderCall (dealer: Seat, auction: Call[]): Call | null {
   // Find opener's partner's first turn after the opening, ignoring intervening opponent turns.
   const responderSeat = getPartnerSeat(opening.seat);
   for (let index = opening.index + 1; index < auction.length; index += 1) {
-    if (getSeatForCallIndex(dealer, index) === responderSeat) {
+    if (getSeatAtOffset(dealer, index) === responderSeat) {
       return auction[index] ?? null;
     }
   }
   return null;
 }
 
-/// getOpeningCallInfo finds the first contract bid and the physical seat that made it.
+/// getOpeningCallInfo finds and returns the first contract bid, which seat bid it (north ,etc), and
+/// the index into the auction for that bid.
 ///
 export function getOpeningCallInfo (dealer: Seat, auction: Call[]): OpeningBidInfo | null {
   for (let index = 0; index < auction.length; index += 1) {
     const call = auction[index];
     if (call !== undefined && isContractBid(call)) {
-      return { index, seat: getSeatForCallIndex(dealer, index), call };
+      return { index, seat: getSeatAtOffset(dealer, index), call };
     }
   }
   return null;
 }
 
-/// The forcing-1NT agreement applies only to a responder who has not already passed.
+/// isMajorOneNtForcing returns whether the bidding agreement for 1NT response to a major opening
+/// bid is forcing, and the responder did not pass before partner opened.
+///
 export function isMajorOneNtForcing (dealer: Seat, auction: Call[], system: BiddingSystem): boolean {
   return system.majorOneNtResponse === 'forcing' && !responderPreviouslyPassed(dealer, auction);
 }
 
-/// A responder who Passed before partner opened cannot give a forcing 1NT response.
-/// Test the physical seat and the history before the opening, not simply auction length.
+/// responderPreviouslyPassed returns whehter responder passed before opener bid.
+///
 export function responderPreviouslyPassed (dealer: Seat, auction: Call[]): boolean {
   const opening = getOpeningCallInfo(dealer, auction);
   if (opening === null) return false;
   const responder = getPartnerSeat(opening.seat);
   return auction.some((call, index) => index < opening.index && call === 'Pass' &&
-    getSeatForCallIndex(dealer, index) === responder);
+    getSeatAtOffset(dealer, index) === responder);
 }
 
 /// getOpeningPartnershipCalls returns the opening partnership's non-pass calls in auction order.
@@ -625,7 +630,7 @@ export function getOpeningPartnershipCalls (dealer: Seat, auction: Call[], openi
   const partner = getPartnerSeat(openingSeat);
   const calls: Call[] = [];
   for (let index = 0; index < auction.length; index += 1) {
-    const seat = getSeatForCallIndex(dealer, index);
+    const seat = getSeatAtOffset(dealer, index);
     const call = auction[index];
     if ((seat === openingSeat || seat === partner) && call !== undefined && call !== 'Pass') {
       calls.push(call);
@@ -641,13 +646,14 @@ export function getPartnerSeat (seat: Seat): Seat {
   return 'E';
 }
 
-/// getSeatForCallIndex derives the physical bidder from dealer and zero-based auction index.
+/// getSeatAtOffset returns the seat at the given non-negative clockwise offset from the starting
+/// seat.
 ///
-export function getSeatForCallIndex (dealer: Seat, callIndex: number): Seat {
-  const dealerIndex = SEATS.indexOf(dealer);
-  const seat = SEATS[(dealerIndex + callIndex) % SEATS.length];
+export function getSeatAtOffset (startSeat: Seat, offset: number): Seat {
+  const startIndex = SEATS.indexOf(startSeat);
+  const seat = SEATS[(startIndex + offset) % SEATS.length];
   if (seat === undefined) {
-    throw new Error(`Cannot derive seat for dealer ${dealer} and call index ${callIndex}.`);
+    throw new Error(`Cannot derive seat for ${startSeat} and offset ${offset}.`);
   }
   return seat;
 }
@@ -684,7 +690,7 @@ export function getStrainFromSuitBid (call: SuitBid): Strain {
   return call.substring(1) as Strain;
 }
 
-/// responseJump reports how many levels responder bid above the cheapest legal contract in the
+/// responseJump reports how many levels responder bid above the cheapest legal bid in the
 /// same strain.  Zero is an ordinary non-jump response; one and two are single and double jumps.
 /// Larger values are returned rather than being collapsed into the modeled 0/1/2 rule constraint.
 ///
@@ -740,7 +746,8 @@ export function openerRebidIsReverse (opening: ParsedSuitBid, response: ParsedSu
   return returnParsed.level > opening.level + 1;
 }
 
-/// cheapestNewSuitBid returns the cheapest legal contract in a different strain after opening.
+/// cheapestNewSuitBid returns the cheapest legal bid in the specified strain after opening, or null
+/// if the strain is the same as opener's or no higher bid in that strain is possible.
 ///
 export function cheapestNewSuitBid (opening: ParsedSuitBid, strain: Strain): SuitBid | null {
   if (strain === opening.strain) {
@@ -749,7 +756,7 @@ export function cheapestNewSuitBid (opening: ParsedSuitBid, strain: Strain): Sui
   return cheapestBidInStrainAfter(opening, strain);
 }
 
-/// cheapestBidInStrainAfter returns the lowest legal contract in strain above the previous bid.
+/// cheapestBidInStrainAfter returns the lowest legal bid in strain above the previous bid.
 ///
 export function cheapestBidInStrainAfter (previous: ParsedSuitBid, strain: Strain): SuitBid | null {
   let level = previous.level;
@@ -763,23 +770,24 @@ export function cheapestBidInStrainAfter (previous: ParsedSuitBid, strain: Strai
 }
 
 
-//// Recorded practice auction
+//// Preset practice auction
 
-/// On a different student choice, use the recorded continuation only while the previous
-/// calls still match the exercise and its next recorded call is legal.
+/// getRecordedPracticeCorrection returns the next preset call if it differs from the student's
+/// legal call.  Assume the auction has followed the preset sequence so far.
+///
 export function getRecordedPracticeCorrection (auction: Call[], entered: Call,
                                                recorded?: Call[]): Call | null {
-  if (recorded === undefined || ! isCallAvailableInAuction(entered, auction)) return null;
+  if (recorded === undefined || ! isLegalCall(entered, auction)) return null;
   const expected = recorded[auction.length];
   if (expected === undefined || expected === entered ||
-      auction.some((call, index) => call !== recorded[index]) ||
-      ! isCallAvailableInAuction(expected, auction)) {
+      ! isLegalCall(expected, auction)) {
     return null;
   }
   return expected;
 }
 
 /// A deliberately shortened lesson should finish without implying the bridge auction is over.
+///
 export function isPracticeSequenceComplete (auction: Call[], recorded?: Call[]): boolean {
   return recorded !== undefined && auction.length >= recorded.length &&
     recorded.every((call, index) => call === auction[index]);

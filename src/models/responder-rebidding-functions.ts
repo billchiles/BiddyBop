@@ -3,7 +3,7 @@ import type { AppliesWhenResult, Call, CallEvidence, CallRefinementResult, Aucti
 import { oneNtResponseHcpShift } from './bidding-types';
 import { hasPreemptSuitQuality } from './cards';
 import { cheapestBidInStrainAfter, compareSuitBids, getOpeningCallInfo, getOpeningPartnershipCalls,
-         getResponderCall, isCallAvailableInAuction, isContractBid, getStrainFromSuitBid, openerRebidIsReverse, parseSuitBid, responseJump,
+         getResponderCall, isLegalCall, isContractBid, getStrainFromSuitBid, openerRebidIsReverse, parseSuitBid, responseJump,
          responderPreviouslyPassed } from './auction';
 import { hasBasicSuitStopper, guaranteedFitRequirement } from './common-rule-helpers';
 import type { Suit } from './cards';
@@ -1231,7 +1231,7 @@ export function getResponderAfterMajorGameTry (context: RuleEvalContext):
       rebid.strain === major ||
       cheapestBidInStrainAfter(raise, rebid.strain) !== seq.rebid ||
       // A genuine invitation must leave a legal 3M decline available.
-      !isCallAvailableInAuction(`3${major}` as Call, context.auction)) {
+      !isLegalCall(`3${major}` as Call, context.auction)) {
     return null;
   }
   return { major, kind: 'helpSuit', helpSuit: rebid.strain as Suit };

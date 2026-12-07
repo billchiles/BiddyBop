@@ -13,7 +13,7 @@ import { defaultBiddingSystem } from '../src/models/bidding-types';
 import { RULE_TEST_DEAL_BUCKETS, type RuleTestDeal, type RuleTestExpectedCall } from '../src/models/test-deals-registry';
 import { getBiddingTurnStatus, evaluateUserCall, getApplicableCandidateCalls, getRulesForStage }
   from '../src/models/biddingEvaluation';
-import { getSeatForCallIndex, isContractBid } from '../src/models/auction';
+import { getSeatAtOffset, isContractBid } from '../src/models/auction';
 import { makeRuleTestBoard, getHandFacts } from '../src/models/cards';
 import { getBidExplanationLines } from '../src/models/explanations';
 
@@ -116,7 +116,7 @@ function generateProjectStats (): void {
           }
           for (const item of result.ruleDiagnostics) considered.add(item.rule.id);
         }
-        const seat = getSeatForCallIndex(board.dealer, index);
+        const seat = getSeatAtOffset(board.dealer, index);
         const explanation = getBidExplanationLines({
           title: 'Recorded', call, status, result,
           handFacts: getHandFacts(board.deal[seat]), auctionLength: index,

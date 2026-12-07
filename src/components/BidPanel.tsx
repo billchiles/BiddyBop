@@ -3,7 +3,7 @@ import { evaluateUserCall, getApplicableCandidateCalls, getBiddingTurnStatus, ge
          getUnfulfilledForceAtAuctionEnd, normalizeCallInput,
          type BidEvalResult, type BiddingTurnStatus, type UnmodeledContinuationForce,
          type UnfulfilledAuctionForce } from '../models/biddingEvaluation';
-import { getNextBiddingRuleStage, getNextSeat, getDirectInterference, getRecordedPracticeCorrection, isPracticeSequenceComplete, isCallAvailableInAuction } from '../models/auction';
+import { getNextBiddingRuleStage, getNextSeat, getDirectInterference, getRecordedPracticeCorrection, isPracticeSequenceComplete, isLegalCall } from '../models/auction';
 import { getHandFacts, SEATS, SUITS, type Board, type Hand, type Seat } from '../models/cards';
 import type { RuleTestDeal, RuleTestDealBucketId } from '../models/test-deals-registry';
 import { type BidStage, type BiddingSystem, type Call } from '../models/bidding-types';
@@ -131,7 +131,7 @@ export function BidPanel({ board, biddingSystem, onTelemetry, telemetryLines, te
       return;
     }
     // A preset practice substitution must never bypass legality of the student's actual call.
-    if (! isCallAvailableInAuction(normalizedCall, auction)) {
+    if (! isLegalCall(normalizedCall, auction)) {
       const lines = [`${normalizedCall} is not available in this auction, check that level ` +
                      `and suit are higher than previous suit call.`];
       setExplanationLines((current) => appendExplanation(current, ['', ...lines]));

@@ -5,7 +5,7 @@ import { getResponderStrongSecondSuit } from '../src/models/responder-rebidding-
 import { defaultBiddingSystem, type BidRule, type BiddingSystem, type Call, type CallCategory, type SuitBid, type BidStage, type SandwichInterference, type SandwichResponseKind } from '../src/models/bidding-types';
 import { compareSuitBids, getAdvancerCallKindForOpenerRebid, getNextBiddingRuleStage,
          getDirectInterference, getPartnerOneNtSuitInterference,
-         getRecordedPracticeCorrection, getNextSeat, getSeatForCallIndex, isPracticeSequenceComplete, isCallAvailableInAuction, auctionIsComplete, parseSuitBid, responseJump }
+         getRecordedPracticeCorrection, getNextSeat, getSeatAtOffset, isPracticeSequenceComplete, isLegalCall, auctionIsComplete, parseSuitBid, responseJump }
   from '../src/models/auction';
 import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getSandwichOpenerRebidKind, getRulesForCurrentContext, getBiddingTurnStatus, getUnmodeledContinuationForce, getUnfulfilledGameForceAtAuctionEnd,
          getUnfulfilledForceAtAuctionEnd, normalizeCallInput,
@@ -284,7 +284,7 @@ function runRuleTests (): number {
         for (const note of deal.practiceGuidance ?? []) {
           if (! Number.isInteger(note.auctionIndex) || note.auctionIndex < 0 ||
               note.auctionIndex >= deal.practiceAuction.length ||
-              note.seat !== getSeatForCallIndex(board.dealer, note.auctionIndex)) {
+              note.seat !== getSeatAtOffset(board.dealer, note.auctionIndex)) {
             failureCount += 1;
             console.error(`FAIL practice guidance does not identify a recorded turn\n${label}`);
           }
@@ -1040,7 +1040,7 @@ function runSandwichHigherResponseTests (): number {
       for (const call of allSuits) {
         const meaning = getCallPublicMeaning(call, context, system);
         check((meaning.status === 'known' && meaning.categories.includes('natural')) === entry.suits.includes(call), `${label}: public ${call}`);
-        if (isCallAvailableInAuction(call, entry.auction)) {
+        if (isLegalCall(call, entry.auction)) {
           const next = makeAuctionPublicContext('N', [...entry.auction, call], system);
           check(getSandwichInterference(next, system) === (entry.suits.includes(call) ? 'suitOvercall' : 'other'),
             `${label}: interference ${call}`);
@@ -3048,8 +3048,8 @@ function runCompetitionBoundaryTests (): number {
     }
   }
   checks += 1;
-  if (isCallAvailableInAuction('1H', ['1D', '1S']) ||
-      ! isCallAvailableInAuction('2H', ['1D', '1S'])) {
+  if (isLegalCall('1H', ['1D', '1S']) ||
+      ! isLegalCall('2H', ['1D', '1S'])) {
     failures += 1;
     console.error('FAIL contract call availability after 1D-1S.');
   }
@@ -3198,7 +3198,7 @@ function runCompetitionBoundaryTests (): number {
   ];
   for (const testCase of doubleCases) {
     checks += 1;
-    if (isCallAvailableInAuction('Double', testCase.auction) !== testCase.expected) {
+    if (isLegalCall('Double', testCase.auction) !== testCase.expected) {
       failures += 1;
       console.error(`FAIL Double availability after ${testCase.auction.join(' ')}.`);
     }
@@ -3212,7 +3212,7 @@ function runCompetitionBoundaryTests (): number {
   ];
   for (const testCase of redoubleCases) {
     checks += 1;
-    if (isCallAvailableInAuction('Redouble', testCase.auction) !== testCase.expected) {
+    if (isLegalCall('Redouble', testCase.auction) !== testCase.expected) {
       failures += 1;
       console.error(`FAIL Redouble availability after ${testCase.auction.join(' ')}.`);
     }
@@ -4026,7 +4026,7 @@ function runStage7ASuitHonorEvidenceTests (): number {
           : info?.qualityHonors.find((item) => item.suit ===
               (info.singleSuit ?? info.twoSuits?.find((suit) =>
                 info.qualitySuits.includes(suit))));
-    const seat = getSeatForCallIndex(board.dealer, 1);
+    const seat = getSeatAtOffset(board.dealer, 1);
     const suit = example.kind === 'dont'
       ? info?.singleSuit ?? info?.twoSuits?.find((item) => info.qualitySuits.includes(item))
       : call.slice(-1) as 'C' | 'D' | 'H' | 'S';
@@ -4282,7 +4282,7 @@ function runStage7BOvercallAndBalancingExplanationTests (): number {
     const result = evaluateUserCall('Pass', board, auction, system);
     const rule = result.userCallMatchingRules.find((item) =>
       item.id === 'overcall-pass-no-qualifying-action');
-    const seat = getSeatForCallIndex(board.dealer, 1);
+    const seat = getSeatAtOffset(board.dealer, 1);
     const hcp = result.ruleDiagnostics.find((item) => item.rule.id === rule?.id)
       ?.candidates.find((item) => item.call === 'Pass')
       ?.callEvidence?.requirements?.find((item) => item.kind === 'hcp');
@@ -4315,7 +4315,7 @@ function runStage7BOvercallAndBalancingExplanationTests (): number {
     const rule = result.userCallMatchingRules.find((item) => item.id === ruleId);
     const evidence = result.ruleDiagnostics.find((item) => item.rule.id === ruleId)
       ?.callEvidence?.balancingSuit?.find((item) => item.call === call);
-    const seat = getSeatForCallIndex(board.dealer, 3);
+    const seat = getSeatAtOffset(board.dealer, 3);
     const hand = board.deal[seat];
     const suit = call.slice(-1) as 'C' | 'D' | 'H' | 'S';
     const honors = (['A', 'K', 'Q', 'J', 'T'] as const).filter((rank) =>
@@ -4353,7 +4353,7 @@ function runStage7BOvercallAndBalancingExplanationTests (): number {
     const evidence = result.ruleDiagnostics.flatMap((item) => example.balancing
       ? item.callEvidence?.balancingSuit ?? [] : item.callEvidence?.naturalOvercallSuit ?? [])
       .find((item) => item.call === example.call);
-    const seat = getSeatForCallIndex(board.dealer, auction.length);
+    const seat = getSeatAtOffset(board.dealer, auction.length);
     const suit = example.call.slice(-1) as 'C' | 'D' | 'H' | 'S';
     const lines = example.balancing ? getBalancingCallFailureLines(result) :
       getNaturalOvercallFailureLines(result);
@@ -6421,7 +6421,7 @@ function runTakeoutAdvancePassContextTests (): number {
       rule.id === 'advance-takeout-double-minimum-suit');
     const hasMinimumSelection = minimum?.callEvidence?.takeoutSuitSelection?.jump === 0;
     const specificReasons = getTakeoutAdvanceFailureLines(result);
-    const seat = getSeatForCallIndex(board.dealer, auction.length);
+    const seat = getSeatAtOffset(board.dealer, auction.length);
     const feedback = getBidExplanationLines({
       title: 'Review', call: 'Pass', result,
       status: getBiddingTurnStatus(board, auction, system),
@@ -6501,7 +6501,7 @@ function runStage8CAlternativeAdvanceTests (): number {
         getWeakTwoTwoNtAdvanceAlternativeLines(result, rule);
     const original = rule === undefined ? [] : example.comparison === 'jump'
       ? getJumpAdvanceLines(result, rule) : getNotrumpPartnerResponseLines(result, rule);
-    const seat = getSeatForCallIndex(board.dealer, auction.length);
+    const seat = getSeatAtOffset(board.dealer, auction.length);
     const delivered = getBidExplanationLines({
       title: 'Advancer', call: example.call, result,
       status: getBiddingTurnStatus(board, auction, system),
@@ -6593,7 +6593,7 @@ function runAdvancingSuitHonorEvidenceTests (): number {
       item.kind === 'response' ? diagnostic?.callEvidence?.competitiveNaturalNewSuit
         ?.considered.find((x) => x.call === call) :
         diagnostic?.callEvidence?.jumpAdvance?.considered?.find((x) => x.call === call);
-    const seat = getSeatForCallIndex(board.dealer, 3);
+    const seat = getSeatAtOffset(board.dealer, 3);
     const hand = board.deal[seat];
     const suit = call.slice(-1) as 'C' | 'D' | 'H' | 'S';
     const honors = (['A', 'K', 'Q', 'J', 'T'] as const).filter((rank) =>
@@ -6638,7 +6638,7 @@ function runAdvancingSuitHonorEvidenceTests (): number {
         ?.considered.find((x) => x.call === item.call);
     const messages = isJump ? getJumpAdvanceFailureLines(result) :
       getCompetitiveRaiseAdvanceFailureLines(result);
-    const seat = getSeatForCallIndex(board.dealer, 3);
+    const seat = getSeatAtOffset(board.dealer, 3);
     const delivered = getBidExplanationLines({
       title: 'Advancer', call: item.call, result,
       status: getBiddingTurnStatus(board, auction, system),
@@ -8782,7 +8782,7 @@ function runOpenerInterferenceTeachingTests (): number {
       failures++;
       console.error('FAIL competitive opener NT stopper evidence is not qualified.');
     }
-    const seat = getSeatForCallIndex(forcingNtBoard.dealer, ntAuction.length);
+    const seat = getSeatAtOffset(forcingNtBoard.dealer, ntAuction.length);
     const delivered = getBidExplanationLines({
       title: 'Recorded', call: '2NT',
       status: getBiddingTurnStatus(forcingNtBoard, ntAuction, dontOnSystem),
@@ -8862,7 +8862,7 @@ function runOpenerInterferenceTeachingTests (): number {
     const rejected = evaluateUserCall(scenario.attempt, caseBoard, prefix, dontOnSystem);
     const selected = getApplicableCandidateCalls(rejected).some((item) =>
       item.call === scenario.selected);
-    const seat = getSeatForCallIndex(caseBoard.dealer, prefix.length);
+    const seat = getSeatAtOffset(caseBoard.dealer, prefix.length);
     const handFacts = getHandFacts(caseBoard.deal[seat]);
     const jumpEvidence = rejected.ruleDiagnostics.find((entry) =>
       entry.callEvidence?.openerJumpOvercallRebid?.kind === scenario.kind)
@@ -10817,7 +10817,7 @@ function runWeakTwoDefenseRebidRejectionEvidenceTests (): number {
     const minimum = scenario.rejection === 'strength' ? evidence?.minHcp :
       scenario.rejection === 'support' ? evidence?.minSupport : evidence?.minOwnLength;
     const reasons = getWeakTwoDefenseRebidFailureLines(result);
-    const seat = getSeatForCallIndex(board.dealer, auction.length);
+    const seat = getSeatAtOffset(board.dealer, auction.length);
     const lines = getBidExplanationLines({
       title: 'Attempt', call: scenario.call,
       status: getBiddingTurnStatus(board, auction, defaultBiddingSystem),
@@ -10862,7 +10862,7 @@ function runWeakTwoDefenseRebidRejectionEvidenceTests (): number {
         rejected.rejection === 'length' ? evidence?.minOwnLength : null;
       const status = getBiddingTurnStatus(board, auction, defaultBiddingSystem);
       const reasons = getWeakTwoDefenseRebidFailureLines(result);
-      const seat = getSeatForCallIndex(board.dealer, auction.length);
+      const seat = getSeatAtOffset(board.dealer, auction.length);
       const lines = getBidExplanationLines({
         title: 'Attempt', call: rejected.call, status, result,
         handFacts: getHandFacts(board.deal[seat]), auctionLength: auction.length,
@@ -12022,7 +12022,7 @@ function runPracticeContinuationTests (): number {
     const entered = allSeatEntered[index]!;
     const expected = allSeatRecorded[index]!;
     if (getNextSeat('W', progressed) !== allSeatOrder[index] ||
-        ! isCallAvailableInAuction(entered, progressed) ||
+        ! isLegalCall(entered, progressed) ||
         isPracticeSequenceComplete(progressed, allSeatRecorded)) {
       failures += 1;
       break;
@@ -12291,7 +12291,7 @@ function runContinuousAuctionFeedbackTests (): number {
     for (const call of test.calls) {
       const status = getBiddingTurnStatus(board, auction, dontOnSystem);
       checked++;
-      if (status.kind === 'auctionComplete' || !isCallAvailableInAuction(call, auction)) {
+      if (status.kind === 'auctionComplete' || !isLegalCall(call, auction)) {
         failures++;
         console.error(`FAIL continuous ${test.name}: ${call} unavailable after ${auction.join(' ')}.`);
         break;
@@ -12328,7 +12328,7 @@ function runContinuousAuctionFeedbackTests (): number {
           `${auction.join(' ')} expected ${kind}, got ${status.kind}.`);
       }
       const call = test.deal.practiceAuction[auction.length];
-      if (call === undefined || !isCallAvailableInAuction(call, auction)) {
+      if (call === undefined || !isLegalCall(call, auction)) {
         failures++;
         console.error(`FAIL continuous fixture: call ${call} illegal after ${auction.join(' ')}.`);
         break;
@@ -12340,7 +12340,7 @@ function runContinuousAuctionFeedbackTests (): number {
   for (const auction of [['Pass', '1S', 'Pass', '2S'], ['2NT'], ['1NT', 'Double']] as Call[][]) {
     checked++;
     const status = getBiddingTurnStatus(board, auction, dontOnSystem);
-    if (status.kind === 'auctionComplete' || !isCallAvailableInAuction('Pass', auction)) {
+    if (status.kind === 'auctionComplete' || !isLegalCall('Pass', auction)) {
       failures++;
       console.error(`FAIL continuous: Pass blocked after ${auction.join(' ')}.`);
     }
@@ -12354,7 +12354,7 @@ function runContinuousAuctionFeedbackTests (): number {
   ]) {
     checked++;
     const call = normalizeCallInput(input);
-    if (call !== null && isCallAvailableInAuction(call, auction)) {
+    if (call !== null && isLegalCall(call, auction)) {
       failures++;
       console.error(`FAIL continuous: illegal input ${input} accepted after ${auction.join(' ')}.`);
     }

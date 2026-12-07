@@ -3,7 +3,7 @@
 import { type AppliesWhenResult, type Call, type CallEvidence, type CallRefinementResult,
          type AuctionEvalContext, type RuleEvalContext, type SuitBid } from './bidding-types';
 import { cheapestBidInStrainAfter, getDirectInterference, getOpeningCallInfo,
-         parseSuitBid, isCallAvailableInAuction, responseJump, type ParsedSuitBid } from './auction';
+         parseSuitBid, isLegalCall, responseJump, type ParsedSuitBid } from './auction';
 import { getNegativeDoubleImpliedSuits, guaranteedFitRequirement, hasBasicSuitStopper } from './common-rule-helpers';
 import { getCardsForSuit, hasPreemptSuitQuality, SUITS, type Suit } from './cards';
 
@@ -78,7 +78,7 @@ export function refineNaturalOneNtAdvance(calls: Call[], context: RuleEvalContex
   return { calls: calls.filter((call) => {
     const bid = parseSuitBid(call);
     if (bid === null || bid.strain === 'NT') return false;
-    if (!isCallAvailableInAuction(call, context.auction)) return false;
+    if (!isLegalCall(call, context.auction)) return false;
     if (kind === 'raise') return bid.level === 3 && bid.strain === decision.partnerSuit;
     return bid.level === 2 && bid.strain !== decision.partnerSuit &&
       bid.strain !== decision.responderSuit &&
@@ -95,7 +95,7 @@ export function naturalOneNtAdvanceApplies(call: Call, context: RuleEvalContext,
   const bid = parseSuitBid(call);
   const newSuit = kind === 'newSuit' && bid !== null && bid.strain !== 'NT' &&
     bid.strain !== decision.partnerSuit && bid.strain !== decision.responderSuit &&
-    bid.level === 2 && isCallAvailableInAuction(call, context.auction) &&
+    bid.level === 2 && isLegalCall(call, context.auction) &&
     cheapestBidInStrainAfter(decision.lastContract, bid.strain) === call;
   const offeredSuit = newSuit && bid !== null ? bid.strain as Suit : null;
   const suitQuality = offeredSuit === null ? null : getIndependentSuitQuality(context, offeredSuit);
@@ -104,7 +104,7 @@ export function naturalOneNtAdvanceApplies(call: Call, context: RuleEvalContext,
     decision.hcp >= 7 && length >= 6 && suitQuality !== null && suitQuality.suitable;
   const raise = kind === 'raise' && bid !== null && bid.level === 3 &&
     bid.strain === decision.partnerSuit && decision.raise &&
-    isCallAvailableInAuction(call, context.auction);
+    isLegalCall(call, context.auction);
   const pass = kind === 'pass' && call === 'Pass' && !decision.raise &&
     decision.newSuits.length === 0 && !decision.strongSupport && !decision.strongMisfit;
   const success = raise || independent || pass;
@@ -162,7 +162,7 @@ function getNaturalOneNtAdvanceDecision(context: RuleEvalContext): NaturalOneNtA
   } else {
     const response = parseSuitBid(responderCall);
     if (response === null || response.level !== 2 || response.strain === 'NT' ||
-        !isCallAvailableInAuction(responderCall, context.auction.slice(0, responseIndex))) {
+        !isLegalCall(responderCall, context.auction.slice(0, responseIndex))) {
       return null;
     }
     responderAction = 'naturalSuit';
@@ -184,7 +184,7 @@ function getNaturalOneNtAdvanceDecision(context: RuleEvalContext): NaturalOneNtA
     }
     const next = cheapestBidInStrainAfter(lastContract, suit);
     return next !== null && parseSuitBid(next)?.level === 2 &&
-      isCallAvailableInAuction(next, context.auction) ? [next] : [];
+      isLegalCall(next, context.auction) ? [next] : [];
   });
   const strongSupport = support >= 3 && (supportPoints >= 11 || hcp >= 10);
   const strongMisfit = responderAction === 'pass' && support < 3 &&
@@ -1356,7 +1356,7 @@ export function naturalNotrumpAfterResponderActionApplies (call: Call, context: 
     call === '3NT' && (afterDouble ? hcp >= 14 && hcp <= 16 : hcp >= 15 && hcp <= 18);
   const lastCall = context.auction[context.auction.length - 1];
   const lastBid = lastCall === undefined ? null : parseSuitBid(lastCall);
-  const levelAllowed = lastBid !== null && isCallAvailableInAuction(call, context.auction) &&
+  const levelAllowed = lastBid !== null && isLegalCall(call, context.auction) &&
     (call !== '1NT' || lastBid.level === 1) &&
     (call !== '2NT' || lastBid.level <= 2) && lastBid.level <= 3;
   const opponentSuits = info === null ? [] : [info.opening.strain as Suit];

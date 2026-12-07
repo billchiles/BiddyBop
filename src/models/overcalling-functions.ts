@@ -6,7 +6,7 @@ import {
   type SandwichOvercallerTreatment, type SandwichOvercallerAdvanceKind
 } from './bidding-types';
 import { getCardsForSuit, hasPreemptSuitQuality, hasExceptionalFiveCardSuitQuality, SUITS, type Suit } from './cards';
-import { cheapestBidInStrainAfter, getOpeningCallInfo, isCallAvailableInAuction,
+import { cheapestBidInStrainAfter, getOpeningCallInfo, isLegalCall,
          parseSuitBid, getResponderCall, responseJump, isContractBid, type ParsedSuitBid } from './auction';
 import { guaranteedFitRequirement, hasBasicSuitStopper, evaluateNtProtection } from './common-rule-helpers';
 
@@ -2049,14 +2049,14 @@ function getNaturalOneNtDefenseRebid(context: RuleEvalContext):
   } else {
     const response = parseSuitBid(responderCall);
     if (response === null || response.level !== 2 || response.strain === 'NT' ||
-        !isCallAvailableInAuction(responderCall,
+        !isLegalCall(responderCall,
           context.auction.slice(0, opening.index + 2))) return null;
     responderAction = 'naturalSuit';
     responderSuit = response.strain as Suit;
     lastContract = response;
   }
 
-  if (!isCallAvailableInAuction(advanceCall, context.auction.slice(0, opening.index + 3))) {
+  if (!isLegalCall(advanceCall, context.auction.slice(0, opening.index + 3))) {
     return null;
   }
   const advance = parseSuitBid(advanceCall);

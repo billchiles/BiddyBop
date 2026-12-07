@@ -9,7 +9,7 @@ import { getCardsForSuit, hasPreemptSuitQuality, hasSolidSuitTopHonors, SUITS, t
 import {
   cheapestBidInStrainAfter, cheapestNewSuitBid, compareSuitBids,
   getAdvancerCallKindForOpenerRebid, getDirectInterference, getOpeningCallInfo,
-  getOpponentNaturallyBidSuitsForOpenerRebid, getSandwichCallForOpenerRebid, getResponderCall, isCallAvailableInAuction,
+  getOpponentNaturallyBidSuitsForOpenerRebid, getSandwichCallForOpenerRebid, getResponderCall, isLegalCall,
   isContractBid,
   openerRebidIsReverse, parseSuitBid, responderPreviouslyPassed, type ParsedSuitBid
 } from './auction';
@@ -335,7 +335,7 @@ export function refineOneNtInterferenceDoubleFit (calls: Call[], context: RuleEv
     cheapestBidInStrainAfter({ level: raised ? 3 : 2, strain: info.opposingSuit }, fit) : null;
   const wanted = bid !== null && (info.advance === 'Pass' || bid.startsWith('3')) ? bid : null;
   return { calls: wanted === null ? [] : calls.filter((call) => call === wanted &&
-    isCallAvailableInAuction(call, context.auction)), telemetryLines: [
+    isLegalCall(call, context.auction)), telemetryLines: [
       fit === null ? 'No four-card fit for responder\'s takeout Double.' :
       `Show the available four-card ${fit} fit at ${wanted}.`,
   ], callEvidence: oneNtInterferenceEvidence(context,
@@ -894,7 +894,7 @@ export function refineOpenerVoluntaryJumpRepeat (calls: Call[], context: Auction
   const opening = getOpenerOpeningBid(context);
   if (opening !== null && opening.strain !== 'NT' &&
       getSandwichCallForOpenerRebid(context.dealer, context.auction) !== null &&
-      ! isCallAvailableInAuction(`2${opening.strain}` as SuitBid, context.auction)) {
+      ! isLegalCall(`2${opening.strain}` as SuitBid, context.auction)) {
     return { calls: [], telemetryLines: ['The two-level repeat is blocked; this is not a voluntary jump.'] };
   }
   return refineOpenerOpeningSuitToLevel(calls, context, 3);
@@ -1333,7 +1333,7 @@ export function openerMinorOneLevelOneNtApplies (_call: Call, context: RuleEvalC
     const parsed = cheapest === null ? null : parseSuitBid(cheapest);
     return parsed !== null && parsed.level === 1 &&
       (sandwichCall === null || (suit !== sandwichBid?.strain &&
-        cheapest !== null && isCallAvailableInAuction(cheapest, context.auction)));
+        cheapest !== null && isLegalCall(cheapest, context.auction)));
   });
   const success = hcpApplies && balancedApplies && supportApplies && ! hasOneLevelSecondSuit;
   return {
@@ -1470,7 +1470,7 @@ export function openerJacobyGoodSideSuitApplies (call: Call, context: RuleEvalCo
 export function refineOpenerDisplacedMinorRepeat (calls: Call[], context: AuctionEvalContext): CallRefinementResult {
   const opening = getOpenerOpeningBid(context);
   if (opening === null || (opening.strain !== 'C' && opening.strain !== 'D') ||
-      isCallAvailableInAuction(`2${opening.strain}` as SuitBid, context.auction)) {
+      isLegalCall(`2${opening.strain}` as SuitBid, context.auction)) {
     return { calls: [], telemetryLines: ['No displaced economical minor repeat.'] };
   }
   return refineOpenerOpeningSuitToLevel(calls, context, 3);
@@ -1937,7 +1937,7 @@ function getOpenerNegativeDoubleSuitCall (context: AuctionEvalContext, info: Ope
   if (strength === 'maximum') {
     if (suit === 'H' || suit === 'S') {
       const game = `4${suit}` as SuitBid;
-      if (isCallAvailableInAuction(game, context.auction)) return game;
+      if (isLegalCall(game, context.auction)) return game;
       return null;
     }
     if (info.advancerKind !== 'pass') return null;
@@ -1996,7 +1996,7 @@ function getOpenerNegativeDoubleNtCall (context: RuleEvalContext): SuitBid | nul
   if (! opponentSuits.every((suit) => hasBasicSuitStopper(context, suit))) return null;
   const hcp = context.handFacts.hcp;
   const wanted = hcp >= 12 && hcp <= 14 ? '1NT' : hcp >= 18 && hcp <= 19 ? '2NT' : null;
-  return wanted !== null && isCallAvailableInAuction(wanted, context.auction) ? wanted : null;
+  return wanted !== null && isLegalCall(wanted, context.auction) ? wanted : null;
 }
 
 /// getOpenerNegativeDoubleFitSuits returns the implied suits in which opener actually has the
@@ -2020,7 +2020,7 @@ function getCheapestAvailableSuitBidForOpener (
     context: AuctionEvalContext, suit: Suit, maximumLevel: number): SuitBid | null {
   for (let level = 1; level <= maximumLevel; level += 1) {
     const call = `${level}${suit}` as SuitBid;
-    if (isCallAvailableInAuction(call, context.auction)) return call;
+    if (isLegalCall(call, context.auction)) return call;
   }
   return null;
 }
@@ -2221,7 +2221,7 @@ export function openerForcingResponseCompetitionNtApplies (
     wanted = info.response.level === 1 ? '2NT' : '3NT';
   }
   const success = wanted !== null && call === wanted &&
-    isCallAvailableInAuction(wanted, context.auction);
+    isLegalCall(wanted, context.auction);
   // Record the range belonging to this candidate, independently of the hand's HCP.
   // A blocked NT level or a missing stopper is filtered before this function runs.
   const minimumCall = info.response.level === 1 ? '1NT' : '2NT';
@@ -2329,7 +2329,7 @@ function hasClearForcingResponseCompetitionContinuation (
     const candidate = cheapest === null ? null : parseSuitBid(cheapest);
     if (cheapest !== null && candidate !== null &&
         ! openerRebidIsReverse(info.opening, info.response, candidate) &&
-        isCallAvailableInAuction(cheapest, context.auction)) {
+        isLegalCall(cheapest, context.auction)) {
       return true;
     }
   }
@@ -2338,7 +2338,7 @@ function hasClearForcingResponseCompetitionContinuation (
     return false;
   }
   const ntCall = (info.response.level === 1 ? '1NT' : '2NT') as SuitBid;
-  return isCallAvailableInAuction(ntCall, context.auction) &&
+  return isLegalCall(ntCall, context.auction) &&
     opponentSuits.every((suit) => hasBasicSuitStopper(context, suit));
 }
 
@@ -2673,7 +2673,7 @@ function getJumpOvercallOpenerAction (context: RuleEvalContext): Call | null {
     const next = cheapestBidInStrainAfter(responseBid ?? overcall, suit);
     if (next === null) return null;
     const bid = parseSuitBid(next);
-    return bid !== null && bid.level <= 3 && isCallAvailableInAuction(next, context.auction)
+    return bid !== null && bid.level <= 3 && isLegalCall(next, context.auction)
       ? next : null;
   };
   if (kind === 'raise') {
@@ -2695,14 +2695,14 @@ function getJumpOvercallOpenerAction (context: RuleEvalContext): Call | null {
       const bid = cheapestBidInStrainAfter(overcall, fit);
       const parsed = bid === null ? null : parseSuitBid(bid);
       if (bid === null || parsed === null || parsed.level > 4) return null;
-      return isCallAvailableInAuction(bid, context.auction) ? bid : null;
+      return isLegalCall(bid, context.auction) ? bid : null;
     }
     if (context.handFacts.lengths[openingSuit] >= 6) {
       const repeat = atMostThree(openingSuit);
       if (repeat !== null) return repeat;
     }
     return context.handFacts.balancedOrSemiBalanced && stopper && hcp >= 15 &&
-      isCallAvailableInAuction('3NT', context.auction) ? '3NT' : null;
+      isLegalCall('3NT', context.auction) ? '3NT' : null;
   }
   if (responseBid === null || responseBid.strain === 'NT') return null;
   const responseSuit = responseBid.strain as Suit;
@@ -2712,7 +2712,7 @@ function getJumpOvercallOpenerAction (context: RuleEvalContext): Call | null {
       return `4${responseSuit}` as SuitBid;
     }
     if (context.handFacts.balancedOrSemiBalanced && stopper &&
-        isCallAvailableInAuction('3NT', context.auction)) return '3NT';
+        isLegalCall('3NT', context.auction)) return '3NT';
     if (responseSuit !== 'H' && responseSuit !== 'S' && support >= 4 &&
         !context.handFacts.balancedOrSemiBalanced && !stopper) {
       return `4${responseSuit}` as SuitBid;
@@ -2729,8 +2729,8 @@ function getJumpOvercallOpenerAction (context: RuleEvalContext): Call | null {
     if (repeat !== null) return repeat;
   }
   if (context.handFacts.balanced && stopper) {
-    if (hcp >= 12 && hcp <= 14 && isCallAvailableInAuction('2NT', context.auction)) return '2NT';
-    if (hcp >= 18 && hcp <= 19 && isCallAvailableInAuction('3NT', context.auction)) return '3NT';
+    if (hcp >= 12 && hcp <= 14 && isLegalCall('2NT', context.auction)) return '2NT';
+    if (hcp >= 18 && hcp <= 19 && isLegalCall('3NT', context.auction)) return '3NT';
   }
   const second = SUITS.filter((suit) => suit !== openingSuit && suit !== responseSuit &&
     suit !== overcall.strain && context.handFacts.lengths[suit] >= 4)
