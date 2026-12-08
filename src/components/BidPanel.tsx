@@ -11,8 +11,6 @@ import { DealCompass } from './DealCompass';
 import { getBidExplanationLines, getRecordedCallExplanationLines, getRuleExplanationLines,
          getOutstandingForceGuidance } from '../models/explanations';
 
-const MAX_EXPLANATION_LINES = 1200;
-
 ///
 //// main entry BidPanel()
 ///
@@ -41,6 +39,12 @@ export interface PracticeDealIdentification {
   dealCount: number; // Number of compatible deals when this deal was selected.
 }
 
+/// Each new request identifies an action that should reposition the explanation viewport.
+/// The heading is derived from committed history; an input error identifies its own line.
+type ExplanationScrollRequest =
+  | { kind: 'heading' }
+  | { kind: 'inputError'; lineIndex: number };
+
 /// BidPanel is the main entry point and renders <BidPanel> elements.
 ///
 export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, testDeal,
@@ -50,8 +54,14 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
   const bidInputRef = useRef<HTMLInputElement | null>(null);
   const helpDialogRef = useRef<HTMLDialogElement | null>(null);
   const [auction, setAuction] = useState<Call[]>([]);
+  // Committed explanation history is append-only until the auction resets, so line indexes
+  // remain stable as calls and input errors are added.
   const [explanationLines, setExplanationLines] = useState<string[]>(() =>
     getInitialExplanationLines(testDeal, practiceDealIdentification));
+  // Issue a new request object for each action that should scroll, even when the target is
+  // unchanged (for example, restarting an auction before entering its first call).
+  const [scrollRequest, setScrollRequest] =
+    useState<ExplanationScrollRequest>({ kind: 'heading' });
   // reportNotice just holds null or a message confirming what happened when the user clicked Report
   const [reportNotice, setReportNotice] = useState<{ text: string; version: number } | null>(null);
   // practiceComplete says the current practice deal's preset auction completed
@@ -100,6 +110,7 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
     setBidText('');
     setAuction([]);
     setExplanationLines(getInitialExplanationLines(testDeal, practiceDealIdentification));
+    setScrollRequest({ kind: 'heading' });
     setReportNotice(null);
   }, [board, biddingSystem, testDeal, practiceDealIdentification]);
   // New deals and successful bids leave the next call ready for keyboard entry.
@@ -113,8 +124,7 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
     setReportNotice(null);
     bidInputRef.current?.focus();
     if (auctionComplete || practiceComplete) {
-      setExplanationLines((current) => appendExplanation(current, ['',
-        'Bidding input is disabled. Select New Deal or Test Deal to continue.']));
+      appendInputError('Bidding input is disabled. Select New Deal or Test Deal to continue.');
       onTelemetry(['Bidding input is disabled. Select New Deal or Test Deal.']);
       return;
     }
@@ -136,10 +146,10 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
     }
     // A preset practice substitution must never bypass legality of the student's actual call.
     if (! isLegalCall(normalizedCall, auction)) {
-      const lines = [`${normalizedCall} is not available in this auction, check that level ` +
-                     `and suit are higher than previous suit call.`];
-      setExplanationLines((current) => appendExplanation(current, ['', ...lines]));
-      onTelemetry(lines);
+      const message = `${normalizedCall} is not available in this auction, check that level ` +
+                      `and suit are higher than previous suit call.`;
+      appendInputError(message);
+      onTelemetry([message]);
       return;
     }
     // Determine whether a preset practice call should replace the student's legal choice.
@@ -201,18 +211,24 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
     }
     // Pre-call guidance was already visible after the prior lines. Keep its
     // exact prefix, including its leading blank, as the committed history.
-    setExplanationLines((current) => appendExplanation(current,
-      explanation[0] === '' ? explanation : ['', ...explanation]));
+    setExplanationLines((current) => [...current,
+      ...(explanation[0] === '' ? explanation : ['', ...explanation])]);
+    setScrollRequest({ kind: 'heading' });
     onTelemetry(result === null ? [`Recorded unjudged ${getSeatLabel(seat)} ${call}.`] :
       [`Evaluating ${title}.`, ...result.telemetryLines]);
   } //finishBidEntry()
   //
   function reportInvalidInput (seat: Seat, stage: BidStage | null): void {
-    const lines = [
-      `Invalid ${getSeatLabel(seat)} ${getStageLabel(stage)} input: "${bidText}".`,
-    ];
-    setExplanationLines((current) => appendExplanation(current, ['', ...lines]));
-    onTelemetry(lines);
+    const message = `Invalid ${getSeatLabel(seat)} ${getStageLabel(stage)} input: "${bidText}".`;
+    appendInputError(message);
+    onTelemetry([message]);
+  }
+  // Each rejected submission appends exactly one message after a blank separator, without
+  // advancing the auction.  Its index is relative to committed history, not the next-turn
+  // guidance or Report notice that may follow that history in the displayed text.
+  function appendInputError (message: string): void {
+    setExplanationLines((current) => [...current, '', message]);
+    setScrollRequest({ kind: 'inputError', lineIndex: explanationLines.length + 1 });
   }
   // reportState is the click event handler for the Report button
   function reportState (includeTelemetry: boolean): void {
@@ -287,9 +303,9 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
         </section>
         <section className="trainerRightColumn">
           <AuctionGrid rows={auctionRows} />
-          <ExplanationPanel lines={displayedExplanation} board={board}
+          <ExplanationPanel lines={displayedExplanation}
             focusHeadingIndex={Math.max(0, reviewedHeadingIndex)}
-            reportNotice={reportNotice} />
+            scrollRequest={scrollRequest} reportNotice={reportNotice} />
         </section>
       </section>
     </section>
@@ -339,16 +355,6 @@ function getPracticeGuidanceLines (dealer: Seat, previous: Call[], current: Call
   }
   return notes;
 } // getPracticeGuidanceLines()
-
-/// appendExplanation adds added to current, truncating the beginning of current as needed if
-/// the length exceeds the max.
-///
-function appendExplanation (current: string[], added: string[]): string[] {
-  const updated = [...current, ...added];
-  if (updated.length <= MAX_EXPLANATION_LINES) return updated;
-  return ['Earlier explanation from this deal omitted (history limit).',
-    ...updated.slice(-(MAX_EXPLANATION_LINES - 1))];
-}
 
 /// labelExplanationRuleIds labels rule ID references in the line, used when updating the
 /// explanation panel and emitting the Report.  Rule IDs contain a hyphen; leave other bracketed
@@ -739,55 +745,62 @@ function buildAuctionRows (auction: Call[], dealer: Seat): AuctionRow[] {
 ///
 
 /// ExplanationPanel displays the current deal's explanation history, any guidance for the next
-/// bid, and temporary Report notices in a single scrollable text area.  When a new deal starts
-/// or a call is reviewed, position its heading at the top of the viewport so the student can read
-/// forward, even when next-turn guidance follows it.  Otherwise preserve the student's scroll
-/// position, except when displaying a new Report notice, which takes precedence and scrolls to the
-/// bottom.  Each entry in lines corresponds to one child element in the text area, so
-/// focusHeadingIndex identifies the heading directly without maintaining separate transcript or
-/// auction indexes.
+/// bid, and temporary Report notices in a single scrollable text area.  BidPanel requests that
+/// a new deal or reviewed call's heading be positioned at the top of the viewport, or that a
+/// newly appended input error be brought into view.  Report notices also scroll into view,
+/// but neither errors nor notices move the viewport if already fully visible.
+/// Otherwise preserve the student's scroll position, including when text changes without a
+/// new scroll request.  Each logical line is a child element, so indexes into the displayed
+/// text directly identify the DOM elements to scroll to.
 ///
-function ExplanationPanel ({ lines, board, focusHeadingIndex, reportNotice } : 
-                           {lines: string[]; board: Board; focusHeadingIndex: number;
+function ExplanationPanel ({ lines, focusHeadingIndex, scrollRequest, reportNotice } :
+                           {lines: string[]; focusHeadingIndex: number;
+                            scrollRequest: ExplanationScrollRequest;
                             reportNotice: { text: string; version: number } | null;}) {
   const explanationRef = useRef<HTMLPreElement | null>(null);
-  // Remember the deal and heading from the last scroll calculation to distinguish a new bidding
-  // review from other changes to the displayed text.
-  const lastHeadingRef = useRef(-1);
-  const lastBoardRef = useRef<Board | null>(null);
+  // Apply each request once, even if later text changes cause the layout effect to run again.
+  const lastScrollRequestRef = useRef<ExplanationScrollRequest | null>(null);
   // Indicate whether the student can scroll farther in either direction.
   const [scrollPosition, setScrollPosition] = useState({ above: false, below: false });
   // BidPanel creates a new lines array on each render.  Use its string contents as an effect
   // dependency for the useLayoutEffect to avoid recalculating scrolling when the displayed text has
   // not actually changed.
   const text = lines.join('\n');
-  // useLayoutEffect guarantees execution after DOM updates so that we can compute the botton
-  // padding to force the control to scroll vs leave text attached to the bottom of the view area.
+  // useLayoutEffect runs after React updates the DOM but before the browser paints, so we
+  // can measure the rendered text and adjust scrolling without a visible jump.
   useLayoutEffect(() => {
     const element = explanationRef.current;
     if (element === null) return;
-    const heading = element.children.item(focusHeadingIndex);
-    const headingTop = heading instanceof HTMLElement ? heading.offsetTop : 0;
-    const newReview = board !== lastBoardRef.current || focusHeadingIndex !== lastHeadingRef.current;
+    // The initial deal heading is always present, and BidPanel supplies valid line indexes.
+    const heading = element.children.item(focusHeadingIndex) as HTMLElement;
+    const lastLine = element.lastElementChild as HTMLElement;
+    const headingTop = heading.offsetTop;
     const oldScrollTop = element.scrollTop;
-    // A short explanation needs trailing scroll space to put its heading at
-    // the viewport top. Recompute it from actual content height each time.
+    // Add enough space after the text to allow the reviewed heading to reach the viewport top,
+    // even when the entire transcript is shorter than the viewport.  Measure the actual last
+    // line rather than scrollHeight, which is at least the viewport height.
     element.style.paddingBottom = '0px';
-    element.style.paddingBottom = `${Math.max(0,
-      headingTop + element.clientHeight - element.scrollHeight)}px`;
-    element.scrollTop = newReview ? headingTop : oldScrollTop;
-    lastBoardRef.current = board;
-    lastHeadingRef.current = focusHeadingIndex;
+    const contentBottom = lastLine.offsetTop + lastLine.offsetHeight;
+    element.style.paddingBottom = Math.max(0,
+      headingTop + element.clientHeight - contentBottom) + 'px';
+    // Restore the previous position after changing the padding, unless a new request asks
+    // us to align a heading.  Input errors need only be brought into the visible area.
+    const newRequest = scrollRequest !== lastScrollRequestRef.current;
+    element.scrollTop = newRequest && scrollRequest.kind === 'heading' ? headingTop : oldScrollTop;
+    if (newRequest && scrollRequest.kind === 'inputError') {
+      ensureExplanationLineVisible(element, element.children.item(scrollRequest.lineIndex) as HTMLElement);
+    }
+    lastScrollRequestRef.current = scrollRequest;
     setScrollPosition(measureExplanationScroll(element));
-  }, [board, text, focusHeadingIndex]);
-  // A new Report notice overrides normal heading-based scrolling so the student sees the clipboard
-  // operation's result.  This effect runs after the layout effect above when both run for the same
-  // render.
+  }, [text, focusHeadingIndex, scrollRequest]);
+  // A Report notice is always the final displayed line.  Each clipboard result creates a new
+  // notice object, so repeated clicks reveal the notice again if the student has scrolled away.
+  // When both effects run, this one runs after the normal heading or input-error scrolling.
   useLayoutEffect(() => {
     if (reportNotice === null) return;
     const element = explanationRef.current;
     if (element === null) return;
-    element.scrollTop = element.scrollHeight;
+    ensureExplanationLineVisible(element, element.lastElementChild as HTMLElement);
     setScrollPosition(measureExplanationScroll(element));
   }, [reportNotice]);
   // Resizing the viewport can change how much text is visible without changing the text or
@@ -825,6 +838,22 @@ function ExplanationPanel ({ lines, board, focusHeadingIndex, reportNotice } :
   );
 }
 
+/// Scroll only the explanation viewport, and only enough to show the requested line.
+/// The positioned text area is the offset parent of each line, so offsets and scrollTop
+/// use the same coordinates.  If a wrapped line is taller than the viewport, show its start.
+function ensureExplanationLineVisible (element: HTMLPreElement, line: HTMLElement): void {
+  const lineTop = line.offsetTop;
+  const lineBottom = lineTop + line.offsetHeight;
+  const viewTop = element.scrollTop;
+  const viewBottom = viewTop + element.clientHeight;
+  if (lineTop < viewTop || line.offsetHeight > element.clientHeight) {
+    element.scrollTop = lineTop;
+  } else if (lineBottom > viewBottom) {
+    element.scrollTop = lineBottom - element.clientHeight;
+  }
+}
+
+/// Report whether there is scrollable space above or below the viewport, including padding.
 function measureExplanationScroll (element: HTMLPreElement): { above: boolean; below: boolean } {
   return {
     above: element.scrollTop > 1,
