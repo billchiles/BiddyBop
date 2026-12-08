@@ -63,15 +63,6 @@ export interface CurrentContextRules {
   telemetryLines: string[];
 }
 
-/// Public interpretation of an actual call; categories are usable only when declarations agree.
-export type CallPublicMeaning =
-  // Reviewed public declarations establish a consistent meaning.
-  | { status: 'known'; categories: CallCategory[] }
-  // No reviewed declaration establishes a meaning; this is not a nonforcing interpretation.
-  | { status: 'unknown'; categories: [] }
-  // Public declarations conflict; private hand qualification cannot resolve the conflict.
-  | { status: 'ambiguous'; categories: [] };
-
 /// Student-call assessment adds the actual submitted call and the rules whose qualifying
 /// candidate calls match it. No single 'best bid' is imposed on the student.
 export interface BidEvalResult extends CurrentContextRules {
@@ -81,6 +72,17 @@ export interface BidEvalResult extends CurrentContextRules {
   // An outstanding obligation of responder's partnership is checked for an unsupported rebid Pass.
   responderPassForce?: UnmodeledContinuationForce | null;
 }
+
+/// Explain an outstanding force at an unmodeled turn or the end of a practice exercise.
+/// This does not recommend a concrete continuation or change call eligibility. A reviewed
+/// public meaning establishes the obligation even if the actual bidder did not qualify.
+export type UnmodeledContinuationForce = {
+  kind: 'gameForce' | 'oneRoundForce';
+  // Modeled stage in which the outstanding forcing call was made.
+  lastStage: BidStage;
+  // The seat making the forcing call; the obligation belongs to this partnership.
+  forcingSeat: Seat;
+};
 
 /// Diagnostic outcome of one rule after agreement and auction-context filtering.
 /// Each rule can refine into multiple concrete candidate calls, not all of which qualify.
@@ -324,24 +326,15 @@ export function getApplicableCandidateCalls (result: CurrentContextRules): Candi
 //// Historical forcing obligations
 ///
 
-/// Explain an outstanding force at an unmodeled turn or the end of a practice exercise.
-/// This does not recommend a concrete continuation or change call eligibility. A reviewed
-/// public meaning establishes the obligation even if the actual bidder did not qualify.
-export type UnmodeledContinuationForce = {
-  kind: 'gameForce' | 'oneRoundForce';
-  // Modeled stage in which the outstanding forcing call was made.
-  lastStage: BidStage;
-  // The seat making the forcing call; the obligation belongs to this partnership.
-  forcingSeat: Seat;
-};
+/// Public interpretation of an actual call; categories are usable only when declarations agree.
+export type CallPublicMeaning =
+  // Reviewed public declarations establish a consistent meaning.
+  | { status: 'known'; categories: CallCategory[] }
+  // No reviewed declaration establishes a meaning; this is not a nonforcing interpretation.
+  | { status: 'unknown'; categories: [] }
+  // Public declarations conflict; private hand qualification cannot resolve the conflict.
+  | { status: 'ambiguous'; categories: [] };
 
-/// Completed auctions can leave a publicly established force unanswered.
-/// Competition may require judgment; this information never grades or blocks
-/// a legal competitive Pass, Double, or bid.
-export type UnfulfilledAuctionForce =
-  // With intervening competition, report historical commitment rather than a required action.
-  | { kind: 'gameForce'; interveningCompetition: boolean }
-  | { kind: 'oneRoundForce'; interveningCompetition: false };
 
 /// One-round forces require partner's next response (possibly after an opponent Pass).
 /// Game forces can persist through further partnership bids, until game is placed.
@@ -349,8 +342,9 @@ export type UnfulfilledAuctionForce =
 /// obligation survives unchanged. Auction-end feedback can separately review
 /// an earlier public game force without prescribing a competitive call.
 export function getUnmodeledContinuationForce (dealer: Seat, auction: Call[],
-                                              system: BiddingSystem,
-                                              includeOpposingCompetition = false): UnmodeledContinuationForce | null {
+                                               system: BiddingSystem,
+                                               includeOpposingCompetition = false) :    
+      UnmodeledContinuationForce | null {
   if (auction.length === 0 || auctionIsComplete(auction)) return null;
   const lastIndex = auction.length - 1;
   let oneRound: UnmodeledContinuationForce | null = null;
@@ -396,7 +390,10 @@ export function getUnmodeledContinuationForce (dealer: Seat, auction: Call[],
     }
   }
   return oneRound;
-
+  // getHistoricalMeaning interprets a historical call using the public auction immediately
+  // preceding it.  Cache both its context and meaning because checking outstanding forcing
+  // obligations and subsequent game placement may examine the same call repeatedly.  The cache is
+  // shared throughout this traversal of the auction.
   function getHistoricalMeaning (index: number): { context: AuctionEvalContext; meaning: CallPublicMeaning } {
     const cached = meanings.get(index);
     if (cached !== undefined) return cached;
@@ -405,13 +402,22 @@ export function getUnmodeledContinuationForce (dealer: Seat, auction: Call[],
     meanings.set(index, info);
     return info;
   }
-}
+} //getUnmodeledContinuationForce()
 
 /// Keep the existing game-force predicate available to callers and regression tests.
 export function getUnfulfilledGameForceAtAuctionEnd (dealer: Seat, auction: Call[],
                                                       system: BiddingSystem): boolean {
   return getUnfulfilledForceAtAuctionEnd(dealer, auction, system)?.kind === 'gameForce';
 }
+
+/// Completed auctions can leave a publicly established force unanswered.
+/// Competition may require judgment; this information never grades or blocks
+/// a legal competitive Pass, Double, or bid.
+export type UnfulfilledAuctionForce =
+  // With intervening competition, report historical commitment rather than a required action.
+  | { kind: 'gameForce'; interveningCompetition: boolean }
+  | { kind: 'oneRoundForce'; interveningCompetition: false };
+
 
 /// Review only publicly established forcing commitments when the legal auction is over.
 /// Do not infer a required bid after interference or treat a doubled competing
