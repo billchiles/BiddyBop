@@ -1,6 +1,6 @@
-/// Bidding-rule selection, student-call feedback, and next-turn interaction status.
+/// Bidding-rule selection, user-call feedback, and next-turn interaction status.
 /// Rule evaluation is shared by the feedback and status operations; neither mutates the auction.
-
+///
 import { type AdvancerCallContext, type AuctionContext, type BidRule, type Call,
          type HandConstraint, type PointRange, type TotalPointsRange, type SuitLengthConstraint,
          type BiddingSystem, type HandShapeConstraint, type AuctionEvalContext, type RuleEvalContext,
@@ -24,7 +24,7 @@ import { OvercallRules } from './overcalling-rules';
 import { AdvanceRules } from './advancing-rules';
 import { hasBasicSuitStopper } from './common-rule-helpers';
 
-
+///
 //// Bidding Input
 ///
 
@@ -107,21 +107,6 @@ export interface CandidateCallMatch {
 }
 
 
-/// Collect the actual legal calls that qualified in a rule-selection result. Scope boundaries
-/// are intentionally excluded because they describe judgment limits rather than recommend calls.
-export function getApplicableCandidateCalls (result: CurrentContextRules): CandidateCallMatch[] {
-  const candidates: CandidateCallMatch[] = [];
-  for (const ruleResult of result.ruleDiagnostics) {
-    for (const candidate of ruleResult.candidates) {
-      if (candidate.ruleApplies) {
-        candidates.push(candidate);
-      }
-    }
-  }
-  return candidates;
-}
-
-
 /// Select and assess bidding rules for the next physical turn, without a student call.
 /// "Current context" is the full auction, the hand of the next bidder, and the agreements.
 ///
@@ -137,9 +122,54 @@ export function getApplicableCandidateCalls (result: CurrentContextRules): Candi
 ///   7. Present results in descending priority.rank (a meaningful bidding preference),
 ///      without dropping lower-ranked bids or preferring any equal-ranked alternative.
 ///
-/// Returns applicableRules and ruleDiagnostics plus a human-readable trace. Neither auction
-/// nor UI state changes. evaluateUserCall uses the same selection to assess student input;
-/// getBiddingTurnStatus uses it to identify supported calls, boundaries, and missing treatments.
+
+/// evaluateUserCall judges one submitted call against the rules selected for the next bidder's
+/// actual context.  Match the call against qualifying candidate calls (not merely a rule's declared
+/// calls), retain alternative qualified bids and all diagnostics, and report why a call did not
+/// match.  Uses getRulesForCurrentContext, so student feedback and turn-status checks apply the
+/// same agreement, auction-context, hand, and suppression decisions.
+///
+export function evaluateUserCall (inputCall: Call, board: Board, auction: Call[],
+                                  system: BiddingSystem): BidEvalResult {
+  const currentRules = getRulesForCurrentContext(board, auction, system);
+  const matchingRulesForUserCall: BidRule[] = [];
+  for (const ruleResult of currentRules.ruleDiagnostics) {
+    if (ruleResult.candidates.some((candidate) =>
+        candidate.ruleApplies && candidate.call === inputCall)) {
+      matchingRulesForUserCall.push(ruleResult.rule);
+    }
+  }
+  const boundary = currentRules.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
+  const telemetryLines = [
+    `evaluateUserCall: ${inputCall}; stage=${getNextBiddingRuleStage(board.dealer, auction, system)}.`,
+    ...currentRules.telemetryLines,
+    matchingRulesForUserCall.length === 0
+      ? boundary === undefined
+        ? `User call ${inputCall} did not satisfy any currently applicable rule.`
+        : `Scope boundary ${boundary.id} applies; ${inputCall} is not judged by a candidate rule.`
+      : `User call ${inputCall} satisfied ${matchingRulesForUserCall.length} rule(s).`,
+  ];
+  const outstandingForce = inputCall === 'Pass' && matchingRulesForUserCall.length === 0 &&
+    getNextBiddingRuleStage(board.dealer, auction, system) === 'responderRebid'
+      ? getUnmodeledContinuationForce(board.dealer, auction, system) : null;
+  // An opponent's outstanding force must not be attributed to responder.
+  const seat = getNextSeat(board.dealer, auction);
+  const responderPassForce = outstandingForce !== null &&
+    (outstandingForce.forcingSeat === seat || getPartnerSeat(outstandingForce.forcingSeat) === seat)
+      ? outstandingForce : null;
+  return {
+    ...currentRules,
+    normalizedCall: inputCall,
+    userCallMatchingRules: matchingRulesForUserCall,
+    responderPassForce,
+    telemetryLines,
+  };
+} //evaluateUserCall()
+
+/// getRulesForCurrentContext returns applicableRules and ruleDiagnostics plus a human-readable
+/// telemetry.  Neither auction nor UI state changes.  evaluateUserCall uses the same selection to
+/// assess student input; getBiddingTurnStatus uses it to identify supported calls, boundaries, and
+/// missing treatments.
 export function getRulesForCurrentContext (board: Board, auction: Call[],
                                            system: BiddingSystem): CurrentContextRules {
   const context = makeRuleEvalContext(board, auction, system);
@@ -233,52 +263,11 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
   }
   telemetryLines.push(`Applicable rule count: ${applicableRules.length}.`);
   return { applicableRules, ruleDiagnostics, telemetryLines };
-}
+} // getRulesForCurrentContext()
 
-/// Judge one submitted call against the rules selected for the next bidder's actual context.
-/// Match the call against qualifying candidate calls (not merely a rule's declared calls),
-/// retain alternative qualified bids and all diagnostics, and report why a call did not match.
-/// Uses getRulesForCurrentContext, so student feedback and turn-status checks apply the same
-/// agreement, auction-context, hand, and suppression decisions.
-export function evaluateUserCall (inputCall: Call, board: Board, auction: Call[],
-                                  system: BiddingSystem): BidEvalResult {
-  const currentRules = getRulesForCurrentContext(board, auction, system);
-  const matchingRulesForUserCall: BidRule[] = [];
-  for (const ruleResult of currentRules.ruleDiagnostics) {
-    if (ruleResult.candidates.some((candidate) =>
-        candidate.ruleApplies && candidate.call === inputCall)) {
-      matchingRulesForUserCall.push(ruleResult.rule);
-    }
-  }
-  const boundary = currentRules.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
-  const telemetryLines = [
-    `evaluateUserCall: ${inputCall}; stage=${getNextBiddingRuleStage(board.dealer, auction, system)}.`,
-    ...currentRules.telemetryLines,
-    matchingRulesForUserCall.length === 0
-      ? boundary === undefined
-        ? `User call ${inputCall} did not satisfy any currently applicable rule.`
-        : `Scope boundary ${boundary.id} applies; ${inputCall} is not judged by a candidate rule.`
-      : `User call ${inputCall} satisfied ${matchingRulesForUserCall.length} rule(s).`,
-  ];
-  const outstandingForce = inputCall === 'Pass' && matchingRulesForUserCall.length === 0 &&
-    getNextBiddingRuleStage(board.dealer, auction, system) === 'responderRebid'
-      ? getUnmodeledContinuationForce(board.dealer, auction, system) : null;
-  // An opponent's outstanding force must not be attributed to responder.
-  const seat = getNextSeat(board.dealer, auction);
-  const responderPassForce = outstandingForce !== null &&
-    (outstandingForce.forcingSeat === seat || getPartnerSeat(outstandingForce.forcingSeat) === seat)
-      ? outstandingForce : null;
-  return {
-    ...currentRules,
-    normalizedCall: inputCall,
-    userCallMatchingRules: matchingRulesForUserCall,
-    responderPassForce,
-    telemetryLines,
-  };
-}
-
-
+///
 //// Next bidding-turn status
+///
 
 /// What feedback the trainer can give for the next physical bidding turn. This status never
 /// controls auction entry: every mechanically legal call is allowed in New Deal, even when
@@ -315,8 +304,25 @@ export function getBiddingTurnStatus (board: Board, auction: Call[],
     ({ rule }) => rule.kind !== 'scopeBoundary') };
 }
 
+/// getApplicableCandidateCalls collects the actual legal calls that qualified in a rule-selection
+/// result.  Scope boundaries are intentionally excluded because they describe judgment limits
+/// rather than recommend calls.  explanations.ts calls this many places.
+///
+export function getApplicableCandidateCalls (result: CurrentContextRules): CandidateCallMatch[] {
+  const candidates: CandidateCallMatch[] = [];
+  for (const ruleResult of result.ruleDiagnostics) {
+    for (const candidate of ruleResult.candidates) {
+      if (candidate.ruleApplies) {
+        candidates.push(candidate);
+      }
+    }
+  }
+  return candidates;
+}
 
+///
 //// Historical forcing obligations
+///
 
 /// Explain an outstanding force at an unmodeled turn or the end of a practice exercise.
 /// This does not recommend a concrete continuation or change call eligibility. A reviewed
@@ -481,7 +487,10 @@ function placesUnsupportedNaturalGame (call: Call, index: number, dealer: Seat, 
   });
 }
 
+///
 //// Evaluation context and stage rule selection
+///
+
 /// makeRuleEvalContext derives rule inputs from the board and auction.  The caller supplies the
 /// board and authoritative full auction; model code derives the acting seat, hand, and stage.
 /// More specific auction facts are queried from auction.ts only by rules/evaluator code that needs
@@ -528,7 +537,9 @@ export function getRulesForStage (stage: BidStage | null): BidRule[] {
   }
 }
 
+///
 //// Public call meaning
+///
 
 /// Interpret an actual call from the public context immediately preceding it. Do not evaluate
 /// private hand requirements, candidate preferences, suppressors or evidence. A rule containing
@@ -581,7 +592,10 @@ function combinePublicCallCategories (meanings: CallCategory[][]): CallPublicMea
   return { status: 'known', categories };
 }
 
+///
 //// Individual rule and candidate evaluation
+///
+
 /// evaluateRules filters the already-selected stage rules by auction context and evaluates the rule
 /// against the hand.
 ///
@@ -755,7 +769,10 @@ function getSandwichResponderOpponentSuits (context: AuctionEvalContext, system:
   return suits;
 }
 
+///
 //// Agreement filtering
+///
+
 /// Returns the rules enabled by the current bidding agreements.  Rules without an agreement are
 /// always enabled.  The bidding evaluator should receive this active rule set rather than decide
 /// between agreement variants while evaluating a hand.
@@ -766,8 +783,10 @@ export function getActiveBiddingRules (rules: BidRule[], system: BiddingSystem):
     system[rule.agreement.setting] === rule.agreement.value);
 }
 
-
+///
 //// Individual candidate qualification
+///
+
 /// evaluateCandidateCall evaluates one concrete call from one already auction-matched rule.  If
 /// there is no appliesWhen, the call has no additional hand constraint.
 ///
@@ -815,8 +834,10 @@ function evaluateCandidateCall (rule: BidRule, call: Call, context: RuleEvalCont
            callEvidence: evidence };
 }
 
-
+///
 //// Cross-rule suppression -- Pass and scope boundaries
+///
+
 /// A stage-specific Pass fallback must not compete with an already evaluated constructive call.
 /// This avoids duplicating the suit, support, and convention requirements in each Pass rule.
 function maybeSuppressPassWithoutOtherAction (ruleDiagnostics: RuleEvalResult[],
@@ -883,7 +904,10 @@ function maybeSuppressScopeBoundaryWhenBidApplies (ruleDiagnostics: RuleEvalResu
   return ruleDiagnostics;
 }
 
+///
 //// Cross-rule suppression -- Opening and 1NT response choices
+///
+
 /// maybeSuppressConvenientMinor takes all applicable rules for current auction and responder's hand
 /// and removes a declarative qualifying convenient-minor opening when an already-evaluated natural
 /// 1NT or 2NT opening applies.  We can't cause this mutual exclusion declaratively only, while some
@@ -1535,7 +1559,10 @@ function testHandShape (shape: HandShapeConstraint, call: Call,
   return { pass, telemetryLines, checks };
 } //testHandShape()
 
+///
 //// Hand constraints -- Partner support
+///
+
 /// testSupportLength compares the bidder's holding in partner's relevant naturally bid suit with
 /// the declared range.  While responding this is opener's suit; on opener's rebid it is responder's
 /// suit.  supportLength does not choose how total points are valued.
@@ -1589,8 +1616,9 @@ function getSupportSuitForStage (context: AuctionEvalContext, system: BiddingSys
 //// Auction context matching -- interpreting rule declarations against the actual auction
 ///
 
-/// auctionContextRuleMatches decides only whether a rule belongs to the current auction; hand qualification and call refinement are separate responsibilities.
-/// Exact auction declarations stay literal, while opener/responder fields provide explicit semantic constraints.
+/// auctionContextRuleMatches decides only whether a rule belongs to the current auction; hand
+/// qualification and call refinement are separate responsibilities.  Exact auction declarations
+/// stay literal, while opener/responder fields provide explicit semantic constraints.
 ///
 function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
                                evalContext: AuctionEvalContext,

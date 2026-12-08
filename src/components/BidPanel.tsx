@@ -838,9 +838,11 @@ function ExplanationPanel ({ lines, focusHeadingIndex, scrollRequest, reportNoti
   );
 }
 
-/// Scroll only the explanation viewport, and only enough to show the requested line.
-/// The positioned text area is the offset parent of each line, so offsets and scrollTop
-/// use the same coordinates.  If a wrapped line is taller than the viewport, show its start.
+/// ensureExplanationLineVisible scrolls only the explanation viewport, and only enough to show the
+/// requested line.  The positioned text area is the offset parent of each line, so offsets and
+/// scrollTop use the same coordinates.  If a wrapped line is taller than the viewport, show its
+/// start.
+///
 function ensureExplanationLineVisible (element: HTMLPreElement, line: HTMLElement): void {
   const lineTop = line.offsetTop;
   const lineBottom = lineTop + line.offsetHeight;
@@ -853,7 +855,9 @@ function ensureExplanationLineVisible (element: HTMLPreElement, line: HTMLElemen
   }
 }
 
-/// Report whether there is scrollable space above or below the viewport, including padding.
+/// measureExplanationScroll returns whether there is scrollable space above or below the viewport,
+/// including padding.
+///
 function measureExplanationScroll (element: HTMLPreElement): { above: boolean; below: boolean } {
   return {
     above: element.scrollTop > 1,
