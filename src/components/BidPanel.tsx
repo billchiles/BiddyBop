@@ -13,17 +13,9 @@ import { getBidExplanationLines, getRecordedCallExplanationLines, getRuleExplana
 
 const MAX_EXPLANATION_LINES = 1200;
 
-/// Identifies the practice selection that produced the current board.  Capture it when
-/// loading the deal so later changes to the practice controls do not misidentify that board
-/// in the explanation or Report.  The position and count refer to deals compatible with
-/// the bidding agreements at selection time, not permanent IDs for individual deals.
-export interface PracticeDealIdentification {
-  bucketId: RuleTestDealBucketId; // ID of the selected practice bucket.
-  bucketLabel: string; // Human-readable name of that bucket.
-  dealNumber: number; // One-based position among the compatible deals in the bucket.
-  dealCount: number; // Number of compatible deals when this deal was selected.
-}
-
+///
+//// main entry BidPanel()
+///
 
 /// BidPanel evaluates the student's call for each seat.  In a selected practice lesson,
 /// the preset call becomes the next physical auction call even when the student chose
@@ -36,6 +28,17 @@ export interface BidPanelProps {
   testDeal?: RuleTestDeal;
   practiceDealIdentification?: PracticeDealIdentification;
   children?: ReactNode;
+}
+
+/// Identifies the practice selection that produced the current board.  Capture it when
+/// loading the deal so later changes to the practice controls do not misidentify that board
+/// in the explanation or Report.  The position and count refer to deals compatible with
+/// the bidding agreements at selection time, not permanent IDs for individual deals.
+export interface PracticeDealIdentification {
+  bucketId: RuleTestDealBucketId; // ID of the selected practice bucket.
+  bucketLabel: string; // Human-readable name of that bucket.
+  dealNumber: number; // One-based position among the compatible deals in the bucket.
+  dealCount: number; // Number of compatible deals when this deal was selected.
 }
 
 /// BidPanel is the main entry point and renders <BidPanel> elements.
@@ -293,6 +296,10 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
   );
 } //BidPanel()
 
+///
+//// BidPanel() helpers
+///
+
 /// getInitialExplanationLines starts each deal with an empty transcript.  Preset practice calls
 /// and their coaching notes become visible only after the student enters that physical turn.
 ///
@@ -333,8 +340,9 @@ function getPracticeGuidanceLines (dealer: Seat, previous: Call[], current: Call
   return notes;
 } // getPracticeGuidanceLines()
 
-/// Explanation is scoped to the current deal (reset on redeal). A simple line cap prevents
-/// long auctions or repeated invalid entries from growing an unbounded browser transcript.
+/// appendExplanation adds added to current, truncating the beginning of current as needed if
+/// the length exceeds the max.
+///
 function appendExplanation (current: string[], added: string[]): string[] {
   const updated = [...current, ...added];
   if (updated.length <= MAX_EXPLANATION_LINES) return updated;
@@ -342,54 +350,42 @@ function appendExplanation (current: string[], added: string[]): string[] {
     ...updated.slice(-(MAX_EXPLANATION_LINES - 1))];
 }
 
-/// Label technical rule references in the visible transcript and copied Report.
-/// Rule IDs contain a hyphen; leave other bracketed text unchanged.
+/// labelExplanationRuleIds labels rule ID references in the line, used when updating the
+/// explanation panel and emitting the Report.  Rule IDs contain a hyphen; leave other bracketed
+/// text unchanged.
+///
 function labelExplanationRuleIds(line: string): string {
+  // match literal square bracket (\[), then group everything matched ('('), then match a letter,
+  // then any number of letters/slashes/hyphens/underscores/periods, then a literal hyphen, then any
+  // number of those same previous chars, all that in group #1 (')'), and replace everything matched
+  // (g) insensitively (i), with RuleID: $1, where $1 is the value of the group match #1.
   return line.replace(/\[([a-z][a-z0-9/._-]*-[a-z0-9/._-]*)\]/gi, '[RuleID: $1]');
 }
 
-/// buildReportText builds the report text for copying to the clipboard, including the deal, bidding
-/// agreements, auction, any practice deal identification, and explanations.  Include telemetry when
-/// requested.
+/// getNextBidLabel returns the next seat that should bid given the auction state.
 ///
-function buildReportText (board: Board, auction: Call[], explanationLines: string[],
-                          biddingSystem: BiddingSystem, testDeal: RuleTestDeal | undefined,
-                          identification: PracticeDealIdentification | undefined,
-                          telemetryLines: string[] | null): string {
-  const stage = getNextBiddingRuleStage(board.dealer, auction, biddingSystem);
-  return [
-    'Bridge Bidding Trainer — Report',
-    `Mode: ${testDeal === undefined ? 'New Deal' : 'Practice Deal'}`,
-    ...(testDeal === undefined ? [] : [
-      `Practice deal: ${testDeal.description}`,
-      ...(identification === undefined ? [] : [
-        `Practice selection: ${formatPracticeSelection(identification)}`,
-        `To replay: Select ${identification.bucketLabel} [${identification.bucketId}] and click ` +
-        `Test Deal ${identification.dealNumber} times (${identification.dealNumber} of ` +
-        `${identification.dealCount}), using the same bidding agreements.`,
-      ]),
-      `Recorded practice auction: ${testDeal.practiceAuction.join(' ')}`,
-    ]),
-    `Bidding agreements: ${JSON.stringify(biddingSystem)}`,
-    `Dealer: ${board.dealer}`,
-    `North: ${formatHand(board.deal.N)}`,
-    `East: ${formatHand(board.deal.E)}`,
-    `South: ${formatHand(board.deal.S)}`,
-    `West: ${formatHand(board.deal.W)}`,
-    `Auction: ${auction.length === 0 ? '(empty)' : auction.join(' ')}`,
-    `Next seat: ${getSeatLabel(getNextSeat(board.dealer, auction))}`,
-    `Stage: ${stage}`,
-    '',
-    'Explanation:',
-    ...explanationLines,
-    '',
-    ...(telemetryLines === null ? [] : [
-      'Telemetry (latest retained lines):',
-      ...telemetryLines,
-    ]),
-  ].join('\n');
-} //buildReportText()
+function getNextBidLabel (dealer: Seat, auction: Call[], auctionComplete: boolean): string {
+  if (auctionComplete) {
+    return 'Auction complete';
+  }
+  return `${getSeatLabel(getNextSeat(dealer, auction))}:`;
+}
 
+function getSeatLabel (seat: Seat): string {
+  switch (seat) {
+    case 'N':
+      return 'North';
+    case 'E':
+      return 'East';
+    case 'S':
+      return 'South';
+    case 'W':
+      return 'West';
+  }
+}
+
+/// getHelpText returns help string for Help button dialog.
+///
 function getHelpText (): ReactNode {
   return (
     <> {/* react fragment to bundle <p> elts, using <div> might have styling/reaction issues */}
@@ -465,37 +461,97 @@ function getHelpText (): ReactNode {
   );
 } getHelpText()
 
-/// Use the captured selection for both the explanation heading and the Report.
-function formatPracticeSelection(identification: PracticeDealIdentification): string {
+///
+//// Building the Report text
+///
+
+/// buildReportText builds the report text for copying to the clipboard, including the deal, bidding
+/// agreements, auction, any practice deal identification, and explanations.  Include telemetry when
+/// requested.
+///
+function buildReportText (board: Board, auction: Call[], explanationLines: string[],
+                          biddingSystem: BiddingSystem, testDeal: RuleTestDeal | undefined,
+                          identification: PracticeDealIdentification | undefined,
+                          telemetryLines: string[] | null): string {
+  const stage = getNextBiddingRuleStage(board.dealer, auction, biddingSystem);
+  return [
+    'Bridge Bidding Trainer — Report',
+    `Mode: ${testDeal === undefined ? 'New Deal' : 'Practice Deal'}`,
+    ...(testDeal === undefined ? [] : [
+      `Practice deal: ${testDeal.description}`,
+      ...(identification === undefined ? [] : [
+        `Practice selection: ${formatPracticeSelection(identification)}`,
+        `To replay: Select ${identification.bucketLabel} [${identification.bucketId}] and click ` +
+        `Test Deal ${identification.dealNumber} times (${identification.dealNumber} of ` +
+        `${identification.dealCount}), using the same bidding agreements.`,
+      ]),
+      `Recorded practice auction: ${testDeal.practiceAuction.join(' ')}`,
+    ]),
+    `Bidding agreements: ${JSON.stringify(biddingSystem)}`,
+    `Dealer: ${board.dealer}`,
+    `North: ${formatHand(board.deal.N)}`,
+    `East: ${formatHand(board.deal.E)}`,
+    `South: ${formatHand(board.deal.S)}`,
+    `West: ${formatHand(board.deal.W)}`,
+    `Auction: ${auction.length === 0 ? '(empty)' : auction.join(' ')}`,
+    `Next seat: ${getSeatLabel(getNextSeat(board.dealer, auction))}`,
+    `Stage: ${stage}`,
+    '',
+    'Explanation:',
+    ...explanationLines,
+    '',
+    ...(telemetryLines === null ? [] : [
+      'Telemetry (latest retained lines):',
+      ...telemetryLines,
+    ]),
+  ].join('\n');
+} //buildReportText()
+
+/// formatPracticeSelection makes a header for the practice selection used in the explanation paenl
+/// and Report.
+///
+function formatPracticeSelection (identification: PracticeDealIdentification): string {
   return `${identification.bucketLabel} [${identification.bucketId}], ` +
     `deal ${identification.dealNumber} of ${identification.dealCount}`;
 }
 
-function formatHand(hand: Hand): string {
+/// formatHand iterates suits by rank, gathers all the ranks of each suit, and lists the ranks
+/// separated by commas, then separates each sit by semicolon.  Yes the elegant functional style is
+/// O(N^2), but we're talking 4x13 magnitude (not counting joins).
+///
+function formatHand (hand: Hand): string {
   return SUITS.map((suit) => {
     const ranks = hand.cards.filter((card) => card.suit === suit).map((card) => card.rank);
     return `${suit}: ${ranks.length === 0 ? '-' : ranks.join(',')}`;
   }).join('; ');
 }
 
-/// Show useful scope guidance before the next call, without treating it as auction completion.
-/// Only a completed real auction or recorded practice sequence disables the bidding controls.
-function getNextTurnGuidance(seat: Seat, status: BiddingTurnStatus, practiceComplete: boolean,
-                             outstandingForce: UnmodeledContinuationForce | null,
-                             practiceStep: { recordedCall: Call; followingSeat: Seat | null;
+///
+//// Next Turn Guidance
+///
+
+/// getNextTurnGuidance shows useful scope guidance before the user enters the next call, including
+/// any limitations in bidding guidance, outstanding forcing obligations, or auction or practice
+/// sequence completion.  Do not reveal recommended bids before the user enters a call.
+///
+function getNextTurnGuidance (seat: Seat, status: BiddingTurnStatus, practiceComplete: boolean,
+                              outstandingForce: UnmodeledContinuationForce | null,
+                              practiceStep: {recordedCall: Call; followingSeat: Seat | null;
                                              followingStage: BidStage | null } | null,
-                             unfulfilledAuctionForce: UnfulfilledAuctionForce | null): string[] {
+                              unfulfilledAuctionForce: UnfulfilledAuctionForce | null): string[] {
   const lines: string[] = [];
   if (practiceComplete) {
+    // Announce the end of the practice exercise, possibly distinguishing it from auction complete.
     lines.push('', status.kind === 'auctionComplete'
       ? 'Practice sequence complete. The bridge auction is also complete. ' +
         'Select New Deal or Test Deal to continue.'
       : 'Practice sequence complete. This is not necessarily the end of the ' +
         'real bridge auction. Select New Deal or Test Deal to continue.');
-  }
-  if (!practiceComplete) {
-    if (practiceStep !== null && status.kind !== 'supported' &&
-        status.kind !== 'auctionComplete') {
+  } else {
+    if (practiceStep !== null && status.kind !== 'supported' && status.kind !== 'auctionComplete') {
+      // Some practice auctions include intermediate calls for which we have no applicable bidding
+      // guidance (for example, pass).  Reveal the preset call at these turns so the student can
+      // continue the exercise.
       const next = practiceStep.followingSeat === null
         ? 'finish this practice exercise'
         : `continue to ${getSeatLabel(practiceStep.followingSeat)}'s ` +
@@ -507,15 +563,21 @@ function getNextTurnGuidance(seat: Seat, status: BiddingTurnStatus, practiceComp
         `Enter ${practiceStep.recordedCall} to ${next}. If you enter a different legal ` +
         `call, the lesson will still continue with ${practiceStep.recordedCall}.`);
       if (status.kind === 'scopeBoundary') {
+        // If a rule explicitly identifies why this call is beyond our bidding guidance, include
+        // that rule's explanation.
         lines.push('Why this turn is not evaluated:');
         lines.push(...getRuleExplanationLines(status.rule));
       }
     } else {
+      // Provide guidance based on auction completion and app's ability to evaluate the next
+      // bidder's call.
       switch (status.kind) {
       case 'auctionComplete':
         lines.push('', 'Bridge auction complete. Select New Deal or Test Deal to continue.');
         break;
       case 'scopeBoundary':
+        // Explain why this particular bidding decision requires more judgment than the app can
+        // reliably provide.
         lines.push('', `------------ ${getSeatLabel(seat)} to call — ` +
           `${getStageLabel(status.stage)} ------------`,
           `The app cannot reliably evaluate ${getSeatLabel(seat)}'s decision in ` +
@@ -524,6 +586,8 @@ function getNextTurnGuidance(seat: Seat, status: BiddingTurnStatus, practiceComp
         lines.push('This does not recommend Pass or any other particular call.');
         break;
       case 'noApplicableRule':
+        // Distinguish having no qualifying bid for this hand from having no bidding treatments for
+        // this auction context.
         lines.push('', `------------ ${getSeatLabel(seat)} to call — ` +
           `${getStageLabel(status.stage)} ------------`,
           status.hasAuctionTreatment
@@ -534,16 +598,20 @@ function getNextTurnGuidance(seat: Seat, status: BiddingTurnStatus, practiceComp
               'but it also does not mean Pass is wrong.');
         break;
       case 'noModeledStage':
+        // bidding turn is outside app's supported stages, but later turns may still have
+        // applicable bidding rules.
         lines.push('', `------------ ${getSeatLabel(seat)} to call — no bidding guidance for this turn ------------`,
           `The app does not evaluate ${getSeatLabel(seat)}'s call at this point. ` +
           'Later turns may have bidding guidance.');
         break;
       case 'supported':
-        break;
+        break; // Withhold bidding guidance until the student enters a call.
       }
     }
   }
   if (unfulfilledAuctionForce?.kind === 'gameForce') {
+    // Explain an unfulfilled game-forcing commitment at auction completion, allowing for judgment
+    // when the opponents intervened.
     lines.push(unfulfilledAuctionForce.interveningCompetition
       ? 'An earlier game-forcing bid established a partnership commitment before ' +
         'the opponents competed. The auction ended in an undoubled partscore ' +
@@ -554,22 +622,26 @@ function getNextTurnGuidance(seat: Seat, status: BiddingTurnStatus, practiceComp
         'committed the partnership to reach game. The final Passes ended the ' +
         'auction legally but did not honor that bidding agreement.');
   } else if (unfulfilledAuctionForce?.kind === 'oneRoundForce') {
+    // Explain that partner Passed a forcing bid, legally ending the auction but failing to honor
+    // the forcing agreement.
     lines.push('An earlier forcing bid required partner to act for one round, ' +
       'but partner Passed and the auction ended. The Pass was legal, but it ' +
       'did not fulfill the partnership\'s one-round forcing agreement.');
   }
-  // Completion ends the *lesson*, not a force made by either partnership.
-  // A preview can be on an opponent's turn, so attribute the obligation explicitly.
+  // Explain any remaining forcing obligation when bidding guidance is unavailable or the practice
+  // exercise ends, identifying which partnership is obligated to continue bidding.
   if (outstandingForce !== null) {
     lines.push(...getOutstandingForceGuidance(outstandingForce, seat));
   }
   return lines;
 }
 
-/// A legal call outside modeled rule feedback is recorded, not graded as wrong.  Pass may
-/// be expected when the other partnership is describing its hands, but we do not infer that
-/// it is the best call merely because the trainer has no applicable rule.
-function getStageLabel(stage: BidStage | null): string {
+/// getStageLabel returns the user-facing name of the BidStage element.  This is a bit silly, and
+/// there's no reason BidStage elements can't just be the right string tokens.  Long ago I should
+/// have caught this, but now the BidStage tokens are used in many hundreds of rules and would take
+/// a lot of work to clean up. 
+///
+function getStageLabel (stage: BidStage | null): string {
   switch (stage) {
     case null:
       return 'no bidding guidance';
@@ -598,26 +670,11 @@ function getStageLabel(stage: BidStage | null): string {
   }
 }
 
-function getSeatLabel(seat: Seat): string {
-  switch (seat) {
-    case 'N':
-      return 'North';
-    case 'E':
-      return 'East';
-    case 'S':
-      return 'South';
-    case 'W':
-      return 'West';
-  }
-}
+///
+//// Auction Grid Layout
+///
 
-function getNextBidLabel(dealer: Seat, auction: Call[], auctionComplete: boolean): string {
-  if (auctionComplete) {
-    return 'Auction complete';
-  }
-  return `${getSeatLabel(getNextSeat(dealer, auction))}:`;
-}
-
+/// AuctionRow is used for laying out the auction in the GUI.
 interface AuctionRow {
   N?: Call;
   E?: Call;
@@ -625,30 +682,7 @@ interface AuctionRow {
   W?: Call;
 }
 
-function buildAuctionRows(auction: Call[], dealer: Seat): AuctionRow[] {
-  const dealerIndex = SEATS.indexOf(dealer);
-  const rows: AuctionRow[] = [];
-
-  for (let index = 0; index < auction.length; index += 1) {
-    const absoluteSlot = dealerIndex + index;
-    const rowIndex = Math.floor(absoluteSlot / SEATS.length);
-    const seat = SEATS[absoluteSlot % SEATS.length];
-    const call = auction[index];
-    if (seat === undefined || call === undefined) {
-      continue;
-    }
-    const row = rows[rowIndex] ?? {};
-    row[seat] = call;
-    rows[rowIndex] = row;
-  }
-
-  if (rows.length === 0) {
-    rows.push({});
-  }
-  return rows;
-}
-
-function AuctionGrid({ rows }: { rows: AuctionRow[] }) {
+function AuctionGrid ({ rows }: { rows: AuctionRow[] }) {
   return (
     <section className="auctionPanel" aria-label="Auction">
       <h3>Auction</h3>
@@ -676,18 +710,59 @@ function AuctionGrid({ rows }: { rows: AuctionRow[] }) {
   );
 }
 
-/// Align the last reviewed call at the top, even if the next seat's preview follows it.
-/// No parallel transcript or call-history indexes are maintained.
-function ExplanationPanel ({ lines, board, focusHeadingIndex, reportNotice }: {
-  lines: string[]; board: Board; focusHeadingIndex: number;
-  reportNotice: { text: string; version: number } | null;
-}) {
+function buildAuctionRows (auction: Call[], dealer: Seat): AuctionRow[] {
+  const dealerIndex = SEATS.indexOf(dealer);
+  const rows: AuctionRow[] = [];
+  // Treat rows as row-major-order layout of a matrix with aboslute indexes calculations
+  // and accounting for dealer offset in the first row
+  for (let index = 0; index < auction.length; index += 1) {
+    const absoluteSlot = dealerIndex + index;
+    const rowIndex = Math.floor(absoluteSlot / SEATS.length); // compute row from absolute index
+    const seat = SEATS[absoluteSlot % SEATS.length]; // compute offset into row
+    const call = auction[index];
+    if (seat === undefined || call === undefined) {
+      continue;
+    }
+    const row = rows[rowIndex] ?? {};
+    row[seat] = call;
+    rows[rowIndex] = row;
+  }
+  // If there are no bids in the auction, store one empty AuctionRow for nicer display.
+  if (rows.length === 0) {
+    rows.push({});
+  }
+  return rows;
+}
+
+///
+//// Explanation Panel
+///
+
+/// ExplanationPanel displays the current deal's explanation history, any guidance for the next
+/// bid, and temporary Report notices in a single scrollable text area.  When a new deal starts
+/// or a call is reviewed, position its heading at the top of the viewport so the student can read
+/// forward, even when next-turn guidance follows it.  Otherwise preserve the student's scroll
+/// position, except when displaying a new Report notice, which takes precedence and scrolls to the
+/// bottom.  Each entry in lines corresponds to one child element in the text area, so
+/// focusHeadingIndex identifies the heading directly without maintaining separate transcript or
+/// auction indexes.
+///
+function ExplanationPanel ({ lines, board, focusHeadingIndex, reportNotice } : 
+                           {lines: string[]; board: Board; focusHeadingIndex: number;
+                            reportNotice: { text: string; version: number } | null;}) {
   const explanationRef = useRef<HTMLPreElement | null>(null);
+  // Remember the deal and heading from the last scroll calculation to distinguish a new bidding
+  // review from other changes to the displayed text.
   const lastHeadingRef = useRef(-1);
   const lastBoardRef = useRef<Board | null>(null);
+  // Indicate whether the student can scroll farther in either direction.
   const [scrollPosition, setScrollPosition] = useState({ above: false, below: false });
+  // BidPanel creates a new lines array on each render.  Use its string contents as an effect
+  // dependency for the useLayoutEffect to avoid recalculating scrolling when the displayed text has
+  // not actually changed.
   const text = lines.join('\n');
-
+  // useLayoutEffect guarantees execution after DOM updates so that we can compute the botton
+  // padding to force the control to scroll vs leave text attached to the bottom of the view area.
   useLayoutEffect(() => {
     const element = explanationRef.current;
     if (element === null) return;
@@ -705,8 +780,9 @@ function ExplanationPanel ({ lines, board, focusHeadingIndex, reportNotice }: {
     lastHeadingRef.current = focusHeadingIndex;
     setScrollPosition(measureExplanationScroll(element));
   }, [board, text, focusHeadingIndex]);
-
-  // Show a newly copied report confirmation at the end of the same explanation panel.
+  // A new Report notice overrides normal heading-based scrolling so the student sees the clipboard
+  // operation's result.  This effect runs after the layout effect above when both run for the same
+  // render.
   useLayoutEffect(() => {
     if (reportNotice === null) return;
     const element = explanationRef.current;
@@ -714,7 +790,9 @@ function ExplanationPanel ({ lines, board, focusHeadingIndex, reportNotice }: {
     element.scrollTop = element.scrollHeight;
     setScrollPosition(measureExplanationScroll(element));
   }, [reportNotice]);
-
+  // Resizing the viewport can change how much text is visible without changing the text or
+  // producing a scroll event.  Observe the text area for the lifetime of this component and update
+  // the scroll indicators when its size changes.
   useEffect(() => {
     const element = explanationRef.current;
     if (element === null) return;
@@ -724,7 +802,9 @@ function ExplanationPanel ({ lines, board, focusHeadingIndex, reportNotice }: {
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-
+  // Render one child element per logical line, preserving the correspondence between the caller's
+  // heading index and the DOM child index.  Keep blank lines visible and update the scroll
+  // indicators during manual scrolling.
   return (
     <section className="resultSummary" aria-label="Explanation and app output">
       <div className="explanationHeader">
@@ -745,8 +825,7 @@ function ExplanationPanel ({ lines, board, focusHeadingIndex, reportNotice }: {
   );
 }
 
-/// The scroll cue remains useful on macOS even when native overlay scrollbars are hidden.
-function measureExplanationScroll(element: HTMLPreElement): { above: boolean; below: boolean } {
+function measureExplanationScroll (element: HTMLPreElement): { above: boolean; below: boolean } {
   return {
     above: element.scrollTop > 1,
     below: element.scrollTop + element.clientHeight < element.scrollHeight - 1,
