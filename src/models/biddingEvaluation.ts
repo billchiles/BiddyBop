@@ -404,12 +404,6 @@ export function getUnmodeledContinuationForce (dealer: Seat, auction: Call[],
   }
 } //getUnmodeledContinuationForce()
 
-/// Keep the existing game-force predicate available to callers and regression tests.
-export function getUnfulfilledGameForceAtAuctionEnd (dealer: Seat, auction: Call[],
-                                                      system: BiddingSystem): boolean {
-  return getUnfulfilledForceAtAuctionEnd(dealer, auction, system)?.kind === 'gameForce';
-}
-
 /// Completed auctions can leave a publicly established force unanswered.
 /// Competition may require judgment; this information never grades or blocks
 /// a legal competitive Pass, Double, or bid.

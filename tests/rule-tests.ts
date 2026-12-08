@@ -7,7 +7,7 @@ import { compareSuitBids, getAdvancerCallKindForOpenerRebid, getNextBiddingRuleS
          getDirectInterference, getPartnerOneNtSuitInterference,
          getRecordedPracticeCorrection, getNextSeat, getSeatAtOffset, isPracticeSequenceComplete, isLegalCall, auctionIsComplete, parseSuitBid, responseJump }
   from '../src/models/auction';
-import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getSandwichOpenerRebidKind, getRulesForCurrentContext, getBiddingTurnStatus, getUnmodeledContinuationForce, getUnfulfilledGameForceAtAuctionEnd,
+import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getSandwichOpenerRebidKind, getRulesForCurrentContext, getBiddingTurnStatus, getUnmodeledContinuationForce,
          getUnfulfilledForceAtAuctionEnd, normalizeCallInput,
          type CandidateCallMatch } from '../src/models/biddingEvaluation';
 import { getHandFacts, makeRuleTestBoard, type Suit, type Board } from '../src/models/cards';
@@ -12853,8 +12853,8 @@ function runEndingAndScopeStatusTests (): number {
       console.error('FAIL natural 3NT after 2/1 natural 2NT should reach game.');
     }
     checks++;
-    if (getUnfulfilledGameForceAtAuctionEnd(board.dealer,
-          [...naturalNt, 'Pass', 'Pass', 'Pass'], system)) {
+    if (getUnfulfilledForceAtAuctionEnd(board.dealer,
+          [...naturalNt, 'Pass', 'Pass', 'Pass'], system)?.kind === 'gameForce') {
       failures++;
       console.error('FAIL natural 3NT completed auction must honor game force.');
     }
@@ -12862,14 +12862,14 @@ function runEndingAndScopeStatusTests (): number {
   {
     const { board, system, deal } = lookup('responder-rebid-after-two-over-one', 2);
     checks++;
-    if (!getUnfulfilledGameForceAtAuctionEnd(board.dealer,
-          [...deal.practiceAuction, 'Pass', 'Pass', 'Pass'], system)) {
+    if (getUnfulfilledForceAtAuctionEnd(board.dealer,
+          [...deal.practiceAuction, 'Pass', 'Pass', 'Pass'], system)?.kind !== 'gameForce') {
       failures++;
       console.error('FAIL game force ended below game must remain visible.');
     }
     checks++;
-    if (getUnfulfilledGameForceAtAuctionEnd(board.dealer,
-          [...deal.practiceAuction, 'Pass', '4S', 'Pass', 'Pass', 'Pass'], system)) {
+    if (getUnfulfilledForceAtAuctionEnd(board.dealer,
+          [...deal.practiceAuction, 'Pass', '4S', 'Pass', 'Pass', 'Pass'], system)?.kind === 'gameForce') {
       failures++;
       console.error('FAIL natural four-spade game must satisfy game force.');
     }
@@ -12878,7 +12878,7 @@ function runEndingAndScopeStatusTests (): number {
     checks++;
     const { board, system } = lookup('major-jacoby-2nt', 1);
     const artificial = ['1S', 'Pass', '2NT', 'Pass', '3NT', 'Pass', 'Pass', 'Pass'] as Call[];
-    if (!getUnfulfilledGameForceAtAuctionEnd(board.dealer, artificial, system)) {
+    if (getUnfulfilledForceAtAuctionEnd(board.dealer, artificial, system)?.kind !== 'gameForce') {
       failures++;
       console.error('FAIL artificial Jacoby 3NT must not satisfy game force.');
     }
@@ -12916,8 +12916,7 @@ function runEndingAndScopeStatusTests (): number {
     const competed: Call[] = [...starting, '2H', 'Pass', 'Pass', 'Pass'];
     checks++;
     const warning = getUnfulfilledForceAtAuctionEnd(board.dealer, competed, system);
-    if (warning?.kind !== 'gameForce' || !warning.interveningCompetition ||
-        !getUnfulfilledGameForceAtAuctionEnd(board.dealer, competed, system)) {
+    if (warning?.kind !== 'gameForce' || !warning.interveningCompetition) {
       failures++;
       console.error('FAIL historical 2/1 force lost after opposing 2H.');
     }
@@ -12967,8 +12966,7 @@ function runEndingAndScopeStatusTests (): number {
       checks++;
       const ended: Call[] = ['1D', 'Double', '2NT', 'Pass', 'Pass', 'Pass'];
       const warning = getUnfulfilledForceAtAuctionEnd(board.dealer, ended, defaultBiddingSystem);
-      if (warning?.kind !== 'oneRoundForce' || warning.interveningCompetition ||
-          getUnfulfilledGameForceAtAuctionEnd(board.dealer, ended, defaultBiddingSystem)) {
+      if (warning?.kind !== 'oneRoundForce' || warning.interveningCompetition) {
         failures++;
         console.error('FAIL one-round Jordan force was dropped on auction completion.');
       }
