@@ -11856,8 +11856,8 @@ function runNaturalCompetitiveRejectionFeedbackTests (): number {
     const board = makeRuleTestBoard(deal).board;
     const system = { ...defaultBiddingSystem, ...deal.requiredSystem, ...scenario.system };
     const result = evaluateUserCall('Pass', board, scenario.prefix, system);
-    const generated = getResponderForcingPassFailureLines(result);
-    if (result.userCallMatchingRules.length > 0 || result.responderPassForce?.kind !== scenario.kind ||
+    const generated = getResponderForcingPassFailureLines(result, 'responderRebid');
+    if (result.userCallMatchingRules.length > 0 || result.passForce?.kind !== scenario.kind ||
         generated.length === 0 || delivered(deal, scenario.prefix, 'Pass', system, generated).length > 0) {
       failures++; console.error(`FAIL responder force ${scenario.prefix.join(' ')}.`);
     }
@@ -11871,8 +11871,68 @@ function runNaturalCompetitiveRejectionFeedbackTests (): number {
     const board = makeRuleTestBoard(standard).board;
     const system = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
     const result = evaluateUserCall('Pass', board, ['1S','Pass','2C','Pass','2S','Pass'], system);
-    if (result.responderPassForce !== null || getResponderForcingPassFailureLines(result).length > 0) {
+    if (result.passForce !== null || getResponderForcingPassFailureLines(result, 'responderRebid').length > 0) {
       failures++; console.error('FAIL invented Standard game force.');
+    }
+  }
+  // Natural game-forcing replies to notrump need a Pass reason even if the existing
+  // explanations only describe which game continuation qualifies.
+  const naturalGameCases: Call[][] = [
+    ['1NT', 'Pass', '3H', 'Pass'],
+    ['2NT', 'Pass', '3C', 'Pass'],
+    ['2NT', 'Pass', '3D', 'Pass'],
+    ['2NT', 'Pass', '3S', 'Pass'],
+    ['1D', '1NT', 'Pass', '3S', 'Pass'],
+    ['1H', 'Pass', '1S', '1NT', 'Pass', '3S', 'Pass'],
+  ];
+  const naturalForceReason = "Partner's natural bid establishes a game force. Pass does not satisfy that obligation.";
+  for (const prefix of naturalGameCases) {
+    checks++;
+    const deal = all.find((item) => item.practiceAuction.slice(0, prefix.length).join(' ') === prefix.join(' ') &&
+      (item.requiredSystem?.stayman === false || item.requiredSystem?.jacobyTransfers === false));
+    if (deal === undefined) { failures++; console.error(`FAIL natural force deal ${prefix.join(' ')}.`); continue; }
+    const board = makeRuleTestBoard(deal).board;
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    const result = evaluateUserCall('Pass', board, prefix, system);
+    const status = getBiddingTurnStatus(board, prefix, system);
+    const opponentTurn = prefix.slice(0, -1);
+    if (status.kind !== 'supported' || result.userCallMatchingRules.length !== 0 ||
+        result.passForce?.kind !== 'gameForce' ||
+        delivered(deal, prefix, 'Pass', system, [naturalForceReason]).length !== 0 ||
+        getResponderForcingPassFailureLines(result, status.stage).length !== 0 ||
+        evaluateUserCall(deal.practiceAuction[prefix.length]!, board, prefix, system).passForce !== null ||
+        evaluateUserCall('Pass', board, opponentTurn, system).passForce !== null) {
+      failures++; console.error(`FAIL natural game-forcing Pass feedback ${prefix.join(' ')}.`);
+    }
+  }
+  // A specialized explanation takes precedence even when the general assessment finds a force.
+  checks++;
+  const specific = all.find((item) => item.practiceAuction.slice(0, 4).join(' ') === '2C Pass 2H Pass');
+  if (specific === undefined) { failures++; console.error('FAIL missing strong 2C force control.'); }
+  else {
+    const board = makeRuleTestBoard(specific).board;
+    const system = { ...defaultBiddingSystem, ...specific.requiredSystem };
+    const prefix: Call[] = ['2C', 'Pass', '2H', 'Pass'];
+    const result = evaluateUserCall('Pass', board, prefix, system);
+    const generated = getOpenerForcingRebidPassFailureLines(result);
+    if (result.passForce?.kind !== 'gameForce' || generated.length === 0 ||
+        delivered(specific, prefix, 'Pass', system, generated).length !== 0 ||
+        delivered(specific, prefix, 'Pass', system, [naturalForceReason]).length !== 1) {
+      failures++; console.error('FAIL generic force displaced specific strong 2C feedback.');
+    }
+  }
+  // A takeout Double is publicly forcing but penalty conversion remains a judgment decision.
+  checks++;
+  const takeout = all.find((item) => item.practiceAuction.slice(0, 3).join(' ') === '1H Double Pass');
+  if (takeout === undefined) { failures++; console.error('FAIL missing takeout force control.'); }
+  else {
+    const board = makeRuleTestBoard(takeout).board;
+    const system = { ...defaultBiddingSystem, ...takeout.requiredSystem };
+    const prefix: Call[] = ['1H', 'Double', 'Pass'];
+    if (getUnmodeledContinuationForce(board.dealer, prefix, system)?.kind !== 'oneRoundForce' ||
+        evaluateUserCall('Pass', board, prefix, system).passForce !== null ||
+        delivered(takeout, prefix, 'Pass', system, [naturalForceReason]).length !== 1) {
+      failures++; console.error('FAIL categorical Pass feedback after takeout Double.');
     }
   }
   const conventionCases: { source: RuleTestDeal[]; prefix: Call[]; rejected: Call;
@@ -11923,7 +11983,7 @@ function runNaturalCompetitiveRejectionFeedbackTests (): number {
     const board = makeRuleTestBoard(signoff).board;
     const system = { ...defaultBiddingSystem, ...signoff.requiredSystem };
     const result = evaluateUserCall('Pass', board, signoff.practiceAuction.slice(0, 5), system);
-    if (result.userCallMatchingRules.length === 0 ||
+    if (result.userCallMatchingRules.length === 0 || result.passForce !== null ||
         getOvercallerConventionFailureLines(result).length !== 0) {
       failures++; console.error('FAIL natural signoff mislabeled as transfer.');
     }
@@ -12794,10 +12854,10 @@ function runPublicForceIsolationTests (): number {
       console.error(`FAIL public auction-end force: ${test.first.description}.`);
     }
     if (test.first === reverse) {
-      const firstLines = getResponderForcingPassFailureLines(firstPass);
-      const secondLines = getResponderForcingPassFailureLines(secondPass);
+      const firstLines = getResponderForcingPassFailureLines(firstPass, 'responderRebid');
+      const secondLines = getResponderForcingPassFailureLines(secondPass, 'responderRebid');
       checks++;
-      if (firstPass.responderPassForce?.kind !== test.kind || firstLines.length === 0 ||
+      if (firstPass.passForce?.kind !== test.kind || firstLines.length === 0 ||
           JSON.stringify(firstLines) !== JSON.stringify(secondLines)) {
         failures++;
         console.error('FAIL responder Pass feedback depends on opener qualifying for the reverse.');
