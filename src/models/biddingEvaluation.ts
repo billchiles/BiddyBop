@@ -133,14 +133,17 @@ export interface CandidateCallMatch {
 ///
 export function evaluateUserCall (inputCall: Call, board: Board, auction: Call[],
                                   system: BiddingSystem): BidEvalResult {
+  // first get all the rules for the current auction stage and series of calls and bidding system
   const currentRules = getRulesForCurrentContext(board, auction, system);
+  // for each rule, if a rule has any potential calls it produced match the user's input, save it
   const matchingRulesForUserCall: BidRule[] = [];
   for (const ruleResult of currentRules.ruleDiagnostics) {
-    if (ruleResult.candidates.some((candidate) =>
-        candidate.ruleApplies && candidate.call === inputCall)) {
+    if (ruleResult.candidates.some((candidate) => candidate.ruleApplies && 
+                                                  candidate.call === inputCall)) {
       matchingRulesForUserCall.push(ruleResult.rule);
     }
   }
+  // write debugging telemetry if any applicable rules were scope boundary demarcations
   const boundary = currentRules.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
   const telemetryLines = [
     `evaluateUserCall: ${inputCall}; stage=${getNextBiddingRuleStage(board.dealer, auction, system)}.`,
@@ -151,9 +154,10 @@ export function evaluateUserCall (inputCall: Call, board: Board, auction: Call[]
         : `Scope boundary ${boundary.id} applies; ${inputCall} is not judged by a candidate rule.`
       : `User call ${inputCall} satisfied ${matchingRulesForUserCall.length} rule(s).`,
   ];
-  const outstandingForce = inputCall === 'Pass' && matchingRulesForUserCall.length === 0 &&
-    getNextBiddingRuleStage(board.dealer, auction, system) === 'responderRebid'
-      ? getUnmodeledContinuationForce(board.dealer, auction, system) : null;
+  const outstandingForce = 
+    inputCall === 'Pass' && matchingRulesForUserCall.length === 0 &&
+    getNextBiddingRuleStage(board.dealer, auction, system) === 'responderRebid' ?
+      getUnmodeledContinuationForce(board.dealer, auction, system) : null;
   // An opponent's outstanding force must not be attributed to responder.
   const seat = getNextSeat(board.dealer, auction);
   const responderPassForce = outstandingForce !== null &&
@@ -168,21 +172,22 @@ export function evaluateUserCall (inputCall: Call, board: Board, auction: Call[]
   };
 } //evaluateUserCall()
 
-/// getRulesForCurrentContext returns applicableRules and ruleDiagnostics plus a human-readable
+/// getRulesForCurrentContext returns applicableRules and ruleDiagnostics plus human-readable
 /// telemetry.  Neither auction nor UI state changes.  evaluateUserCall uses the same selection to
 /// assess student input; getBiddingTurnStatus uses it to identify supported calls, boundaries, and
 /// missing treatments.
 export function getRulesForCurrentContext (board: Board, auction: Call[],
-                                           system: BiddingSystem): CurrentContextRules {
-  const context = makeRuleEvalContext(board, auction, system);
+                                           agreements: BiddingSystem): CurrentContextRules {
+  const context = makeRuleEvalContext(board, auction, agreements);
   const telemetryLines: string[] = [];
   telemetryLines.push(`getRulesForCurrentContext: ${context.seat}; stage=${context.stage}.`);
-  // Select the rule bucket from the model-derived bidding stage, then apply partnership agreements.
+  // Select the rule bucket for the bidding stage, then apply partnership agreements.
   const stageRules = getRulesForStage(context.stage);
-  const activeRules = getActiveBiddingRules(stageRules, system);
-  let ruleDiagnostics = evaluateRules(activeRules, context, system);
+  const activeRules = getActiveBiddingRules(stageRules, agreements);
+  let ruleDiagnostics = evaluateRules(activeRules, context, agreements);
+  //
   // Opening rules have a few relationships that cannot be expressed by evaluating each rule
-  // independently.
+  // independently, for example, whether to choose a convenient minor or 1NT.
   if (context.stage === 'opening') {
     ruleDiagnostics = maybeSuppressConvenientMinor(ruleDiagnostics);
     ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
@@ -200,8 +205,9 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
     ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
   }
   if (context.stage === 'sandwichAdvancing') {
-    const interference = getSandwichInterference(context, system);
-    if (interference === 'takeoutDouble') ruleDiagnostics = maybeSuppressMinimumTakeoutAdvance(ruleDiagnostics);
+    const interference = getSandwichInterference(context, agreements);
+    if (interference === 'takeoutDouble') 
+      ruleDiagnostics = maybeSuppressMinimumTakeoutAdvance(ruleDiagnostics);
     // Only these reviewed optional advances have fallback Passes; outstanding Doubles
     // do not declare a Pass, and quiet NT convention completions have other semantics.
     if (interference === 'suitOvercall' || interference === 'takeoutDouble') {
@@ -210,20 +216,22 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
   }
   if (context.stage === 'openerRebid' &&
       getSandwichCallForOpenerRebid(context.dealer, context.auction) !== null) {
-    const response = getSandwichResponseInfo(context, system);
-    const interference = getSandwichInterference(context, system);
+    const response = getSandwichResponseInfo(context, agreements);
+    const interference = getSandwichInterference(context, agreements);
     // Every modeled Pass in these reviewed competitive opener contexts is a fallback.
     // Quiet signoffs and invitation decisions retain their own independent semantics.
-    if (response !== null && !response.categories.includes('gameForcing') &&
-        (interference === 'suitOvercall' || interference === 'takeoutDouble' || interference === 'ntOvercall')) {
+    if (response !== null && ! response.categories.includes('gameForcing') &&
+        (interference === 'suitOvercall' || interference === 'takeoutDouble' || 
+         interference === 'ntOvercall')) {
       ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
     }
   }
   if (context.stage === 'sandwichOvercallerRebid') {
     // Only the natural-suit/Double fallback is suppressed; later NT invitations retain independent Pass.
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics, 'overcaller-rebid-sandwich-pass');
+    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics, 
+                                                          'overcaller-rebid-sandwich-pass');
   }
-  if (context.stage === 'responderRebid' && getSandwichInterference(context, system) !== 'none') {
+  if (context.stage === 'responderRebid' && getSandwichInterference(context, agreements) !== 'none') {
     ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
       'responder-rebid-sandwich-pass-after-opener-pass');
   }
@@ -238,7 +246,7 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
     result.rule.auctionContext?.partnerNaturalTwoNtOverWeakTwo === true);
   if (sharedOneNtResponse || weakTwoTwoNtResponse || partnerOpeningCall === '2NT') {
     ruleDiagnostics = maybeSuppressTransfersForStayman(ruleDiagnostics); // jacoby vs stayman
-    ruleDiagnostics = maybeSuppressOneFiveOrMoreMajorTransfer(ruleDiagnostics, context, system);
+    ruleDiagnostics = maybeSuppressOneFiveOrMoreMajorTransfer(ruleDiagnostics, context, agreements);
     ruleDiagnostics = maybeSuppressJacobyForDirectMajorSlam(ruleDiagnostics);
     ruleDiagnostics = maybeSuppressJacobyForMajorGame(ruleDiagnostics); // jacoby vs major game (and texas)
     // Apply fallback suppression last, after the other suppressors settle the supported suit
@@ -252,14 +260,13 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
       'respond-over-1nt-pass-no-constructive-action');
   }
   ruleDiagnostics = maybeSuppressScopeBoundaryWhenBidApplies(ruleDiagnostics);
-  // Rank expresses a bidding preference, even though it only changes the displayed ordering.
-  // Equal-ranked and unranked rules do not acquire a preference from declaration order.
-  ruleDiagnostics.sort((left, right) =>
-    (right.rule.priority?.rank ?? 0) - (left.rule.priority?.rank ?? 0));
-
-  const applicableRules = ruleDiagnostics
-    .filter((result) => result.ruleApplies)
-    .map((result) => result.rule);
+  //
+  // Rank expresses a bidding preference if it is present.  Equal-ranked and unranked rules do not
+  // have any implied ordering among themselves, but unranked rules have implied zero rank.
+  ruleDiagnostics.sort((left, right) => (right.rule.priority?.rank ?? 0) - 
+                                        (left.rule.priority?.rank ?? 0));
+  const applicableRules = ruleDiagnostics.filter((result) => result.ruleApplies)
+                                         .map((result) => result.rule);
   for (const ruleResult of ruleDiagnostics) {
     telemetryLines.push(...ruleResult.telemetryLines);
   }
