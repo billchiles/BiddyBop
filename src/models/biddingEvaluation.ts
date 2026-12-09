@@ -20,6 +20,7 @@ import { OpeningBidRules } from './opening-rules';
 import { ResponseBidRules } from './responding-rules';
 import { OpenerRebidRules } from './opener-rebidding-rules';
 import { ResponderRebidRules } from './responder-rebidding-rules';
+import { twoOverOneOpenerPlacedGame } from './responder-rebidding-functions';
 import { OvercallRules } from './overcalling-rules';
 import { AdvanceRules } from './advancing-rules';
 import { hasBasicSuitStopper } from './common-rule-helpers';
@@ -378,10 +379,15 @@ export function getUnmodeledContinuationForce (dealer: Seat, auction: Call[],
         if ((seat !== forceSeat && seat !== partner) || !isGameContract(later)) return false;
         const laterInfo = getHistoricalMeaning(laterIndex);
         if (isGamePlacement(later, laterInfo.meaning)) return true;
-        // A known conventional or ambiguous call cannot use the unsupported-game fallback.
-        // A modeled stage can also lack a rule for this specific continuation; the narrow
-        // fallback uses a prior public natural denomination, not the absence of a rule alone.
+        // A known conventional or ambiguous call cannot use an unsupported-game fallback.
         if (laterInfo.meaning.status !== 'unknown') return false;
+        // The original natural 2/1 response is already publicly game forcing. Recognize
+        // opener's immediate natural game rebid using the same interpretation as responder's
+        // reached-game Pass rule, even if opener's own rules do not describe that rebid.
+        if (context.stage === 'responding' && meaning.categories.includes('natural') &&
+            system.twoLevelNewSuitResponse === 'twoOverOne' && laterIndex === index + 2 &&
+            twoOverOneOpenerPlacedGame(dealer, auction.slice(0, laterIndex + 1))) return true;
+        // Other unsupported game placements still require a prior public natural denomination.
         return placesUnsupportedNaturalGame(later, laterIndex, dealer, auction,
           getHistoricalMeaning);
       });

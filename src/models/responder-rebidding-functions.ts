@@ -6,7 +6,7 @@ import { cheapestBidInStrainAfter, compareSuitBids, getOpeningCallInfo, getOpeni
          getResponderCall, isLegalCall, isContractBid, getStrainFromSuitBid, openerRebidIsReverse, parseSuitBid, responseJump,
          responderPreviouslyPassed } from './auction';
 import { hasBasicSuitStopper, guaranteedFitRequirement } from './common-rule-helpers';
-import type { Suit } from './cards';
+import type { Seat, Suit } from './cards';
 
 //// Responder's selected natural decisions after sandwich interference
 
@@ -911,11 +911,19 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
 }
 
 
+/// At responder's rebid, use the same natural game placement interpretation as historical
+/// force tracking, independently of whether responder's hand qualifies for Pass.
+export function responderTwoOverOneReachedGame (context: AuctionEvalContext): boolean {
+  return context.stage === 'responderRebid' &&
+    twoOverOneOpenerPlacedGame(context.dealer, context.auction);
+}
+
 /// Only natural games in a previously shown partnership suit (or 3NT) complete this
 /// 2/1 obligation here. A jump to game in an unbid suit could be artificial, and 4NT
-/// can be ace-asking; neither is treated as a routine Pass without further agreements.
-export function responderTwoOverOneReachedGame (context: AuctionEvalContext): boolean {
-  const info = getResponderTwoOverOne(context);
+/// can be ace-asking. The caller must establish the 2/1 agreement and original force.
+/// The supplied auction prefix may end at opener's rebid, before responder's turn.
+export function twoOverOneOpenerPlacedGame (dealer: Seat, auction: Call[]): boolean {
+  const info = getTwoOverOneOpeningResponseRebid(dealer, auction);
   if (info === null) return false;
   return info.rebid === '3NT' ||
     ((info.opening === 'H' || info.opening === 'S') && info.rebid === `4${info.opening}`) ||
@@ -924,23 +932,29 @@ export function responderTwoOverOneReachedGame (context: AuctionEvalContext): bo
     ((info.response === 'C' || info.response === 'D') && info.rebid === `5${info.response}`);
 }
 
-/// Identify the original game force by the first three partnership bids, not by the
-/// particular suit letters or the opponents' intervening Passes. The original minor
-/// might have been a three-card suit on the separate game-forcing major-support route.
+/// Describe the original 2/1 auction at responder's rebid for candidate qualification.
 export function getResponderTwoOverOne (context: AuctionEvalContext):
-    { opening: Suit; response: Suit; rebid: string;
+    ReturnType<typeof getTwoOverOneOpeningResponseRebid> {
+  if (context.stage !== 'responderRebid') return null;
+  return getTwoOverOneOpeningResponseRebid(context.dealer, context.auction);
+}
+
+/// Identify the original 2/1 auction by its first three partnership bids, without depending
+/// on whose turn follows opener's rebid. The original minor might have been a three-card
+/// suit on the separate game-forcing major-support route.
+function getTwoOverOneOpeningResponseRebid (dealer: Seat, auction: Call[]):
+    { opening: Suit; response: Suit; rebid: Call;
       kind: 'repeatOpening' | 'raiseResponse' | 'secondSuit' | 'twoNt' | 'other';
       second: Suit | null } | null {
-  if (context.stage !== 'responderRebid') return null;
-  const openingInfo = getOpeningCallInfo(context.dealer, context.auction);
+  const openingInfo = getOpeningCallInfo(dealer, auction);
   if (openingInfo === null) return null;
-  const bids = getOpeningPartnershipCalls(context.dealer, context.auction, openingInfo.seat);
+  const bids = getOpeningPartnershipCalls(dealer, auction, openingInfo.seat);
   if (bids.length !== 3 || !/^1[DHS]$/.test(bids[0] ?? '') ||
       !/^2[CDH]$/.test(bids[1] ?? '') ||
       responseJump(bids[0] as `1${Suit}`, bids[1] as `2${Suit}`) !== 0 || bids[0][1] === bids[1][1]) return null;
   const opening = bids[0][1] as Suit;
   const response = bids[1][1] as Suit;
-  if (responderPreviouslyPassed(context.dealer, context.auction)) return null;
+  if (responderPreviouslyPassed(dealer, auction)) return null;
   const rebid = bids[2];
   const suit = parseSuitBid(rebid);
   const repeat = suit !== null && suit.strain === opening && suit.level === 2;

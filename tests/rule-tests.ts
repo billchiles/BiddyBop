@@ -9713,6 +9713,17 @@ function runResponderTwoOverOneContextTests (): number {
       failures += 1;
       console.error(`FAIL 2/1 responder could not accept ${game.name} with Pass.`);
     }
+    // Verify the same public game placement before and after the opponent's Pass,
+    // then through auction-end feedback. None of these checks depends on responder's hand.
+    const dealer = game.board.dealer;
+    if (getUnmodeledContinuationForce(dealer, game.auction.slice(0, 4), twoOverOne)?.kind !== 'gameForce' ||
+        getUnmodeledContinuationForce(dealer, game.auction.slice(0, -1), twoOverOne) !== null ||
+        getUnmodeledContinuationForce(dealer, game.auction, twoOverOne) !== null ||
+        getUnmodeledContinuationForce(dealer, game.auction, twoOverOne, true) !== null ||
+        getUnfulfilledForceAtAuctionEnd(dealer, [...game.auction, 'Pass', 'Pass'], twoOverOne) !== null) {
+      failures += 1;
+      console.error(`FAIL historical 2/1 force disagrees with ${game.name} placement.`);
+    }
   }
   for (const lastRebid of ['2NT', '3H', '4S', '4NT'] as Call[]) {
     const auction: Call[] = ['1H', 'Pass', '2C', 'Pass', lastRebid, 'Pass'];
@@ -9722,6 +9733,14 @@ function runResponderTwoOverOneContextTests (): number {
       failures += 1;
       console.error(`FAIL 2/1 Pass appeared after ${lastRebid}, before an established natural game.`);
     }
+    const dealer = ntGameBoard.dealer;
+    if (getUnmodeledContinuationForce(dealer, auction.slice(0, -1), twoOverOne)?.kind !== 'gameForce' ||
+        getUnmodeledContinuationForce(dealer, auction, twoOverOne)?.kind !== 'gameForce' ||
+        getUnmodeledContinuationForce(dealer, auction, twoOverOne, true)?.kind !== 'gameForce' ||
+        getUnfulfilledForceAtAuctionEnd(dealer, [...auction, 'Pass', 'Pass'], twoOverOne)?.kind !== 'gameForce') {
+      failures += 1;
+      console.error(`FAIL historical 2/1 force lost after ${lastRebid}, before an established natural game.`);
+    }
   }
   const standardGameCandidates = getApplicableCandidateCalls(evaluateUserCall('Pass',
     ntGameBoard, ['1H', 'Pass', '2C', 'Pass', '3NT', 'Pass'], standard));
@@ -9730,7 +9749,7 @@ function runResponderTwoOverOneContextTests (): number {
     failures += 1;
     console.error('FAIL 2/1 reached-game Pass leaked into Standard.');
   }
-  console.log(`${failures} ***FAILURES***. 2/1 responder and opener support: 18 checks.`);
+  console.log(`${failures} ***FAILURES***. 2/1 responder and opener support: 27 checks.`);
   console.log('  Preserves game forcing below game, allows natural game Pass, and protects agreements.\n');
   return failures;
 }
