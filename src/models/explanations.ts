@@ -1,7 +1,7 @@
 /// Student-facing call explanations grounded in evidence produced by the bidding rules.
 /// The qualification and selection decisions remain in their existing rule functions.
 
-import type { CallEvidence, BidRule, Call } from './bidding-types';
+import type { CallEvidence, BidRule, BidStage, Call } from './bidding-types';
 import { getApplicableCandidateCalls, type BidEvalResult, type BiddingTurnStatus,
          type CandidateCallMatch, type UnmodeledContinuationForce } from './biddingEvaluation';
 import type { HandFacts, Seat } from './cards';
@@ -29,8 +29,15 @@ export interface BidExplanationRequest {
 export function getBidExplanationLines(request: BidExplanationRequest): string[] {
   const { title, call, status, result, handFacts, auctionLength,
     previewLines, seatLabel, recordedUnjudged } = request;
+  const stage = 'stage' in status ? status.stage : null;
   const reasons = result === null || result.userCallMatchingRules.length > 0
-    ? [] : collectBidFailureLines(result, handFacts);
+    ? [] : collectBidFailureLines(result, handFacts, stage);
+  // Preserve specific explanations and judgment boundaries. Only supplement otherwise generic
+  // feedback on a supported turn with the reviewed natural game-forcing Pass assessment.
+  if (reasons.length === 0 && status.kind === 'supported' && stage !== 'responderRebid' &&
+      result !== null && result.passForce?.kind === 'gameForce') {
+    reasons.push("Partner's natural bid establishes a game force. Pass does not satisfy that obligation.");
+  }
   if (result !== null && (status.kind === 'supported' || reasons.length > 0)) {
     return buildEvaluatedExplanationLines(title, result, handFacts, auctionLength, status, reasons);
   }
@@ -199,7 +206,8 @@ export function getConventionalForcingPassFailureLines(result: BidEvalResult): s
 }
 
 
-function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts): string[] {
+function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts,
+    stage: BidStage | null): string[] {
   const ntInvitation = getOpenerNtInvitationFailureLines(result);
   if (ntInvitation.length > 0) return ntInvitation;
   const ntGame = getOpenerNaturalOneNtGameFailureLines(result);
@@ -266,7 +274,7 @@ function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts): st
     ...getOpenerOneLevelNewSuitRebidFailureLines(result),
     ...getOpenerTwoLevelNewSuitRebidFailureLines(result),
     ...getNaturalResponderRebidFailureLines(result),
-    ...getResponderForcingPassFailureLines(result),
+    ...getResponderForcingPassFailureLines(result, stage),
     ...getConventionalResponderRebidFailureLines(result),
     ...getResponderSimpleRaiseFailureLines(result, handFacts),
     ...getOpenerRaiseRebidFailureLines(result, handFacts),
@@ -369,7 +377,7 @@ function appendComparisonExplanations(lines: string[], result: BidEvalResult,
       ...result,
       normalizedCall: candidate.call,
       userCallMatchingRules: applicable.filter((item) => item.call === candidate.call).map((item) => item.rule),
-      responderPassForce: null,
+      passForce: null,
     };
     if (lines[lines.length - 1] !== '' && explainedRuleIds.size > 0) lines.push('');
     appendMatchedCallExplanation(lines, comparisonResult, candidate.rule, handFacts, auctionLength,
@@ -8304,10 +8312,10 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
 
 /// An evaluated responder Pass can break a publicly established force even when
 /// the available natural rebids require further judgment.
-export function getResponderForcingPassFailureLines(result: BidEvalResult): string[] {
-  if (result.normalizedCall !== 'Pass' || result.userCallMatchingRules.length > 0 ||
-      result.responderPassForce === null || result.responderPassForce === undefined) return [];
-  if (result.responderPassForce.kind === 'gameForce') {
+export function getResponderForcingPassFailureLines(result: BidEvalResult,
+    stage: BidStage | null): string[] {
+  if (stage !== 'responderRebid' || result.passForce === null) return [];
+  if (result.passForce.kind === 'gameForce') {
     return ['The partnership has established a game force but has not yet placed the contract ' +
       'at game, so responder cannot Pass here.'];
   }

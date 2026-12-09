@@ -70,8 +70,9 @@ export interface BidEvalResult extends CurrentContextRules {
   normalizedCall: Call | null;
   // Applicable concrete-call rules matching the submitted call; excludes scope boundaries.
   userCallMatchingRules: BidRule[];
-  // An outstanding obligation of responder's partnership is checked for an unsupported rebid Pass.
-  responderPassForce?: UnmodeledContinuationForce | null;
+  // A confirmed forcing obligation relevant to feedback on an unmatched Pass. Null does not
+  // imply Pass is appropriate; only the reviewed forcing-Pass treatments are assessed here.
+  passForce: UnmodeledContinuationForce | null;
 }
 
 /// Explain an outstanding force at an unmodeled turn or the end of a practice exercise.
@@ -155,23 +156,42 @@ export function evaluateUserCall (inputCall: Call, board: Board, auction: Call[]
         : `Scope boundary ${boundary.id} applies; ${inputCall} is not judged by a candidate rule.`
       : `User call ${inputCall} satisfied ${matchingRulesForUserCall.length} rule(s).`,
   ];
-  const outstandingForce = 
-    inputCall === 'Pass' && matchingRulesForUserCall.length === 0 &&
-    getNextBiddingRuleStage(board.dealer, auction, system) === 'responderRebid' ?
-      getUnmodeledContinuationForce(board.dealer, auction, system) : null;
-  // An opponent's outstanding force must not be attributed to responder.
-  const seat = getNextSeat(board.dealer, auction);
-  const responderPassForce = outstandingForce !== null &&
-    (outstandingForce.forcingSeat === seat || getPartnerSeat(outstandingForce.forcingSeat) === seat)
-      ? outstandingForce : null;
+  const passForce = inputCall === 'Pass' && matchingRulesForUserCall.length === 0
+    ? getPassForce(board.dealer, auction, system) : null;
   return {
     ...currentRules,
     normalizedCall: inputCall,
     userCallMatchingRules: matchingRulesForUserCall,
-    responderPassForce,
+    passForce,
     telemetryLines,
   };
 } //evaluateUserCall()
+
+/// Assess a publicly established obligation for feedback on a Pass that no rule supports.
+/// Preserve the reviewed responder-rebid treatment. Elsewhere, limit this assessment to
+/// partner's immediately preceding natural game-forcing bid after an opposing Pass.
+/// Other forcing decisions, including penalty conversion of Doubles, retain their specialized
+/// explanations or judgment boundaries; this helper does not determine call legality.
+function getPassForce (dealer: Seat, auction: Call[], system: BiddingSystem):
+    UnmodeledContinuationForce | null {
+  const force = getUnmodeledContinuationForce(dealer, auction, system);
+  if (force === null) return null;
+  // A one-round force requires partner to act; either member of a partnership can be bound
+  // by a game force. Never attribute an opponent's obligation to the current bidder.
+  const seat = getNextSeat(dealer, auction);
+  const partner = getPartnerSeat(seat);
+  if (force.forcingSeat !== partner &&
+      (force.kind !== 'gameForce' || force.forcingSeat !== seat)) return null;
+  if (getNextBiddingRuleStage(dealer, auction, system) === 'responderRebid') return force;
+  // Do not extend the general explanation to earlier game forces or artificial calls.
+  const partnerCall = auction.at(-2);
+  if (force.kind !== 'gameForce' || force.forcingSeat !== partner ||
+      auction.at(-1) !== 'Pass' || partnerCall === undefined || !isContractBid(partnerCall)) return null;
+  const context = makeAuctionPublicContext(dealer, auction.slice(0, -2), system);
+  const meaning = getCallPublicMeaning(partnerCall, context, system);
+  return meaning.status === 'known' && meaning.categories.includes('natural') &&
+    meaning.categories.includes('gameForcing') ? force : null;
+}
 
 /// getRulesForCurrentContext returns applicableRules and ruleDiagnostics plus human-readable
 /// telemetry.  Neither auction nor UI state changes.  evaluateUserCall uses the same selection to
