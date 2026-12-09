@@ -7,7 +7,7 @@ import { compareSuitBids, getAdvancerCallKindForOpenerRebid, getNextBiddingRuleS
          getDirectInterference, getPartnerOneNtSuitInterference,
          getRecordedPracticeCorrection, getNextSeat, getSeatAtOffset, isPracticeSequenceComplete, isLegalCall, auctionIsComplete, parseSuitBid, responseJump }
   from '../src/models/auction';
-import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getSandwichOpenerRebidKind, getRulesForCurrentContext, getBiddingTurnStatus, getUnmodeledContinuationForce,
+import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getSandwichOpenerRebidKind, getRulesForCurrentContext, getBiddingTurnStatus, getOutstandingForce,
          getUnfulfilledForceAtAuctionEnd, normalizeCallInput,
          type CandidateCallMatch } from '../src/models/biddingEvaluation';
 import { getHandFacts, makeRuleTestBoard, type Suit, type Board } from '../src/models/cards';
@@ -719,10 +719,10 @@ function runSandwichOneLevelNewSuitTests (): number {
   }
   const doubleAuction: Call[] = [...auction, 'Double'];
   for (const prefix of [doubleAuction, [...doubleAuction, 'Pass'] as Call[]]) {
-    const force = getUnmodeledContinuationForce('N', prefix, system);
+    const force = getOutstandingForce('N', prefix, system);
     check(force?.kind === 'oneRoundForce' && force.forcingSeat === 'W', 'outstanding sandwich Double');
   }
-  check(getUnmodeledContinuationForce('N', [...doubleAuction, '2H'], system) === null,
+  check(getOutstandingForce('N', [...doubleAuction, '2H'], system) === null,
     'opener interference displaces immediate takeout force');
   check(getUnfulfilledForceAtAuctionEnd('N', [...doubleAuction, 'Pass', 'Pass', 'Pass'], system) === null,
     'penalty conversion is not a broken force');
@@ -931,13 +931,13 @@ function runSandwichOneNtAndSimpleRaiseTests (): number {
   // The original forcing 1NT obligation is displaced; a new takeout force belongs to West.
   const forcing = { ...system, majorOneNtResponse: 'forcing' as const };
   const response: Call[] = ['1H', 'Pass', '1NT'];
-  check(getUnmodeledContinuationForce('N', [...response, '2S'], forcing) === null,
+  check(getOutstandingForce('N', [...response, '2S'], forcing) === null,
     'natural intervention displaces forcing 1NT');
   for (const auction of [[...response, 'Double', 'Pass'], ['1S', 'Pass', '2S', 'Double', 'Pass']] as Call[][]) {
-    const force = getUnmodeledContinuationForce('N', auction, forcing);
+    const force = getOutstandingForce('N', auction, forcing);
     check(force?.kind === 'oneRoundForce' && force.forcingSeat === 'W', 'sandwich takeout force');
     const bid: Call = auction[0] === '1H' ? '2H' : '3S';
-    check(getUnmodeledContinuationForce('N', [...auction.slice(0, 4), bid], forcing) === null,
+    check(getOutstandingForce('N', [...auction.slice(0, 4), bid], forcing) === null,
       'opener competition displaces takeout force');
   }
   const strong = makeBoard({ S: 'AKQ', H: 'AKJ', D: 'J76', C: '9876' });
@@ -1124,8 +1124,8 @@ function runSandwichHigherResponseTests (): number {
     { auction: ['1H', 'Pass', '3S', '4C'], system: { ...standard, splinters: true }, gameForce: true },
   ];
   for (const test of forceCases) {
-    check(getUnmodeledContinuationForce('N', test.auction, test.system) === null, 'interference suspends immediate guidance');
-    const force = getUnmodeledContinuationForce('N', test.auction, test.system, true);
+    check(getOutstandingForce('N', test.auction, test.system) === null, 'interference suspends immediate guidance');
+    const force = getOutstandingForce('N', test.auction, test.system, true);
     check((force?.kind === 'gameForce') === test.gameForce, `historical game force ${test.auction.join(' ')}`);
   }
   const practice = SIMPLE_OVERCALL_TEST_DEALS.filter((deal) => deal.expectedOvercallCalls?.some(({ ruleIds }) =>
@@ -1268,12 +1268,12 @@ function runSandwichOpenerOneLevelNewSuitTests (): number {
       `${test.name}: boundary suppression`);
   }
   const reverse: Call[] = ['1C', 'Pass', '1H', '1S', '2D'];
-  check(getUnmodeledContinuationForce('N', reverse.slice(0, 4), system) === null, 'original force interrupted');
+  check(getOutstandingForce('N', reverse.slice(0, 4), system) === null, 'original force interrupted');
   for (const auction of [reverse, [...reverse, 'Pass'] as Call[]]) {
-    const force = getUnmodeledContinuationForce('N', auction, system);
+    const force = getOutstandingForce('N', auction, system);
     check(force?.kind === 'oneRoundForce' && force.forcingSeat === 'N', 'new reverse force');
   }
-  check(getUnmodeledContinuationForce('N', [...reverse, '2S'], system) === null, 'opposing bid displaces new force');
+  check(getOutstandingForce('N', [...reverse, '2S'], system) === null, 'opposing bid displaces new force');
   const practice = OPENER_REBID_AFTER_INTERFERENCE_TEST_DEALS.filter((deal) =>
     deal.practiceAuction[1] === 'Pass' && deal.practiceAuction.length === 5 && deal.practiceAuction[3] !== 'Pass');
   for (const deal of practice) {
@@ -1407,10 +1407,10 @@ function runSandwichRemainingOpenerTests (): number {
   }
   const standard: Call[] = ['1H', 'Pass', '2C', '2D'];
   const gameForcing: BiddingSystem = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'twoOverOne' };
-  check(getUnmodeledContinuationForce('N', standard, defaultBiddingSystem) === null, 'Standard response force interrupted');
-  check(getUnmodeledContinuationForce('N', [...standard, '2S', 'Pass'], defaultBiddingSystem)?.kind === 'oneRoundForce', 'Standard reverse creates force');
-  check(getUnmodeledContinuationForce('N', standard, gameForcing, true)?.kind === 'gameForce', 'historical 2/1 game force');
-  check(getUnmodeledContinuationForce('N', [...standard, '2S', 'Pass'], gameForcing)?.kind === 'gameForce', '2/1 shape rebid preserves game force');
+  check(getOutstandingForce('N', standard, defaultBiddingSystem) === null, 'Standard response force interrupted');
+  check(getOutstandingForce('N', [...standard, '2S', 'Pass'], defaultBiddingSystem)?.kind === 'oneRoundForce', 'Standard reverse creates force');
+  check(getOutstandingForce('N', standard, gameForcing, true)?.kind === 'gameForce', 'historical 2/1 game force');
+  check(getOutstandingForce('N', [...standard, '2S', 'Pass'], gameForcing)?.kind === 'gameForce', '2/1 shape rebid preserves game force');
   console.log(`${failures} ***FAILURES***. Remaining sandwich opener rebids: ${entries.length} public inventories, ` +
     `${cases.length} threshold hands, private-hand invariance, and force checks.`);
   return failures;
@@ -1557,9 +1557,9 @@ function runSandwichSuitAdvanceTests (): number {
     if (test.name === 'A 1NT and fit both qualify') check(supported.some((item) => item.call === '2S'), 'fit is independent of NT');
   }
   const nonforcing: Call[] = ['1H', 'Pass', '1S', '2C', 'Pass', '2D', 'Pass'];
-  check(getUnmodeledContinuationForce('N', nonforcing, defaultBiddingSystem) === null, 'sandwich new-suit advance is nonforcing');
+  check(getOutstandingForce('N', nonforcing, defaultBiddingSystem) === null, 'sandwich new-suit advance is nonforcing');
   const reverse: Call[] = ['1C', 'Pass', '1H', '1S', '2D', '2S'];
-  check(getUnmodeledContinuationForce('N', reverse, defaultBiddingSystem) === null, 'natural advance interrupts opener reverse force');
+  check(getOutstandingForce('N', reverse, defaultBiddingSystem) === null, 'natural advance interrupts opener reverse force');
   const practice = RULE_TEST_DEAL_BUCKETS.flatMap((bucket) => bucket.deals).filter((deal) =>
     deal.expectedAdvanceCalls?.some(({ ruleIds }) => ruleIds.some((id) => id.startsWith('advance-sandwich-suit-'))));
   for (const deal of practice) {
@@ -1678,9 +1678,9 @@ function runSandwichTakeoutAdvanceTests (): number {
     }
   }
   // An outstanding Double is compulsory but the resulting natural bid is not forcing.
-  check(getUnmodeledContinuationForce('N', a.split(' ') as Call[], defaultBiddingSystem)?.kind === 'oneRoundForce', 'outstanding Double');
-  check(getUnmodeledContinuationForce('N', free.split(' ') as Call[], defaultBiddingSystem) === null, 'displaced Double');
-  for (const bid of ['1S', '2S'] as Call[]) check(getUnmodeledContinuationForce('N', [...a.split(' ') as Call[], bid, 'Pass'],
+  check(getOutstandingForce('N', a.split(' ') as Call[], defaultBiddingSystem)?.kind === 'oneRoundForce', 'outstanding Double');
+  check(getOutstandingForce('N', free.split(' ') as Call[], defaultBiddingSystem) === null, 'displaced Double');
+  for (const bid of ['1S', '2S'] as Call[]) check(getOutstandingForce('N', [...a.split(' ') as Call[], bid, 'Pass'],
     defaultBiddingSystem) === null, `${bid}: nonforcing advance`);
   const practice = RULE_TEST_DEAL_BUCKETS.flatMap((bucket) => bucket.deals).filter((deal) =>
     deal.expectedAdvanceCalls?.some(({ ruleIds }) => ruleIds.some((id) => id.startsWith('advance-sandwich-takeout-'))));
@@ -1784,11 +1784,11 @@ function runSandwichResponderRebidTests (): number {
         `${test.entry}: guaranteed fit`);
     }
   }
-  check(getUnmodeledContinuationForce('N', '1C Pass 1H 1S 2D Pass'.split(' ') as Call[], system)?.kind === 'oneRoundForce', 'reverse remains forcing');
-  check(getUnmodeledContinuationForce('N', '1C Pass 1H 1S 2D 2S'.split(' ') as Call[], system) === null, 'reverse force interrupted');
+  check(getOutstandingForce('N', '1C Pass 1H 1S 2D Pass'.split(' ') as Call[], system)?.kind === 'oneRoundForce', 'reverse remains forcing');
+  check(getOutstandingForce('N', '1C Pass 1H 1S 2D 2S'.split(' ') as Call[], system) === null, 'reverse force interrupted');
   const gf = '1H Pass 2C 2S 3C Pass'.split(' ') as Call[];
   const gfSystem = { ...system, twoLevelNewSuitResponse: 'twoOverOne' as const };
-  check(getUnmodeledContinuationForce('N', gf, gfSystem, true)?.kind === 'gameForce', 'historical 2/1 game force');
+  check(getOutstandingForce('N', gf, gfSystem, true)?.kind === 'gameForce', 'historical 2/1 game force');
   check(getCallPublicMeaning('Pass', makeAuctionPublicContext('N', gf, gfSystem), gfSystem).status === 'unknown', 'no game-force signoff below game');
   const practice = RULE_TEST_DEAL_BUCKETS.flatMap((bucket) => bucket.deals).filter((deal) =>
     deal.expectedResponderRebidCalls?.some(({ ruleIds }) => ruleIds.some((id) => id.startsWith('responder-rebid-sandwich-'))));
@@ -2035,7 +2035,7 @@ function runSandwichNaturalOneNtAdvanceTests (): number {
         `${action}: interference excludes quiet responses`);
     }
     for (const call of ['2C', '2D', '2H', '4D', '4H', '2NT'] as Call[]) {
-      const force = getUnmodeledContinuationForce('N', [...quiet, call, 'Pass'], system);
+      const force = getOutstandingForce('N', [...quiet, call, 'Pass'], system);
       const expected = call === '2NT' ? null : call.startsWith('4') ? 'gameForce' : 'oneRoundForce';
       check((force?.kind ?? null) === expected, `${call}: historical force`);
     }
@@ -2151,19 +2151,19 @@ function runSandwichNaturalOneNtRebidTests (): number {
           if (test.advance === '2C') check(meaning.status === 'known' && meaning.categories.includes('conventional'), `${name}: artificial Stayman reply`);
           if ((test.advance === '4D' || test.advance === '4H') && agreements.texasTransfers) {
             check(meaning.status === 'known' && meaning.categories.includes('gamePlacement'), `${name}: Texas game placement`);
-            check(getUnmodeledContinuationForce('N', auction, agreements)?.kind === 'gameForce' &&
-              getUnmodeledContinuationForce('N', [...auction, call], agreements) === null,
+            check(getOutstandingForce('N', auction, agreements)?.kind === 'gameForce' &&
+              getOutstandingForce('N', [...auction, call], agreements) === null,
               `${name}: Texas force ends only at completion`);
           }
           if ((test.advance === '3H' || test.advance === '3S') && !agreements.jacobyTransfers) {
-            check(getUnmodeledContinuationForce('N', auction, agreements)?.kind === 'gameForce' &&
-              getUnmodeledContinuationForce('N', [...auction, call], agreements) === null,
+            check(getOutstandingForce('N', auction, agreements)?.kind === 'gameForce' &&
+              getOutstandingForce('N', [...auction, call], agreements) === null,
               `${name}: natural major game force satisfied`);
           }
           if ((test.advance === '2C' && agreements.stayman) ||
               ((test.advance === '2D' || test.advance === '2H') && agreements.jacobyTransfers)) {
-            check(getUnmodeledContinuationForce('N', auction, agreements)?.kind === 'oneRoundForce' &&
-              getUnmodeledContinuationForce('N', [...auction, call], agreements) === null,
+            check(getOutstandingForce('N', auction, agreements)?.kind === 'oneRoundForce' &&
+              getOutstandingForce('N', [...auction, call], agreements) === null,
               `${name}: one-round obligation satisfied`);
             check(getBiddingTurnStatus(board, [...auction, call, 'Pass'], agreements).kind === 'noModeledStage',
               `${name}: no general subsequent advance stage`);
@@ -9716,10 +9716,10 @@ function runResponderTwoOverOneContextTests (): number {
     // Verify the same public game placement before and after the opponent's Pass,
     // then through auction-end feedback. None of these checks depends on responder's hand.
     const dealer = game.board.dealer;
-    if (getUnmodeledContinuationForce(dealer, game.auction.slice(0, 4), twoOverOne)?.kind !== 'gameForce' ||
-        getUnmodeledContinuationForce(dealer, game.auction.slice(0, -1), twoOverOne) !== null ||
-        getUnmodeledContinuationForce(dealer, game.auction, twoOverOne) !== null ||
-        getUnmodeledContinuationForce(dealer, game.auction, twoOverOne, true) !== null ||
+    if (getOutstandingForce(dealer, game.auction.slice(0, 4), twoOverOne)?.kind !== 'gameForce' ||
+        getOutstandingForce(dealer, game.auction.slice(0, -1), twoOverOne) !== null ||
+        getOutstandingForce(dealer, game.auction, twoOverOne) !== null ||
+        getOutstandingForce(dealer, game.auction, twoOverOne, true) !== null ||
         getUnfulfilledForceAtAuctionEnd(dealer, [...game.auction, 'Pass', 'Pass'], twoOverOne) !== null) {
       failures += 1;
       console.error(`FAIL historical 2/1 force disagrees with ${game.name} placement.`);
@@ -9734,9 +9734,9 @@ function runResponderTwoOverOneContextTests (): number {
       console.error(`FAIL 2/1 Pass appeared after ${lastRebid}, before an established natural game.`);
     }
     const dealer = ntGameBoard.dealer;
-    if (getUnmodeledContinuationForce(dealer, auction.slice(0, -1), twoOverOne)?.kind !== 'gameForce' ||
-        getUnmodeledContinuationForce(dealer, auction, twoOverOne)?.kind !== 'gameForce' ||
-        getUnmodeledContinuationForce(dealer, auction, twoOverOne, true)?.kind !== 'gameForce' ||
+    if (getOutstandingForce(dealer, auction.slice(0, -1), twoOverOne)?.kind !== 'gameForce' ||
+        getOutstandingForce(dealer, auction, twoOverOne)?.kind !== 'gameForce' ||
+        getOutstandingForce(dealer, auction, twoOverOne, true)?.kind !== 'gameForce' ||
         getUnfulfilledForceAtAuctionEnd(dealer, [...auction, 'Pass', 'Pass'], twoOverOne)?.kind !== 'gameForce') {
       failures += 1;
       console.error(`FAIL historical 2/1 force lost after ${lastRebid}, before an established natural game.`);
@@ -11857,7 +11857,7 @@ function runNaturalCompetitiveRejectionFeedbackTests (): number {
     const system = { ...defaultBiddingSystem, ...deal.requiredSystem, ...scenario.system };
     const result = evaluateUserCall('Pass', board, scenario.prefix, system);
     const generated = getResponderForcingPassFailureLines(result, 'responderRebid');
-    if (result.userCallMatchingRules.length > 0 || result.passForce?.kind !== scenario.kind ||
+    if (result.userCallMatchingRules.length > 0 || result.forceViolatedByPass?.kind !== scenario.kind ||
         generated.length === 0 || delivered(deal, scenario.prefix, 'Pass', system, generated).length > 0) {
       failures++; console.error(`FAIL responder force ${scenario.prefix.join(' ')}.`);
     }
@@ -11871,7 +11871,7 @@ function runNaturalCompetitiveRejectionFeedbackTests (): number {
     const board = makeRuleTestBoard(standard).board;
     const system = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
     const result = evaluateUserCall('Pass', board, ['1S','Pass','2C','Pass','2S','Pass'], system);
-    if (result.passForce !== null || getResponderForcingPassFailureLines(result, 'responderRebid').length > 0) {
+    if (result.forceViolatedByPass !== null || getResponderForcingPassFailureLines(result, 'responderRebid').length > 0) {
       failures++; console.error('FAIL invented Standard game force.');
     }
   }
@@ -11897,11 +11897,11 @@ function runNaturalCompetitiveRejectionFeedbackTests (): number {
     const status = getBiddingTurnStatus(board, prefix, system);
     const opponentTurn = prefix.slice(0, -1);
     if (status.kind !== 'supported' || result.userCallMatchingRules.length !== 0 ||
-        result.passForce?.kind !== 'gameForce' ||
+        result.forceViolatedByPass?.kind !== 'gameForce' ||
         delivered(deal, prefix, 'Pass', system, [naturalForceReason]).length !== 0 ||
         getResponderForcingPassFailureLines(result, status.stage).length !== 0 ||
-        evaluateUserCall(deal.practiceAuction[prefix.length]!, board, prefix, system).passForce !== null ||
-        evaluateUserCall('Pass', board, opponentTurn, system).passForce !== null) {
+        evaluateUserCall(deal.practiceAuction[prefix.length]!, board, prefix, system).forceViolatedByPass !== null ||
+        evaluateUserCall('Pass', board, opponentTurn, system).forceViolatedByPass !== null) {
       failures++; console.error(`FAIL natural game-forcing Pass feedback ${prefix.join(' ')}.`);
     }
   }
@@ -11915,7 +11915,7 @@ function runNaturalCompetitiveRejectionFeedbackTests (): number {
     const prefix: Call[] = ['2C', 'Pass', '2H', 'Pass'];
     const result = evaluateUserCall('Pass', board, prefix, system);
     const generated = getOpenerForcingRebidPassFailureLines(result);
-    if (result.passForce?.kind !== 'gameForce' || generated.length === 0 ||
+    if (result.forceViolatedByPass?.kind !== 'gameForce' || generated.length === 0 ||
         delivered(specific, prefix, 'Pass', system, generated).length !== 0 ||
         delivered(specific, prefix, 'Pass', system, [naturalForceReason]).length !== 1) {
       failures++; console.error('FAIL generic force displaced specific strong 2C feedback.');
@@ -11929,8 +11929,8 @@ function runNaturalCompetitiveRejectionFeedbackTests (): number {
     const board = makeRuleTestBoard(takeout).board;
     const system = { ...defaultBiddingSystem, ...takeout.requiredSystem };
     const prefix: Call[] = ['1H', 'Double', 'Pass'];
-    if (getUnmodeledContinuationForce(board.dealer, prefix, system)?.kind !== 'oneRoundForce' ||
-        evaluateUserCall('Pass', board, prefix, system).passForce !== null ||
+    if (getOutstandingForce(board.dealer, prefix, system)?.kind !== 'oneRoundForce' ||
+        evaluateUserCall('Pass', board, prefix, system).forceViolatedByPass !== null ||
         delivered(takeout, prefix, 'Pass', system, [naturalForceReason]).length !== 1) {
       failures++; console.error('FAIL categorical Pass feedback after takeout Double.');
     }
@@ -11983,7 +11983,7 @@ function runNaturalCompetitiveRejectionFeedbackTests (): number {
     const board = makeRuleTestBoard(signoff).board;
     const system = { ...defaultBiddingSystem, ...signoff.requiredSystem };
     const result = evaluateUserCall('Pass', board, signoff.practiceAuction.slice(0, 5), system);
-    if (result.userCallMatchingRules.length === 0 || result.passForce !== null ||
+    if (result.userCallMatchingRules.length === 0 || result.forceViolatedByPass !== null ||
         getOvercallerConventionFailureLines(result).length !== 0) {
       failures++; console.error('FAIL natural signoff mislabeled as transfer.');
     }
@@ -12215,7 +12215,7 @@ function runLaterStageTerminationGuidanceTests (): number {
     const previous = test.auction.slice(0,-1);
     const matches = evaluateUserCall(last, board, previous, test.system).userCallMatchingRules;
     const status = getBiddingTurnStatus(board, test.auction, test.system);
-    const obligation = getUnmodeledContinuationForce(board.dealer, test.auction, test.system);
+    const obligation = getOutstandingForce(board.dealer, test.auction, test.system);
     if (matches.length === 0 || status.kind !== 'noModeledStage' ||
         (obligation?.kind ?? null) !== test.expected) {
       failures++;
@@ -12248,7 +12248,7 @@ function runLaterStageTerminationGuidanceTests (): number {
       continue;
     }
     const { board } = makeRuleTestBoard(example);
-    const force = getUnmodeledContinuationForce(board.dealer, test.auction,
+    const force = getOutstandingForce(board.dealer, test.auction,
       { ...defaultBiddingSystem, ...example.requiredSystem });
     if (force?.kind !== test.kind || force.lastStage !== test.stage) {
       failures++;
@@ -12270,7 +12270,7 @@ function runLaterStageTerminationGuidanceTests (): number {
   ];
   for (const test of prefixes) {
     checks++;
-    const kind = getUnmodeledContinuationForce(gameBoard.dealer, test.auction, gameSystem)?.kind ?? null;
+    const kind = getOutstandingForce(gameBoard.dealer, test.auction, gameSystem)?.kind ?? null;
     if (kind !== test.expected) {
       failures++;
       console.error(`FAIL continuing 2/1 game force after ${test.auction.join(' ')}: ` +
@@ -12281,7 +12281,7 @@ function runLaterStageTerminationGuidanceTests (): number {
     deal.expectedBalancingCalls?.some((expected) => expected.ruleIds.includes('balance-takeout-double')))!;
   const { board: balancingBoard } = makeRuleTestBoard(balancing);
   checks++;
-  const balancingForce = getUnmodeledContinuationForce(balancingBoard.dealer,
+  const balancingForce = getOutstandingForce(balancingBoard.dealer,
     balancing.practiceAuction, defaultBiddingSystem);
   if (balancingForce?.kind !== 'oneRoundForce' || balancingForce.lastStage !== 'balancing') {
     failures++;
@@ -12448,9 +12448,9 @@ function runContinuousAuctionFeedbackTests (): number {
     practiceAuction: forceAuction,
   });
   const system = { ...dontOnSystem, twoLevelNewSuitResponse: 'twoOverOne' as const };
-  const forceNow = getUnmodeledContinuationForce(forcingBoard.dealer, forceAuction, system);
-  const forceAfterPass = getUnmodeledContinuationForce(forcingBoard.dealer, [...forceAuction, 'Pass'], system);
-  const forceAfterReply = getUnmodeledContinuationForce(forcingBoard.dealer, [...forceAuction, 'Pass', '4S'], system);
+  const forceNow = getOutstandingForce(forcingBoard.dealer, forceAuction, system);
+  const forceAfterPass = getOutstandingForce(forcingBoard.dealer, [...forceAuction, 'Pass'], system);
+  const forceAfterReply = getOutstandingForce(forcingBoard.dealer, [...forceAuction, 'Pass', '4S'], system);
   checked += 3;
   if (forceNow?.kind !== 'gameForce' || forceAfterPass?.kind !== 'gameForce' ||
       forceAfterReply !== null) {
@@ -12621,8 +12621,8 @@ function runCrossStageExplanationIntegrationTests (): number {
     const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
     const opponentTurn: Call[] = ['1S', 'Pass', '2C'];
     const partnerTurn: Call[] = [...opponentTurn, 'Pass'];
-    const opposing = getUnmodeledContinuationForce(board.dealer, opponentTurn, system);
-    const own = getUnmodeledContinuationForce(board.dealer, partnerTurn, system);
+    const opposing = getOutstandingForce(board.dealer, opponentTurn, system);
+    const own = getOutstandingForce(board.dealer, partnerTurn, system);
     const opposingGuidance = opposing === null ? [] :
       getOutstandingForceGuidance(opposing, 'W');
     const ownGuidance = own === null ? [] : getOutstandingForceGuidance(own, 'N');
@@ -12702,9 +12702,9 @@ function runCrossStageForceTests (): number {
     }
     const { board } = makeRuleTestBoard(deal);
     const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
-    const before = getUnmodeledContinuationForce(board.dealer,
+    const before = getOutstandingForce(board.dealer,
       test.auction.slice(0, test.before), system);
-    const after = getUnmodeledContinuationForce(board.dealer,
+    const after = getOutstandingForce(board.dealer,
       test.auction.slice(0, test.after), system);
     if (before?.kind !== 'gameForce' || after !== null) {
       failures++;
@@ -12722,8 +12722,8 @@ function runCrossStageForceTests (): number {
     const { board } = makeRuleTestBoard(natural);
     const system = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'twoOverOne' as const };
     const continued = [...natural.practiceAuction, 'Pass', '4S'] as Call[];
-    if (getUnmodeledContinuationForce(board.dealer, continued.slice(0, 7), system)?.kind !==
-          'gameForce' || getUnmodeledContinuationForce(board.dealer, continued, system) !== null) {
+    if (getOutstandingForce(board.dealer, continued.slice(0, 7), system)?.kind !==
+          'gameForce' || getOutstandingForce(board.dealer, continued, system) !== null) {
       failures++;
       console.error('FAIL natural game after unsupported continuation.');
     }
@@ -12834,8 +12834,8 @@ function runPublicForceIsolationTests (): number {
       failures++;
       console.error(`FAIL current assessment depends on earlier bidder's hand: ${test.first.description}.`);
     }
-    const firstForce = getUnmodeledContinuationForce(first.dealer, auction, system);
-    const secondForce = getUnmodeledContinuationForce(second.dealer, auction, system);
+    const firstForce = getOutstandingForce(first.dealer, auction, system);
+    const secondForce = getOutstandingForce(second.dealer, auction, system);
     checks++;
     if (firstForce === null || secondForce === null || firstForce.kind !== test.kind ||
         secondForce.kind !== test.kind ||
@@ -12857,7 +12857,7 @@ function runPublicForceIsolationTests (): number {
       const firstLines = getResponderForcingPassFailureLines(firstPass, 'responderRebid');
       const secondLines = getResponderForcingPassFailureLines(secondPass, 'responderRebid');
       checks++;
-      if (firstPass.passForce?.kind !== test.kind || firstLines.length === 0 ||
+      if (firstPass.forceViolatedByPass?.kind !== test.kind || firstLines.length === 0 ||
           JSON.stringify(firstLines) !== JSON.stringify(secondLines)) {
         failures++;
         console.error('FAIL responder Pass feedback depends on opener qualifying for the reverse.');
@@ -12867,7 +12867,7 @@ function runPublicForceIsolationTests (): number {
     const recorded = getRecordedPracticeCorrection(prefix, 'Pass', auction);
     checks++;
     if (recorded !== priorCall ||
-        getUnmodeledContinuationForce(second.dealer, [...prefix, recorded, 'Pass'], system)?.kind !== test.kind) {
+        getOutstandingForce(second.dealer, [...prefix, recorded, 'Pass'], system)?.kind !== test.kind) {
       failures++;
       console.error(`FAIL public force after recorded call substitution: ${test.first.description}.`);
     }
@@ -12895,7 +12895,7 @@ function runPublicForceIsolationTests (): number {
   for (const test of publicCases) {
     const system = { ...defaultBiddingSystem, ...test.settings };
     checks++;
-    if ((getUnmodeledContinuationForce('N', test.auction, system)?.kind ?? null) !== test.kind) {
+    if ((getOutstandingForce('N', test.auction, system)?.kind ?? null) !== test.kind) {
       failures++;
       console.error(`FAIL public force agreement/context ${test.auction.join(' ')}.`);
     }
@@ -12926,8 +12926,8 @@ function runEndingAndScopeStatusTests (): number {
     checks++;
     const { board, system, deal } = lookup('responder-rebid-after-two-over-one', 6);
     const naturalNt = [...deal.practiceAuction, 'Pass', '3NT'] as Call[];
-    if (getUnmodeledContinuationForce(board.dealer, deal.practiceAuction, system)?.kind !==
-          'gameForce' || getUnmodeledContinuationForce(board.dealer, naturalNt, system) !== null) {
+    if (getOutstandingForce(board.dealer, deal.practiceAuction, system)?.kind !==
+          'gameForce' || getOutstandingForce(board.dealer, naturalNt, system) !== null) {
       failures++;
       console.error('FAIL natural 3NT after 2/1 natural 2NT should reach game.');
     }
@@ -13171,7 +13171,7 @@ function runOpenerNaturalTwoNtAcceptanceTests (): number {
           (test.boundary === true && status.kind !== 'scopeBoundary') ||
           (previousEvidence !== undefined && evidence !== previousEvidence) ||
           meaning.status !== 'known' || !meaning.categories.includes('natural') || !meaning.categories.includes('signoff') ||
-          getUnmodeledContinuationForce('N', [...auction, '3NT'], system) !== null ||
+          getOutstandingForce('N', [...auction, '3NT'], system) !== null ||
           !auctionIsComplete(finalAuction) || getUnfulfilledForceAtAuctionEnd('N', finalAuction, system) !== null) {
         failures++;
         console.error(`FAIL NT acceptance: ${auction.join(' ')} ${JSON.stringify(test.hand)} (${status.kind}).`);
@@ -13314,7 +13314,7 @@ function runDefensiveNtProtectionTests (): number {
           status.kind !== (test.qualifies ? 'supported' : 'scopeBoundary') ||
           calls.includes('Pass') || meaning.status !== (sandwich ? 'known' : 'unknown') ||
           (meaning.status === 'known' && !meaning.categories.includes('invitational')) ||
-          getUnmodeledContinuationForce('N', [...auction, test.call], system) !== null ||
+          getOutstandingForce('N', [...auction, test.call], system) !== null ||
           !auctionIsComplete(finalAuction) || getUnfulfilledForceAtAuctionEnd('N', finalAuction, system) !== null) {
         failures++;
         console.error(`FAIL defensive NT protection: ${test.ruleId}, ${auction.join(' ')}, ${JSON.stringify(test.hand)}.`);
@@ -13430,7 +13430,7 @@ function runTwoNtGamePlacementTests (): number {
           (test.qualifies && status.kind !== 'supported') ||
           (test.id === directId ? meaning.status !== 'known' || !meaning.categories.includes('signoff') :
             meaning.status !== 'unknown') ||
-          getUnmodeledContinuationForce('N', [...auction, '3NT'], system) !== null ||
+          getOutstandingForce('N', [...auction, '3NT'], system) !== null ||
           !auctionIsComplete(finalAuction) || getUnfulfilledForceAtAuctionEnd('N', finalAuction, system) !== null ||
           (checkExplanation && (lines.length === 0 || lines.some((line) => !delivered.includes(line))))) {
         failures++;
@@ -13544,7 +13544,7 @@ function runOpenerNaturalOneNtGameTests (): number {
           (test.alternative !== undefined && !calls.includes(test.alternative)) ||
           meaning.status !== 'known' || !meaning.categories.includes('natural') ||
           !meaning.categories.includes(call === '2NT' ? 'invitational' : 'signoff') ||
-          getUnmodeledContinuationForce('N', [...auction, call], system) !== null ||
+          getOutstandingForce('N', [...auction, call], system) !== null ||
           !auctionIsComplete(finalAuction) || getUnfulfilledForceAtAuctionEnd('N', finalAuction, system) !== null ||
           (call === '3NT' && explanation.some((line) => line.includes('Advancer\'s natural NT advance promised')))) {
         failures++;

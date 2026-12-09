@@ -3,7 +3,7 @@
 
 import type { CallEvidence, BidRule, BidStage, Call } from './bidding-types';
 import { getApplicableCandidateCalls, type BidEvalResult, type BiddingTurnStatus,
-         type CandidateCallMatch, type UnmodeledContinuationForce } from './biddingEvaluation';
+         type CandidateCallMatch, type OutstandingForce } from './biddingEvaluation';
 import type { HandFacts, Seat } from './cards';
 
 ///
@@ -35,7 +35,7 @@ export function getBidExplanationLines(request: BidExplanationRequest): string[]
   // Preserve specific explanations and judgment boundaries. Only supplement otherwise generic
   // feedback on a supported turn with the reviewed natural game-forcing Pass assessment.
   if (reasons.length === 0 && status.kind === 'supported' && stage !== 'responderRebid' &&
-      result !== null && result.passForce?.kind === 'gameForce') {
+      result !== null && result.forceViolatedByPass?.kind === 'gameForce') {
     reasons.push("Partner's natural bid establishes a game force. Pass does not satisfy that obligation.");
   }
   if (result !== null && (status.kind === 'supported' || reasons.length > 0)) {
@@ -377,7 +377,7 @@ function appendComparisonExplanations(lines: string[], result: BidEvalResult,
       ...result,
       normalizedCall: candidate.call,
       userCallMatchingRules: applicable.filter((item) => item.call === candidate.call).map((item) => item.rule),
-      passForce: null,
+      forceViolatedByPass: null,
     };
     if (lines[lines.length - 1] !== '' && explainedRuleIds.size > 0) lines.push('');
     appendMatchedCallExplanation(lines, comparisonResult, candidate.rule, handFacts, auctionLength,
@@ -456,7 +456,7 @@ function buildUnjudgedCallExplanation(title: string, call: Call,
 /// prompt may appear while the opponents are deciding their own call.
 /// This is advisory feedback, not a new eligibility or forcing test.
 export function getOutstandingForceGuidance(
-    force: UnmodeledContinuationForce, nextSeat: Seat): string[] {
+    force: OutstandingForce, nextSeat: Seat): string[] {
   const northSouth = force.forcingSeat === 'N' || force.forcingSeat === 'S';
   const nextIsNorthSouth = nextSeat === 'N' || nextSeat === 'S';
   const partnership = northSouth ? 'North–South' : 'East–West';
@@ -8314,8 +8314,8 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
 /// the available natural rebids require further judgment.
 export function getResponderForcingPassFailureLines(result: BidEvalResult,
     stage: BidStage | null): string[] {
-  if (stage !== 'responderRebid' || result.passForce === null) return [];
-  if (result.passForce.kind === 'gameForce') {
+  if (stage !== 'responderRebid' || result.forceViolatedByPass === null) return [];
+  if (result.forceViolatedByPass.kind === 'gameForce') {
     return ['The partnership has established a game force but has not yet placed the contract ' +
       'at game, so responder cannot Pass here.'];
   }

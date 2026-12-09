@@ -70,15 +70,17 @@ export interface BidEvalResult extends CurrentContextRules {
   normalizedCall: Call | null;
   // Applicable concrete-call rules matching the submitted call; excludes scope boundaries.
   userCallMatchingRules: BidRule[];
-  // A confirmed forcing obligation relevant to feedback on an unmatched Pass. Null does not
-  // imply Pass is appropriate; only the reviewed forcing-Pass treatments are assessed here.
-  passForce: UnmodeledContinuationForce | null;
+  // The outstanding forcing obligation that the user's Pass violates when no bidding rule
+  // supports that Pass.  Null means no such violation was established, not necessarily that Pass is
+  // appropriate.
+  forceViolatedByPass: OutstandingForce | null;
 }
 
-/// Explain an outstanding force at an unmodeled turn or the end of a practice exercise.
-/// This does not recommend a concrete continuation or change call eligibility. A reviewed
-/// public meaning establishes the obligation even if the actual bidder did not qualify.
-export type UnmodeledContinuationForce = {
+/// An outstanding one-round or game-forcing obligation established by the public meanings of calls
+/// already made in the auction.  These meanings depend on the auction and partnership agreements.
+/// Used for instructional feedback without prescribing a particular continuation or restricting
+/// legal calls.
+export type OutstandingForce = {
   kind: 'gameForce' | 'oneRoundForce';
   // Modeled stage in which the outstanding forcing call was made.
   lastStage: BidStage;
@@ -157,24 +159,27 @@ export function evaluateUserCall (inputCall: Call, board: Board, auction: Call[]
       : `User call ${inputCall} satisfied ${matchingRulesForUserCall.length} rule(s).`,
   ];
   const passForce = inputCall === 'Pass' && matchingRulesForUserCall.length === 0
-    ? getPassForce(board.dealer, auction, system) : null;
+    ? getForceViolatedByPass(board.dealer, auction, system) : null;
   return {
     ...currentRules,
     normalizedCall: inputCall,
     userCallMatchingRules: matchingRulesForUserCall,
-    passForce,
+    forceViolatedByPass: passForce,
     telemetryLines,
   };
 } //evaluateUserCall()
 
-/// Assess a publicly established obligation for feedback on a Pass that no rule supports.
-/// Preserve the reviewed responder-rebid treatment. Elsewhere, limit this assessment to
-/// partner's immediately preceding natural game-forcing bid after an opposing Pass.
-/// Other forcing decisions, including penalty conversion of Doubles, retain their specialized
-/// explanations or judgment boundaries; this helper does not determine call legality.
-function getPassForce (dealer: Seat, auction: Call[], system: BiddingSystem):
-    UnmodeledContinuationForce | null {
-  const force = getUnmodeledContinuationForce(dealer, auction, system);
+/// getForceViolatedByPass identifies a forcing obligation that the user's entered Pass violates.
+/// The caller has established that no bidding rule supports the Pass.  For responder rebids,
+/// recognize both unanswered one-round forces and outstanding game forces.  At other stages, limit
+/// the assessment to partner's natural game-forcing bid immediately followed by an opponent's Pass.
+/// This narrower assessment avoids rejecting Pass in situations requiring additional judgment, such
+/// as converting a takeout Double to penalties.  The result provides instructional feedback and
+/// does not affect call legality.
+///
+function getForceViolatedByPass (dealer: Seat, auction: Call[], system: BiddingSystem):
+    OutstandingForce | null {
+  const force = getOutstandingForce(dealer, auction, system);
   if (force === null) return null;
   // A one-round force requires partner to act; either member of a partnership can be bound
   // by a game force. Never attribute an opponent's obligation to the current bidder.
@@ -369,13 +374,12 @@ export type CallPublicMeaning =
 /// After substantive opposing action, next-turn guidance does not presume the
 /// obligation survives unchanged. Auction-end feedback can separately review
 /// an earlier public game force without prescribing a competitive call.
-export function getUnmodeledContinuationForce (dealer: Seat, auction: Call[],
-                                               system: BiddingSystem,
-                                               includeOpposingCompetition = false) :    
-      UnmodeledContinuationForce | null {
+export function getOutstandingForce (dealer: Seat, auction: Call[], system: BiddingSystem,
+                                     includeOpposingCompetition = false) :    
+      OutstandingForce | null {
   if (auction.length === 0 || auctionIsComplete(auction)) return null;
   const lastIndex = auction.length - 1;
-  let oneRound: UnmodeledContinuationForce | null = null;
+  let oneRound: OutstandingForce | null = null;
   // Cache by physical call index for this traversal only, including subsequent game-placement
   // checks. The prefix before each call determines its original public context and meaning.
   const meanings = new Map<number, { context: AuctionEvalContext; meaning: CallPublicMeaning }>();
@@ -435,7 +439,7 @@ export function getUnmodeledContinuationForce (dealer: Seat, auction: Call[],
     meanings.set(index, info);
     return info;
   }
-} //getUnmodeledContinuationForce()
+} //getOutstandingForce()
 
 /// Completed auctions can leave a publicly established force unanswered.
 /// Competition may require judgment; this information never grades or blocks
@@ -455,14 +459,14 @@ export function getUnfulfilledForceAtAuctionEnd (dealer: Seat, auction: Call[],
   const lastCallIndex = auction.findLastIndex((call) => call !== 'Pass');
   if (lastCallIndex < 0) return null;
   const beforeLastPass = auction.slice(0, -1);
-  if (getUnmodeledContinuationForce(dealer, beforeLastPass, system)?.kind === 'gameForce') {
+  if (getOutstandingForce(dealer, beforeLastPass, system)?.kind === 'gameForce') {
     return { kind: 'gameForce', interveningCompetition: false };
   }
   // Opponent interference suspends a recommendation, not the historical
   // game-forcing promise. Warn conservatively only when the final contract
   // is an undoubled partscore, rather than guessing about competitive games
   // or whether defending a doubled contract was preferable.
-  if (getUnmodeledContinuationForce(dealer, beforeLastPass, system, true)?.kind === 'gameForce') {
+  if (getOutstandingForce(dealer, beforeLastPass, system, true)?.kind === 'gameForce') {
     const lastBidIndex = auction.findLastIndex((call) => parseSuitBid(call) !== null);
     if (lastBidIndex >= 0 && lastCallIndex === lastBidIndex &&
         !isGameContract(auction[lastBidIndex]!)) {

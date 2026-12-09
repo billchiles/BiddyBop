@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent, type ReactNode } from 'react';
-import { evaluateUserCall, getApplicableCandidateCalls, getBiddingTurnStatus, getUnmodeledContinuationForce,
+import { evaluateUserCall, getApplicableCandidateCalls, getBiddingTurnStatus, getOutstandingForce,
          getUnfulfilledForceAtAuctionEnd, normalizeCallInput,
-         type BidEvalResult, type BiddingTurnStatus, type UnmodeledContinuationForce,
+         type BidEvalResult, type BiddingTurnStatus, type OutstandingForce,
          type UnfulfilledAuctionForce } from '../models/biddingEvaluation';
 import { getNextBiddingRuleStage, getNextSeat, getDirectInterference, getRecordedPracticeCorrection, isPracticeSequenceComplete, isLegalCall } from '../models/auction';
 import { getHandFacts, SEATS, SUITS, type Board, type Hand, type Seat } from '../models/cards';
@@ -80,7 +80,7 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
     [board.dealer, auction, biddingSystem, auctionComplete]);
   const outstandingForce = useMemo(() => biddingTurnStatus.kind === 'auctionComplete' ||
     (biddingTurnStatus.kind === 'supported' && !practiceComplete) ? null :
-    getUnmodeledContinuationForce(board.dealer, auction, biddingSystem),
+    getOutstandingForce(board.dealer, auction, biddingSystem),
     [board.dealer, auction, biddingSystem, biddingTurnStatus, practiceComplete]);
   // At an unjudged practice turn, show the preset continuation without implying its alternatives
   // have been evaluated.
@@ -541,7 +541,7 @@ function formatHand (hand: Hand): string {
 /// sequence completion.  Do not reveal recommended bids before the user enters a call.
 ///
 function getNextTurnGuidance (seat: Seat, status: BiddingTurnStatus, practiceComplete: boolean,
-                              outstandingForce: UnmodeledContinuationForce | null,
+                              outstandingForce: OutstandingForce | null,
                               practiceStep: {recordedCall: Call; followingSeat: Seat | null;
                                              followingStage: BidStage | null } | null,
                               unfulfilledAuctionForce: UnfulfilledAuctionForce | null): string[] {
