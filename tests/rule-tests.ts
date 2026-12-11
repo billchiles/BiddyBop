@@ -921,10 +921,18 @@ function runSandwichOneNtAndSimpleRaiseTests (): number {
   const boundary = getRulesForCurrentContext(exceptional, exceptionalAuction, system);
   // A qualifying Double takes precedence over the exceptional-five judgment boundary.
   check(getApplicableCandidateCalls(boundary).some(({ call }) => call === 'Double'), 'constructive Double beats boundary');
+  check(boundary.ruleDiagnostics.find(({ rule }) =>
+    rule.id === 'sandwich-overcall-pass-after-simple-raise')?.candidates.find(({ call }) =>
+    call === 'Pass')?.callEvidence?.fallbackPassSuppression === 'constructiveCall',
+    'constructive Double suppresses qualifying fallback Pass even when a boundary also applies');
   const nonconforming = makeBoard({ S: '74', H: 'AKJ95', D: 'AQ62', C: '83' });
   const boundaryOnly = getRulesForCurrentContext(nonconforming, exceptionalAuction, system);
   check(getApplicableCandidateCalls(boundaryOnly).length === 0 &&
     boundaryOnly.applicableRules.some(({ kind }) => kind === 'scopeBoundary'), 'exceptional five boundary beats Pass');
+  check(boundaryOnly.ruleDiagnostics.find(({ rule }) =>
+    rule.id === 'sandwich-overcall-pass-after-simple-raise')?.candidates.find(({ call }) =>
+    call === 'Pass')?.callEvidence?.fallbackPassSuppression === 'scopeBoundary',
+    'judgment boundary suppresses qualifying fallback Pass');
   const weak = makeBoard({ S: 'AKJ95', H: '64', D: '862', C: '973' });
   check(getApplicableCandidateCalls(getRulesForCurrentContext(weak, ['1H', 'Pass', '2H'], system))
     .some(({ call }) => call === 'Pass'), 'ordinary weak hand supports Pass');
@@ -945,6 +953,12 @@ function runSandwichOneNtAndSimpleRaiseTests (): number {
     const result = getRulesForCurrentContext(strong, auction, system);
     check(getApplicableCandidateCalls(result).length === 0 &&
       result.applicableRules.some(({ kind }) => kind === 'scopeBoundary'), '18-HCP nonconforming boundary');
+    const fallback = result.ruleDiagnostics.find(({ rule }) =>
+      rule.id === (auction[2] === '1NT' ? 'sandwich-overcall-pass-after-natural-1nt' :
+        'sandwich-overcall-pass-after-simple-raise'))?.candidates.find(({ call }) => call === 'Pass');
+    check(fallback !== undefined && !fallback.ruleApplies &&
+      fallback.callEvidence?.fallbackPassSuppression === undefined,
+      'failed Pass hand qualification is not suppression');
   }
   const practice = [...SIMPLE_OVERCALL_TEST_DEALS, ...TAKEOUT_DOUBLE_TEST_DEALS].filter((deal) =>
     deal.expectedOvercallCalls?.some(({ ruleIds }) => ruleIds.some((id) =>
@@ -4231,17 +4245,42 @@ function runUnmodeledDirectDefenseBoundaryTests (): number {
   for (const test of cases) {
     const { board } = makeBoard(test.name, test.east, test.auction, test.dealer ?? 'N');
     const status = getBiddingTurnStatus(board, test.auction, dontOnSystem);
-    const candidates = getApplicableCandidateCalls(evaluateUserCall('Pass', board,
-      test.auction, dontOnSystem));
+    const result = evaluateUserCall('Pass', board, test.auction, dontOnSystem);
+    const candidates = getApplicableCandidateCalls(result);
     const boundary = status.kind === 'scopeBoundary' ? status.rule.id : null;
     const expectedAction = candidates.some(({ call, rule }) =>
       call === test.expectedCall && rule.id === test.expectedRule);
     const hasFallbackPass = candidates.some(({ rule }) =>
       rule.id === 'overcall-pass-no-qualifying-action');
+    const fallback = result.ruleDiagnostics.find(({ rule }) =>
+      rule.id === 'overcall-pass-no-qualifying-action')?.candidates.find(({ call }) => call === 'Pass');
+    const suppression = test.name === 'ordinary constructive action suppresses Pass'
+      ? 'constructiveCall' : undefined;
     const good = status.kind === test.expectedStatus &&
+      fallback?.callEvidence?.fallbackPassSuppression === suppression &&
       (test.expectedBoundary === undefined
         ? expectedAction && (test.expectedCall === 'Pass' || !hasFallbackPass)
         : boundary === test.expectedBoundary && candidates.length === 0);
+    if (suppression === 'constructiveCall') {
+      const explanationInput = {
+        title: 'Review', call: 'Pass' as const, result, status,
+        handFacts: getHandFacts(board.deal.E), auctionLength: test.auction.length,
+        previewLines: [], seatLabel: 'E' as const, recordedUnjudged: false,
+      };
+      const before = getBidExplanationLines(explanationInput);
+      result.telemetryLines.length = 0;
+      for (const diagnostic of result.ruleDiagnostics) {
+        diagnostic.telemetryLines.length = 0;
+        for (const candidate of diagnostic.candidates) candidate.telemetryLines.length = 0;
+      }
+      const after = getBidExplanationLines(explanationInput);
+      if (!before.some((line) => line.includes('1S') &&
+          line.includes('[overcall-pass-no-qualifying-action]')) ||
+          JSON.stringify(before) !== JSON.stringify(after)) {
+        failures++;
+        console.error('FAIL C3: competitive Pass explanation missing or dependent on telemetry.');
+      }
+    }
     if (!good) {
       failures++;
       console.error(`FAIL C3 ${test.name}: status ${status.kind}, boundary ${boundary ?? '-'}, ` +
