@@ -544,9 +544,9 @@ function inferNaturalGamePlacement
   });
 } //inferNaturalGamePlacement()
 
-/// getPriorCallMeaning returns the public context and meaning of the call at index, interpreting it
-/// using the auction immediately preceding that call.  Reuse or populate the caller's cache, which
-/// must correspond to the same dealer, auction, and bidding agreements.
+/// getCallMeaningForGOF returns the public context and meaning of the call at index, interpreting
+/// it using the auction immediately preceding that call.  Reuse or populate the caller's cache,
+/// which must correspond to the same dealer, auction, and bidding agreements.
 ///
 function getCallMeaningForGOF
     (index: number, dealer: Seat, auction: Call[], system: BiddingSystem,
@@ -563,7 +563,7 @@ function getCallMeaningForGOF
 }
 
 ///
-//// Evaluation context and stage rule selection xxx
+//// Evaluation context and stage rule selection
 ///
 
 /// makeRuleEvalContext derives rule inputs from the board and auction.  The caller supplies the
@@ -573,21 +573,24 @@ function getCallMeaningForGOF
 ///
 export function makeRuleEvalContext (board: Board, auction: Call[],
                                      system: BiddingSystem): RuleEvalContext {
-  const context = makeAuctionPublicContext(board.dealer, auction, system);
+  const context = makeAuctionPublicContext (board.dealer, auction, system);
   const hand = board.deal[context.seat];
   return { ...context, hand, handFacts: getHandFacts(hand) };
 }
 
-/// Derive the acting seat and modeled stage from public auction information alone.
-/// This also supports interpreting an earlier call without access to its bidder's hand.
+/// makeAuctionPublicContext derives the acting seat and modeled stage from public auction
+/// information alone.  This also supports interpreting an earlier call without access to its
+/// bidder's hand.
+///
 export function makeAuctionPublicContext (dealer: Seat, auction: Call[],
                                           system: BiddingSystem): AuctionEvalContext {
   return { dealer, seat: getNextSeat(dealer, auction),
-    stage: getNextBiddingRuleStage(dealer, auction, system), auction };
+           stage: getNextBiddingRuleStage(dealer, auction, system), auction };
 }
 
-/// getRulesForStage chooses the relevant rule bucket before hand evaluation. A missing stage
+/// getRulesForStage chooses the relevant rule bucket before hand evaluation.  A missing stage
 /// deliberately selects no rules; termination policy is handled separately.
+///
 export function getRulesForStage (stage: BidStage | null): BidRule[] {
   switch (stage) {
     case 'opening':
@@ -616,31 +619,34 @@ export function getRulesForStage (stage: BidStage | null): BidRule[] {
 //// Public call meaning
 ///
 
-/// Interpret an actual call from the public context immediately preceding it. Do not evaluate
-/// private hand requirements, candidate preferences, suppressors or evidence. A rule containing
-/// executable qualification/refinement must explicitly identify its reviewed public calculation.
+/// getCallPublicMeaning determines what a call communicates under the partnership agreements and
+/// the auction immediately preceding that call.  Do not evaluate private hand requirements,
+/// candidate preferences, suppressors or hand-specific evidence.  Rules with a callRefinement or
+/// appliesWhen function must supply deriveCallPublicMeaning to determine which of their declared
+/// calls carry the rule's meaning using public information alone.  Otherwise, skip the rule.
+///
 export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
                                       system: BiddingSystem): CallPublicMeaning {
-  if (!isLegalCall(call, context.auction)) {
+  if (! isLegalCall(call, context.auction)) {
     return { status: 'unknown', categories: [] };
   }
   const rules = getActiveBiddingRules(getRulesForStage(context.stage), system);
   const meanings: CallCategory[][] = [];
   for (const rule of rules) {
     if (rule.kind === 'scopeBoundary' || rule.calls === undefined ||
-        rule.callCategory === undefined || !rule.calls.includes(call) ||
-        !auctionContextRuleMatches(rule.auctionContext, context, system)) {
+        rule.callCategory === undefined || ! rule.calls.includes(call) ||
+        ! auctionContextRuleMatches(rule.auctionContext, context, system)) {
       continue;
     }
-    const mechanicallyAvailable = rule.calls.filter((candidate) =>
+    const legalCalls = rule.calls.filter((candidate) =>
       isLegalCall(candidate, context.auction));
-    const available = filterSandwichResponderPublicCalls(filterReusedOpenerRebidPublicCalls(
-      filterOpenerGameForceCompetitionCalls(rule, mechanicallyAvailable, context, system),
+    const availableCalls = filterSandwichResponderPublicCalls(filterReusedOpenerRebidPublicCalls(
+      filterOpenerGameForceCompetitionCalls(rule, legalCalls, context, system),
       getReusedOpenerRebidOpponentSuits(rule, context, system)), context, system);
-    if (!available.includes(call)) continue;
-    const derive = rule.deriveCallPublicMeaning;
-    if (derive !== undefined) {
-      if (!derive(available, context, system).calls.includes(call)) continue;
+    if (! availableCalls.includes(call)) continue;
+    const ruleMeaningFunct = rule.deriveCallPublicMeaning;
+    if (ruleMeaningFunct !== undefined) {
+      if (! ruleMeaningFunct(availableCalls, context, system).calls.includes(call)) continue;
     } else if (rule.callRefinement !== undefined || typeof rule.appliesWhen === 'function') {
       continue;
     }
@@ -648,20 +654,35 @@ export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
   }
   if (meanings.length === 0) return { status: 'unknown', categories: [] };
   return combinePublicCallCategories(meanings);
+} //getCallPublicMeaning()
+
+/// getActiveBiddingRules returns the rules enabled by the current bidding agreements.  Rules
+/// without an agreement constraint are always enabled.
+///
+export function getActiveBiddingRules (rules: BidRule[], system: BiddingSystem): BidRule[] {
+  return rules.filter((rule) =>
+    rule.agreement === undefined ||
+    system[rule.agreement.setting] === rule.agreement.value);
 }
 
-/// A missing natural/conventional tag is incomplete rather than a contradictory meaning.
-/// Forcing status, however, must agree; private plans cannot resolve public disagreement.
+/// combinePublicCallCategories returns the combined public meaning of a call from all rules that
+/// describe it, or an ambiguous meaning if their categories conflict.  All rules must agree on
+/// forcing status and whether the call places the contract at game.  Natural and conventional
+/// categories are mutually exclusive ('ambiguous'), as are invitational and signoff categories.
+/// Otherwise, merge the categories, allowing one rule to supply information omitted by another.
+///
 function combinePublicCallCategories (meanings: CallCategory[][]): CallPublicMeaning {
-  const force = (categories: CallCategory[]) => categories.includes('gameForcing') ? 'gameForcing' :
-    categories.includes('forcing') ? 'forcing' : 'none';
+  const forceKind = (categories: CallCategory[]) => 
+    categories.includes('gameForcing') ? 'gameForcing' :
+      categories.includes('forcing') ? 'forcing' : 'none';
   const first = meanings[0]!;
+  // flatten all category arrays into one, new set uniquifies keeping first occurrence order
   const categories = [...new Set(meanings.flat())];
-  if (meanings.some((meaning) => force(meaning) !== force(first)) ||
+  if (meanings.some((meaning) => forceKind(meaning) !== forceKind(first)) ||
       (categories.includes('natural') && categories.includes('conventional')) ||
       (categories.includes('invitational') && categories.includes('signoff')) ||
       (categories.includes('gamePlacement') && meanings.some((meaning) =>
-        !meaning.includes('gamePlacement')))) {
+        ! meaning.includes('gamePlacement')))) {
     return { status: 'ambiguous', categories: [] };
   }
   return { status: 'known', categories };
@@ -681,11 +702,17 @@ export function evaluateRules (rules: BidRule[], context: RuleEvalContext,
     .map((rule) => evaluateRule(rule, context, system));
 }
 
+/// evaluateRule determines which of a rule's candidate calls qualify given the bidder's hand,
+/// auction, and partnership agreements.  The rule applies if at least one candidate qualifies or if
+/// its scope boundary condition is satisfied.  Return the candidate evaluations, supporting
+/// evidence, and telemetry.  The caller has already matched the rule to the auction context.
+///
 function evaluateRule (rule: BidRule, context: RuleEvalContext,
                        system: BiddingSystem): RuleEvalResult {
   const telemetryLines: string[] = [];
   const candidates: CandidateCallMatch[] = [];
   telemetryLines.push(`Rule ${rule.id}: ${rule.title}.`);
+  // Scope boundary rules establish limitations on bidding guidance without proposing calls.
   if (rule.kind === 'scopeBoundary') {
     const result = rule.scopeBoundaryWhen === undefined
       ? { success: true, telemetryLines: ['Scope boundary applies to this auction context.'] }
@@ -696,6 +723,7 @@ function evaluateRule (rule: BidRule, context: RuleEvalContext,
       : '  FAIL: scope boundary does not apply to this hand.');
     return { rule, candidates, ruleApplies: result.success, telemetryLines };
   }
+  // Determine the legal and contextually appropriate calls after any rule-specific refinement.
   const callResult = getRuleCalls(rule, context, system);
   const calls = callResult.calls;
   telemetryLines.push(...callResult.telemetryLines.map((line) => `  ${line}`));
@@ -705,26 +733,25 @@ function evaluateRule (rule: BidRule, context: RuleEvalContext,
       callEvidence: callResult.callEvidence };
   }
   telemetryLines.push(`  Rule has ${calls.length} candidate call(s): ${calls.join(', ')}.`);
+  // Evaluate each candidate against the bidder's hand and retain failures for explanations.
   for (const call of calls) {
     const candidate = evaluateCandidateCall(rule, call, context, system);
     candidates.push(candidate);
-
     for (const line of candidate.telemetryLines) {
       telemetryLines.push(`  ${line}`);
     }
   }
-  const pass = candidates.some((candidate) => candidate.ruleApplies);
-  if (pass) {
-    telemetryLines.push('  PASS: at least one call candidate matched.');
+  const ruleApplies = candidates.some((candidate) => candidate.ruleApplies);
+  if (ruleApplies) {
+    telemetryLines.push('  SUCCESS: at least one call candidate matched.');
   } else {
     telemetryLines.push('  FAIL: no call candidate matched.');
   }
-  return { rule, candidates, ruleApplies: pass, telemetryLines,
+  return { rule, candidates, ruleApplies: ruleApplies, telemetryLines,
     callEvidence: callResult.callEvidence };
 }
 
-
-/// getRuleCalls first removes mechanically unavailable calls and context-level reuse exclusions,
+/// xxxxgetRuleCalls first removes mechanically unavailable calls and context-level reuse exclusions,
 /// then refines the remaining candidates.  Refiners never have to select an illegal or
 /// semantically repurposed call before alternative calls are considered.
 ///
@@ -806,6 +833,14 @@ function getReusedOpenerRebidOpponentSuits (rule: BidRule, context: AuctionEvalC
   return getOpponentNaturallyBidSuitsForOpenerRebid(context.dealer, context.auction);
 }
 
+/// Natural responder continuations must not treat a naturally named opposing suit as
+/// a new suit. The public filter never evaluates a stopper or any private requirement.
+function filterSandwichResponderPublicCalls (calls: Call[], context: AuctionEvalContext,
+    system: BiddingSystem): Call[] {
+  const suits = getSandwichResponderOpponentSuits(context, system);
+  return filterReusedOpenerRebidPublicCalls(calls, suits);
+}
+
 /// Natural opener rebids cannot name an opposing natural suit; that would be a cuebid.
 /// Natural NT remains publicly interpretable even when the actual bidder lacks a stopper.
 function filterReusedOpenerRebidPublicCalls (calls: Call[], opponentSuits: Suit[]): Call[] {
@@ -814,14 +849,6 @@ function filterReusedOpenerRebidPublicCalls (calls: Call[], opponentSuits: Suit[
     const bid = parseSuitBid(call);
     return bid === null || bid.strain === 'NT' || !opponentSuits.includes(bid.strain);
   });
-}
-
-/// Natural responder continuations must not treat a naturally named opposing suit as
-/// a new suit. The public filter never evaluates a stopper or any private requirement.
-function filterSandwichResponderPublicCalls (calls: Call[], context: AuctionEvalContext,
-    system: BiddingSystem): Call[] {
-  const suits = getSandwichResponderOpponentSuits(context, system);
-  return filterReusedOpenerRebidPublicCalls(calls, suits);
 }
 
 /// Include the later natural advance, but not printed artificial denominations or
@@ -844,23 +871,6 @@ function getSandwichResponderOpponentSuits (context: AuctionEvalContext, system:
   return suits;
 }
 
-///
-//// Agreement filtering
-///
-
-/// Returns the rules enabled by the current bidding agreements.  Rules without an agreement are
-/// always enabled.  The bidding evaluator should receive this active rule set rather than decide
-/// between agreement variants while evaluating a hand.
-///
-export function getActiveBiddingRules (rules: BidRule[], system: BiddingSystem): BidRule[] {
-  return rules.filter((rule) =>
-    rule.agreement === undefined ||
-    system[rule.agreement.setting] === rule.agreement.value);
-}
-
-///
-//// Individual candidate qualification
-///
 
 /// evaluateCandidateCall evaluates one concrete call from one already auction-matched rule.  If
 /// there is no appliesWhen, the call has no additional hand constraint.
@@ -1876,7 +1886,7 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
   }
 
   return true;
-}
+} //auctionContextRuleMatches()
 
 /// Interpret opener's actual second call for subsequent sandwich decisions.
 /// Each public interpretation uses a strictly shorter prefix, never a private hand.
