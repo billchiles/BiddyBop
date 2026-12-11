@@ -1446,7 +1446,7 @@ export const OpenerRebidRules: BidRule[] = [
   {
     id: 'opener-rebid-boundary-after-sandwich-game-forcing-response',
     kind: 'scopeBoundary',
-    title: 'Judgment after a historical game force',
+    title: 'Judgment after a prior game force',
     auctionContext: { stage: 'openerRebid',
       sandwichResponseKind: ['naturalNonjumpTwoLevelNewSuit', 'higherGameForcingResponse'],
       sandwichResponseGameForcing: true,

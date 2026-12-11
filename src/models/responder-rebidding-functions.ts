@@ -911,7 +911,7 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
 }
 
 
-/// At responder's rebid, use the same natural game placement interpretation as historical
+/// At responder's rebid, use the same natural game placement interpretation as prior
 /// force tracking, independently of whether responder's hand qualifies for Pass.
 export function responderTwoOverOneReachedGame (context: AuctionEvalContext): boolean {
   return context.stage === 'responderRebid' &&

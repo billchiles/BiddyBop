@@ -158,8 +158,10 @@ export function evaluateUserCall (inputCall: Call, board: Board, auction: Call[]
         : `Scope boundary ${boundary.id} applies; ${inputCall} is not judged by a candidate rule.`
       : `User call ${inputCall} satisfied ${matchingRulesForUserCall.length} rule(s).`,
   ];
+  // see if user passed when there was a force obligation pending
   const passForce = inputCall === 'Pass' && matchingRulesForUserCall.length === 0
     ? getForceViolatedByPass(board.dealer, auction, system) : null;
+  // done
   return {
     ...currentRules,
     normalizedCall: inputCall,
@@ -304,10 +306,10 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
 //// Next bidding-turn status
 ///
 
-/// What feedback the trainer can give for the next physical bidding turn. This status never
-/// controls auction entry: every mechanically legal call is allowed in New Deal, even when
-/// the trainer cannot evaluate it. Only real auction completion or the recorded end of a
-/// Test Deal disables entry.
+/// What feedback the trainer can give for the next physical bidding turn.  This status never
+/// controls auction entry: every mechanically legal call is allowed in New Deal, even when the
+/// app cannot evaluate it.  Only real auction completion or the recorded end of a Test Deal
+/// disables user call entry.
 export type BiddingTurnStatus =
   // Actual bridge auction ended (four opening Passes or three Passes after a contract).
   | { kind: 'auctionComplete' }
@@ -322,17 +324,20 @@ export type BiddingTurnStatus =
   | { kind: 'noModeledStage' }
   ;
 
-/// Classify rule feedback for the next turn, without limiting the user's ability to bid.
-/// Stage selection and rule qualification are separate: a recognized stage can still have
-/// no qualifying bid. Scope boundaries explain judgment limits but do not end the auction.
+/// getBiddingTurnStatus classifies rule feedback for the next turn, without limiting the user's
+/// ability to bid.  Stage selection and rule qualification are separate: a recognized stage can
+/// still have no qualifying bid.  Scope boundaries explain judgment limits but do not end the
+/// auction.
+///
 export function getBiddingTurnStatus (board: Board, auction: Call[],
                                       system: BiddingSystem): BiddingTurnStatus {
   if (auctionIsComplete(auction)) return { kind: 'auctionComplete' };
   const stage = getNextBiddingRuleStage(board.dealer, auction, system);
   if (stage === null) return { kind: 'noModeledStage' };
-
+  // do any rules for the next stage produce calls
   const currentRules = getRulesForCurrentContext(board, auction, system);
   if (getApplicableCandidateCalls(currentRules).length > 0) return { kind: 'supported', stage };
+  // did we hit a judgment boundary
   const boundary = currentRules.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
   if (boundary !== undefined) return { kind: 'scopeBoundary', stage, rule: boundary };
   return { kind: 'noApplicableRule', stage, hasAuctionTreatment: currentRules.ruleDiagnostics.some(
@@ -356,8 +361,56 @@ export function getApplicableCandidateCalls (result: CurrentContextRules): Candi
 }
 
 ///
-//// Historical forcing obligations
+//// Forcing obligations
 ///
+
+/// Completed auctions can leave a publicly established force unanswered.  Competition may require
+/// judgment; this information never grades or blocks a legal competitive Pass, Double, or bid.
+export type UnfulfilledAuctionForce =
+  // With intervening competition, report prior commitment rather than a required action.
+  | { kind: 'gameForce'; interveningCompetition: boolean }
+  | { kind: 'oneRoundForce'; interveningCompetition: false };
+
+
+/// getUnfulfilledForceAtAuctionEnd reviews only publicly established forcing commitments when the
+/// legal auction is over.  Do not infer a required bid after interference or treat a doubled
+/// competing contract as evidence that the partnership should have bid higher.
+///
+export function getUnfulfilledForceAtAuctionEnd 
+    (dealer: Seat, auction: Call[], system: BiddingSystem): UnfulfilledAuctionForce | null {
+  if (! auctionIsComplete(auction)) return null;
+  const lastNonPassIndex = auction.findLastIndex((call) => call !== 'Pass');
+  if (lastNonPassIndex < 0) return null;
+  const beforeLastPass = auction.slice(0, -1);
+  if (getOutstandingForce(dealer, beforeLastPass, system)?.kind === 'gameForce') {
+    return { kind: 'gameForce', interveningCompetition: false };
+  }
+  // Opponent interference suspends a recommendation, not the prior game-forcing promise.  Warn
+  // conservatively only when the final contract is an undoubled partscore, rather than guessing
+  // about competitive games or whether defending a doubled contract was preferable.
+  if (getOutstandingForce(dealer, beforeLastPass, system, true)?.kind === 'gameForce') {
+    const lastSuitNtBidIndex = auction.findLastIndex((call) => parseSuitBid(call) !== null);
+    if (lastSuitNtBidIndex >= 0 && lastNonPassIndex === lastSuitNtBidIndex &&
+        ! isGameContract(auction[lastSuitNtBidIndex]!)) {
+      return { kind: 'gameForce', interveningCompetition: true };
+    }
+    return null;
+  }
+  // A one-round forcing bid followed by three Passes was unanswered by partner.  Exclude Doubles
+  // and Redoubles because leaving a Double in for penalties can be appropriate.  Neither opponent
+  // intervened.  Auction length check defensively ensures three passes follow last non-pass call.
+  if (lastNonPassIndex !== auction.length - 4) return null; 
+  const lastNonPass = auction[lastNonPassIndex];
+  if (! isContractBid(lastNonPass)) return null;
+  const context = makeAuctionPublicContext(dealer, auction.slice(0, lastNonPassIndex), system);
+  const meaning = getCallPublicMeaning(lastNonPass, context, system);
+  if (meaning.status === 'known' && meaning.categories.includes('forcing') &&
+      ! meaning.categories.includes('gameForcing')) {
+    return { kind: 'oneRoundForce', interveningCompetition: false };
+  }
+  return null;
+} // getUnfulfilledForceAtAuctionEnd()
+
 
 /// Public interpretation of an actual call; categories are usable only when declarations agree.
 export type CallPublicMeaning =
@@ -369,13 +422,27 @@ export type CallPublicMeaning =
   | { status: 'ambiguous'; categories: [] };
 
 
-/// One-round forces require partner's next response (possibly after an opponent Pass).
-/// Game forces can persist through further partnership bids, until game is placed.
-/// After substantive opposing action, next-turn guidance does not presume the
-/// obligation survives unchanged. Auction-end feedback can separately review
-/// an earlier public game force without prescribing a competitive call.
+/// getOutstandingForce examines prior calls to find an unfulfilled one-round or game-forcing public
+/// obligation belonging to either partnership.  A one-round force is fulfilled when partner makes a
+/// call other than Pass, while a game force is fulfilled when either partner places the contract at
+/// game.  Return the most recent unfulfilled game force, or an unanswered one-round force if there
+/// is no outstanding game force.
+///
+/// Normally disregard a forcing obligation if either opponent subsequently makes a call other than
+/// Pass, since competition can change what the partnership should do.  When
+/// gameForceIgnoresInterference is true, retain unfulfilled game-forcing commitments despite
+/// subsequent opposing action.  This supports auction-end feedback saying there was an obligation,
+/// but the partnership isn't necessarily obligated to continue bidding.  Return null if the auction
+/// is complete or no qualifying obligation remains.
+///
+/// Search for outstanding forcing obligations of either partnership, regardless of whose
+/// turn it is.  The returned forcingSeat identifies the player who established the force.
+/// Callers evaluating a submitted Pass must determine whether the obligation applies to
+/// the current bidder, while callers providing general auction guidance can explain
+/// obligations belonging to either partnership.
+///
 export function getOutstandingForce (dealer: Seat, auction: Call[], system: BiddingSystem,
-                                     includeOpposingCompetition = false) :    
+                                     gameForceIgnoresInterference = false) :    
       OutstandingForce | null {
   if (auction.length === 0 || auctionIsComplete(auction)) return null;
   const lastIndex = auction.length - 1;
@@ -392,8 +459,9 @@ export function getOutstandingForce (dealer: Seat, auction: Call[], system: Bidd
     const opponentActed = subsequent.some((later, offset) => later !== 'Pass' &&
       getSeatAtOffset(dealer, index + offset + 1) !== forceSeat &&
       getSeatAtOffset(dealer, index + offset + 1) !== partner);
-    if (opponentActed && !includeOpposingCompetition) continue;
-    const { context, meaning } = getHistoricalMeaning(index);
+    if (opponentActed && ! gameForceIgnoresInterference) continue;
+    // Despite opponent interference, still look for a game-force
+    const { context, meaning } = getCallMeaningForGOF(index, dealer, auction, system, meanings);
     if (context.stage === null || meaning.status !== 'known' || isGamePlacement(call, meaning)) continue;
     if (meaning.categories.includes('gameForcing')) {
       // Only our partnership's public game placement satisfies its game commitment.
@@ -401,7 +469,7 @@ export function getOutstandingForce (dealer: Seat, auction: Call[], system: Bidd
         const laterIndex = index + offset + 1;
         const seat = getSeatAtOffset(dealer, laterIndex);
         if ((seat !== forceSeat && seat !== partner) || !isGameContract(later)) return false;
-        const laterInfo = getHistoricalMeaning(laterIndex);
+        const laterInfo = getCallMeaningForGOF(laterIndex, dealer, auction, system, meanings);
         if (isGamePlacement(later, laterInfo.meaning)) return true;
         // A known conventional or ambiguous call cannot use an unsupported-game fallback.
         if (laterInfo.meaning.status !== 'unknown') return false;
@@ -412,10 +480,9 @@ export function getOutstandingForce (dealer: Seat, auction: Call[], system: Bidd
             system.twoLevelNewSuitResponse === 'twoOverOne' && laterIndex === index + 2 &&
             twoOverOneOpenerPlacedGame(dealer, auction.slice(0, laterIndex + 1))) return true;
         // Other unsupported game placements still require a prior public natural denomination.
-        return placesUnsupportedNaturalGame(later, laterIndex, dealer, auction,
-          getHistoricalMeaning);
+        return inferNaturalGamePlacement(later, laterIndex, dealer, auction, system, meanings);
       });
-      if (!reachedGame) return { kind: 'gameForce', lastStage: context.stage, forcingSeat: forceSeat };
+      if (!reachedGame) return {kind: 'gameForce', lastStage: context.stage, forcingSeat: forceSeat};
     }
     // Only the last call (or one following opponent Pass) can carry a one-round
     // obligation. Once partner has acted, the individual force has been satisfied.
@@ -427,105 +494,76 @@ export function getOutstandingForce (dealer: Seat, auction: Call[], system: Bidd
     }
   }
   return oneRound;
-  // getHistoricalMeaning interprets a historical call using the public auction immediately
-  // preceding it.  Cache both its context and meaning because checking outstanding forcing
-  // obligations and subsequent game placement may examine the same call repeatedly.  The cache is
-  // shared throughout this traversal of the auction.
-  function getHistoricalMeaning (index: number): { context: AuctionEvalContext; meaning: CallPublicMeaning } {
-    const cached = meanings.get(index);
-    if (cached !== undefined) return cached;
-    const context = makeAuctionPublicContext(dealer, auction.slice(0, index), system);
-    const info = { context, meaning: getCallPublicMeaning(auction[index]!, context, system) };
-    meanings.set(index, info);
-    return info;
-  }
 } //getOutstandingForce()
 
-/// Completed auctions can leave a publicly established force unanswered.
-/// Competition may require judgment; this information never grades or blocks
-/// a legal competitive Pass, Double, or bid.
-export type UnfulfilledAuctionForce =
-  // With intervening competition, report historical commitment rather than a required action.
-  | { kind: 'gameForce'; interveningCompetition: boolean }
-  | { kind: 'oneRoundForce'; interveningCompetition: false };
-
-
-/// Review only publicly established forcing commitments when the legal auction is over.
-/// Do not infer a required bid after interference or treat a doubled competing
-/// contract as evidence that the partnership should have bid higher.
-export function getUnfulfilledForceAtAuctionEnd (dealer: Seat, auction: Call[],
-                                                  system: BiddingSystem): UnfulfilledAuctionForce | null {
-  if (!auctionIsComplete(auction) || auction.length < 4) return null;
-  const lastCallIndex = auction.findLastIndex((call) => call !== 'Pass');
-  if (lastCallIndex < 0) return null;
-  const beforeLastPass = auction.slice(0, -1);
-  if (getOutstandingForce(dealer, beforeLastPass, system)?.kind === 'gameForce') {
-    return { kind: 'gameForce', interveningCompetition: false };
-  }
-  // Opponent interference suspends a recommendation, not the historical
-  // game-forcing promise. Warn conservatively only when the final contract
-  // is an undoubled partscore, rather than guessing about competitive games
-  // or whether defending a doubled contract was preferable.
-  if (getOutstandingForce(dealer, beforeLastPass, system, true)?.kind === 'gameForce') {
-    const lastBidIndex = auction.findLastIndex((call) => parseSuitBid(call) !== null);
-    if (lastBidIndex >= 0 && lastCallIndex === lastBidIndex &&
-        !isGameContract(auction[lastBidIndex]!)) {
-      return { kind: 'gameForce', interveningCompetition: true };
-    }
-    return null;
-  }
-  // A one-round forcing bid followed by three Passes was unanswered by
-  // partner. Do not treat a takeout Double left in for penalties as a broken
-  // forcing bid; opponent competition after a force requires separate judgment.
-  if (lastCallIndex !== auction.length - 4) return null;
-  const lastCall = auction[lastCallIndex];
-  if (lastCall === undefined || parseSuitBid(lastCall) === null) return null;
-  const context = makeAuctionPublicContext(dealer, auction.slice(0, lastCallIndex), system);
-  const meaning = getCallPublicMeaning(lastCall, context, system);
-  if (meaning.status === 'known' && meaning.categories.includes('forcing') &&
-      !meaning.categories.includes('gameForcing')) {
-    return { kind: 'oneRoundForce', interveningCompetition: false };
-  }
-  return null;
-}
-
-/// Reaching the level of game does not necessarily place a contract there.
-/// Texas requests, conventional 3NT strength descriptions, and control bids
-/// keep the game force alive; a completed Texas transfer places actual game.
+/// isGamePlacement returns true if the call's public meaning establishes a game contract or higher.
+/// Reaching the level of game does not necessarily place the contract there, for example, cue bids.
+/// Texas transfer requests, conventional 3NT strength descriptions (jacoby 2nt response), and
+/// control bids do not satisfy a game force, whereas completing a Texas transfer does.
+///
 function isGamePlacement (call: Call, meaning: CallPublicMeaning): boolean {
   if (!isGameContract(call) || meaning.status !== 'known') return false;
   return meaning.categories.includes('natural') || meaning.categories.includes('signoff') ||
     meaning.categories.includes('gamePlacement');
 }
 
-/// Actual contract level, irrespective of whether the bid was a natural game placement.
 function isGameContract (call: Call): boolean {
   const bid = parseSuitBid(call);
   return bid !== null && (bid.strain === 'NT' ? bid.level >= 3 :
     bid.strain === 'H' || bid.strain === 'S' ? bid.level >= 4 : bid.level >= 5);
 }
-
-/// For an unsupported continuation, recognize only a 3NT after our natural 2NT or game in a
-/// previously shown natural major. The caller has already excluded known/ambiguous meanings.
-/// These are limited contract-placement inferences, not additional public rule meanings.
-function placesUnsupportedNaturalGame (call: Call, index: number, dealer: Seat, auction: Call[],
-    getHistoricalMeaning: (index: number) => { context: AuctionEvalContext; meaning: CallPublicMeaning }): boolean {
+  
+/// inferNaturalGamePlacement returns true if a bid whose public meaning is unknown can reasonably
+/// be inferred to place the contract at game.  Recognize only 3NT after a natural 2NT bid or four
+/// of a major previously bid naturally by the partnership.  The prior natural bid may have been
+/// made by either partner and need not have been the immediately preceding partnership bid.
+/// getOutstandingForce has already established that the current bid's public meaning is unknown.
+/// This inference determines whether a game force has been fulfilled without establishing a public
+/// meaning for the bid itself.
+///
+function inferNaturalGamePlacement
+    (call: Call, index: number, dealer: Seat, auction: Call[],
+     system: BiddingSystem,
+     meaningCache: Map<number, { context: AuctionEvalContext;
+                                 meaning: CallPublicMeaning }>): boolean {
   const game = parseSuitBid(call);
   if (game === null || (call !== '3NT' &&
       (game.level !== 4 || (game.strain !== 'H' && game.strain !== 'S')))) return false;
   const seat = getSeatAtOffset(dealer, index);
   const partner = getPartnerSeat(seat);
+  // Look for a prior natural bid in the appropriate denomination by either partner.
   return auction.slice(0, index).some((previous, previousIndex) => {
-    if (call === '3NT' ? previous !== '2NT' : parseSuitBid(previous)?.strain !== game.strain) return false;
+    if (call === '3NT' ? previous !== '2NT' :
+        parseSuitBid(previous)?.strain !== game.strain) return false;
     const previousSeat = getSeatAtOffset(dealer, previousIndex);
     if (previousSeat !== seat && previousSeat !== partner) return false;
-    const { meaning } = getHistoricalMeaning(previousIndex);
+    // Determine and cache the prior call's public meaning if not already available.
+    const { meaning } =
+      getCallMeaningForGOF(previousIndex, dealer, auction, system, meaningCache);
     return meaning.status === 'known' && meaning.categories.includes('natural');
   });
+} //inferNaturalGamePlacement()
+
+/// getPriorCallMeaning returns the public context and meaning of the call at index, interpreting it
+/// using the auction immediately preceding that call.  Reuse or populate the caller's cache, which
+/// must correspond to the same dealer, auction, and bidding agreements.
+///
+function getCallMeaningForGOF
+    (index: number, dealer: Seat, auction: Call[], system: BiddingSystem,
+     meaningCache: Map<number, { context: AuctionEvalContext;
+                                 meaning: CallPublicMeaning }>) :
+    { context: AuctionEvalContext; meaning: CallPublicMeaning } {
+  let info = meaningCache.get(index);
+  if (info === undefined) {
+    const context = makeAuctionPublicContext(dealer, auction.slice(0, index), system);
+    info = { context, meaning: getCallPublicMeaning(auction[index]!, context, system) };
+    meaningCache.set(index, info);
+  }
+  return info;
 }
 
 ///
-//// Evaluation context and stage rule selection
+//// Evaluation context and stage rule selection xxx
 ///
 
 /// makeRuleEvalContext derives rule inputs from the board and auction.  The caller supplies the
@@ -1872,7 +1910,7 @@ function getSandwichContinuationOpeningIndex (context: AuctionEvalContext, minim
   return opening.index;
 }
 
-// Repeated historical classifications share only the public auction/agreement snapshot.
+// Repeated prior classifications share only the public auction/agreement snapshot.
 const sandwichContinuationKinds = new WeakMap<AuctionEvalContext, {
   key: string; kinds: Map<number, SandwichOpenerRebidKind>;
 }>();

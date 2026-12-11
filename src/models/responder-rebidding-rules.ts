@@ -2090,7 +2090,7 @@ export const ResponderRebidRules: BidRule[] = [
     id: 'responder-rebid-sandwich-boundary-game-force', kind: 'scopeBoundary',
     title: 'Competitive continuations of an established game force',
     auctionContext: { stage: 'responderRebid', sandwichInterference: 'present', sandwichResponseGameForcing: true },
-    meaning: 'The original response established a game force. Competition changes the available calls, but does not erase the historical game commitment.',
+    meaning: 'The original response established a game force. Competition changes the available calls, but does not erase the prior game commitment.',
     guidance: ['Before our partnership places game, do not treat an ordinary below-game Pass as fulfilling the game force. Competitive penalty, strain and slam decisions require judgment.'],
   },
   //

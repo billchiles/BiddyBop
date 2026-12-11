@@ -79,7 +79,7 @@ A `BidRule` is therefore more than a hand predicate: its auction context, agreem
 
 `getCallPublicMeaning()` is a parallel, public-only interpretation path. It uses the auction prefix, agreement and rule declarations (`callCategory`, and where necessary `deriveCallPublicMeaning`), not the previous bidder's hidden cards, private qualifications or suppressions. Its result can be known, unknown or ambiguous.
 
-`getOutstandingForce()` and `getUnfulfilledForceAtAuctionEnd()` use historical public interpretations to reason about partnership obligations. This distinction matters especially in competitive bidding and when the student enters a call that does not qualify. The physical call still has its publicly conveyed meaning.
+`getOutstandingForce()` and `getUnfulfilledForceAtAuctionEnd()` use prior public interpretations to reason about partnership obligations. This distinction matters especially in competitive bidding and when the student enters a call that does not qualify. The physical call still has its publicly conveyed meaning.
 
 ## 4. Representative UI-to-model-to-UI flows
 
