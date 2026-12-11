@@ -234,7 +234,7 @@ function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts,
     ...getBalancingCallFailureLines(result),
     ...getNaturalOvercallFailureLines(result),
     ...getNaturalOneNtDefensePassFailureLines(result),
-    ...getCompetitiveOvercallPassFailureLines(result),
+    ...getCompetitiveOvercallPassExplanationLines(result),
     ...getWeakTwoOvercallFailureLines(result),
     ...getDontInitialFailureLines(result),
     ...getJumpOvercallFailureLines(result),
@@ -1366,13 +1366,16 @@ export function getNaturalOneNtDefensePassFailureLines(result: BidEvalResult): s
     `the app does not account for [${natural.rule.id}].`];
 }
 
-/// The fallback Pass is not an independently qualifying alternative once competition qualifies.
-function getCompetitiveOvercallPassFailureLines(result: BidEvalResult): string[] {
+/// getCompetitiveOvercallPassExplanationLines explains the qualifying competitive alternatives
+/// to an unsupported Pass while acknowledging that Pass may still be a reasonable judgment choice.
+function getCompetitiveOvercallPassExplanationLines(result: BidEvalResult): string[] {
   if (result.normalizedCall !== 'Pass' || result.userCallMatchingRules.length > 0) return [];
+  // Direct-seat feedback requires an actually suppressed fallback Pass; sandwich feedback
+  // also covers hands that exceed the fallback Pass rule's strength limit.
   const passId = [...SANDWICH_PASS_IDS, DIRECT_OVERCALL_PASS_ID].find((id) =>
     result.ruleDiagnostics.some(({ rule, candidates }) => rule.id === id &&
       (id !== DIRECT_OVERCALL_PASS_ID || candidates.some((candidate) => candidate.call === 'Pass' &&
-        candidate.telemetryLines.includes('SUPPRESSED: a constructive call qualifies instead of fallback Pass.')))));
+        candidate.callEvidence?.fallbackPassSuppression === 'constructiveCall'))));
   if (passId === undefined) return [];
   const alternatives = [...new Set(getApplicableCandidateCalls(result).map(({ call }) => call)
     .filter((call) => call !== 'Pass'))];

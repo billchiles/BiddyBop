@@ -945,6 +945,8 @@ function maybeSuppressPassWithoutOtherAction (ruleDiagnostics: RuleEvalResult[],
     for (const candidate of passResult.candidates) {
       if (candidate.call === 'Pass' && candidate.ruleApplies) {
         candidate.ruleApplies = false;
+        candidate.callEvidence = { ...candidate.callEvidence,
+          fallbackPassSuppression: constructiveCallApplies ? 'constructiveCall' : 'scopeBoundary' };
         candidate.telemetryLines.push(suppressionLine);
       }
     }

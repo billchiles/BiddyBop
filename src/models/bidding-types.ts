@@ -507,6 +507,8 @@ export interface CallEvidence {
     | { kind: 'responderPreviouslyPassed'; actual: boolean; required: boolean; passed: boolean }
   )[];
   suppressedBy?: Call;
+  // A qualifying fallback Pass was displaced by another call or a scope boundary.
+  fallbackPassSuppression?: 'constructiveCall' | 'scopeBoundary';
 
   // Contract placement after partner has described a balanced natural NT hand.
   // Public stopper promises are distinct from the acting hand's own holdings.
