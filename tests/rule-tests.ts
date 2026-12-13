@@ -7,7 +7,7 @@ import { compareSuitBids, getAdvancerCallKindForOpenerRebid, getNextBiddingRuleS
          getDirectInterference, getPartnerOneNtSuitInterference,
          getRecordedPracticeCorrection, getNextSeat, getSeatAtOffset, isPracticeSequenceComplete, isLegalCall, auctionIsComplete, parseSuitBid, responseJump }
   from '../src/models/auction';
-import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getSandwichOpenerRebidKind, getRulesForCurrentContext, getBiddingTurnStatus, getOutstandingForce,
+import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getSandwichOpenerRebidKind, evaluateCurrentContextRules, getBiddingTurnStatus, getOutstandingForce,
          getUnfulfilledForceAtAuctionEnd, normalizeCallInput,
          type CandidateCallMatch } from '../src/models/biddingEvaluation';
 import { getHandFacts, makeRuleTestBoard, type Suit, type Board } from '../src/models/cards';
@@ -525,7 +525,7 @@ function runSandwichInfrastructureTests (): number {
           console.error(`FAIL sandwich context ${test.auction.join(' ')}: ${context.stage}, ${actual}; expected ${test.stage}, ${test.interference}.`);
         }
         if (test.stage !== null && (test.stage.startsWith('sandwich') || test.interference !== 'none')) {
-          const result = getRulesForCurrentContext({ ...board, dealer }, test.auction, system);
+          const result = evaluateCurrentContextRules({ ...board, dealer }, test.auction, system);
           const responseKind = getSandwichResponseInfo(context, system)?.kind;
           const advance = test.stage === 'sandwichAdvancing' &&
             (['suitOvercall', 'takeoutDouble', 'ntOvercall'].includes(test.interference));
@@ -688,7 +688,7 @@ function runSandwichOneLevelNewSuitTests (): number {
     check(getHandFacts(board.deal.W).hcp === test.hcp, `${test.name}: authored HCP`);
     for (const oneNtOpening of ['15-17', '16-18'] as const) {
       const agreements = { ...system, oneNtOpening };
-      const result = getRulesForCurrentContext(board, auction, agreements);
+      const result = evaluateCurrentContextRules(board, auction, agreements);
       const candidates = getApplicableCandidateCalls(result);
       check(candidates.some(({ call }) => call === test.call) === test.qualifies,
         `${test.name} ${oneNtOpening}`);
@@ -697,7 +697,7 @@ function runSandwichOneLevelNewSuitTests (): number {
           .find(({ call }) => call === test.call);
         check(checked?.callEvidence !== undefined, `${test.name}: recorded eligibility evidence`);
       }
-      const moved = getRulesForCurrentContext(makeBoard(test.west, true), auction, agreements);
+      const moved = evaluateCurrentContextRules(makeBoard(test.west, true), auction, agreements);
       check(JSON.stringify(result) === JSON.stringify(moved), `${test.name}: hidden-hand invariance`);
       const constructive = candidates.some(({ call }) => call !== 'Pass');
       check(!constructive || !candidates.some(({ call }) => call === 'Pass'), `${test.name}: fallback suppressed`);
@@ -712,7 +712,7 @@ function runSandwichOneLevelNewSuitTests (): number {
     const board = makeRuleTestBoard(deal).board;
     const agreements = { ...system, ...deal.requiredSystem };
     for (const [index, call] of deal.practiceAuction.entries()) {
-      check(getApplicableCandidateCalls(getRulesForCurrentContext(board,
+      check(getApplicableCandidateCalls(evaluateCurrentContextRules(board,
         deal.practiceAuction.slice(0, index), agreements)).some((candidate) => candidate.call === call),
         `practice setup ${deal.description}: ${index} ${call}`);
     }
@@ -907,10 +907,10 @@ function runSandwichOneNtAndSimpleRaiseTests (): number {
     check(getHandFacts(board.deal.W).hcp === test.hcp, `${label}: authored HCP`);
     for (const majorOneNtResponse of ['forcing', 'nonForcing'] as const) {
       const agreements = { ...system, majorOneNtResponse };
-      const result = getRulesForCurrentContext(board, test.auction, agreements);
+      const result = evaluateCurrentContextRules(board, test.auction, agreements);
       const candidates = getApplicableCandidateCalls(result);
       check(candidates.some(({ call }) => call === test.call) === test.qualifies, label);
-      const moved = getRulesForCurrentContext(makeBoard(test.west, true), test.auction, agreements);
+      const moved = evaluateCurrentContextRules(makeBoard(test.west, true), test.auction, agreements);
       check(JSON.stringify(result) === JSON.stringify(moved), `${label}: hidden-hand invariance`);
       check(!candidates.some(({ call }) => call !== 'Pass') || !candidates.some(({ call }) => call === 'Pass'),
         `${label}: fallback suppression`);
@@ -918,7 +918,7 @@ function runSandwichOneNtAndSimpleRaiseTests (): number {
   }
   const exceptional = makeBoard({ S: '74', H: 'AKJ95', D: 'A62', C: 'Q83' });
   const exceptionalAuction: Call[] = ['1S', 'Pass', '2S'];
-  const boundary = getRulesForCurrentContext(exceptional, exceptionalAuction, system);
+  const boundary = evaluateCurrentContextRules(exceptional, exceptionalAuction, system);
   // A qualifying Double takes precedence over the exceptional-five judgment boundary.
   check(getApplicableCandidateCalls(boundary).some(({ call }) => call === 'Double'), 'constructive Double beats boundary');
   check(boundary.ruleDiagnostics.find(({ rule }) =>
@@ -926,7 +926,7 @@ function runSandwichOneNtAndSimpleRaiseTests (): number {
     call === 'Pass')?.callEvidence?.fallbackPassSuppression === 'constructiveCall',
     'constructive Double suppresses qualifying fallback Pass even when a boundary also applies');
   const nonconforming = makeBoard({ S: '74', H: 'AKJ95', D: 'AQ62', C: '83' });
-  const boundaryOnly = getRulesForCurrentContext(nonconforming, exceptionalAuction, system);
+  const boundaryOnly = evaluateCurrentContextRules(nonconforming, exceptionalAuction, system);
   check(getApplicableCandidateCalls(boundaryOnly).length === 0 &&
     boundaryOnly.applicableRules.some(({ kind }) => kind === 'scopeBoundary'), 'exceptional five boundary beats Pass');
   check(boundaryOnly.ruleDiagnostics.find(({ rule }) =>
@@ -934,7 +934,7 @@ function runSandwichOneNtAndSimpleRaiseTests (): number {
     call === 'Pass')?.callEvidence?.fallbackPassSuppression === 'scopeBoundary',
     'judgment boundary suppresses qualifying fallback Pass');
   const weak = makeBoard({ S: 'AKJ95', H: '64', D: '862', C: '973' });
-  check(getApplicableCandidateCalls(getRulesForCurrentContext(weak, ['1H', 'Pass', '2H'], system))
+  check(getApplicableCandidateCalls(evaluateCurrentContextRules(weak, ['1H', 'Pass', '2H'], system))
     .some(({ call }) => call === 'Pass'), 'ordinary weak hand supports Pass');
   // The original forcing 1NT obligation is displaced; a new takeout force belongs to West.
   const forcing = { ...system, majorOneNtResponse: 'forcing' as const };
@@ -950,7 +950,7 @@ function runSandwichOneNtAndSimpleRaiseTests (): number {
   }
   const strong = makeBoard({ S: 'AKQ', H: 'AKJ', D: 'J76', C: '9876' });
   for (const auction of [['1H', 'Pass', '1NT'], ['1H', 'Pass', '2H']] as Call[][]) {
-    const result = getRulesForCurrentContext(strong, auction, system);
+    const result = evaluateCurrentContextRules(strong, auction, system);
     check(getApplicableCandidateCalls(result).length === 0 &&
       result.applicableRules.some(({ kind }) => kind === 'scopeBoundary'), '18-HCP nonconforming boundary');
     const fallback = result.ruleDiagnostics.find(({ rule }) =>
@@ -967,7 +967,7 @@ function runSandwichOneNtAndSimpleRaiseTests (): number {
     const board = makeRuleTestBoard(deal).board;
     const agreements = { ...system, ...deal.requiredSystem };
     for (const [index, call] of deal.practiceAuction.entries()) {
-      check(getApplicableCandidateCalls(getRulesForCurrentContext(board,
+      check(getApplicableCandidateCalls(evaluateCurrentContextRules(board,
         deal.practiceAuction.slice(0, index), agreements)).some((candidate) => candidate.call === call),
         `practice setup ${deal.description}: ${index} ${call}`);
     }
@@ -1113,7 +1113,7 @@ function runSandwichHigherResponseTests (): number {
   for (const test of cases) {
     const board = makeBoard(test.west);
     check(getHandFacts(board.deal.W).hcp === test.hcp, `${test.name}: authored HCP`);
-    const result = getRulesForCurrentContext(board, test.auction, test.system);
+    const result = evaluateCurrentContextRules(board, test.auction, test.system);
     const calls = getApplicableCandidateCalls(result).map(({ call }) => call);
     const boundary = result.applicableRules.some(({ kind }) => kind === 'scopeBoundary');
     if (test.expected === 'boundary' || test.expected === 'unjudged') {
@@ -1123,7 +1123,7 @@ function runSandwichHigherResponseTests (): number {
       check(calls.includes(test.expected) && !boundary, test.name);
       check((test.expected === 'Pass') === calls.includes('Pass'), `${test.name}: fallback suppression`);
     }
-    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.west, true), test.auction, test.system)),
+    check(JSON.stringify(result) === JSON.stringify(evaluateCurrentContextRules(makeBoard(test.west, true), test.auction, test.system)),
       `${test.name}: hidden-hand invariance`);
   }
   const passedContext = makeAuctionPublicContext('N', ['Pass', 'Pass', '1H', 'Pass', '2C'], twoOverOne);
@@ -1149,7 +1149,7 @@ function runSandwichHigherResponseTests (): number {
     const board = makeRuleTestBoard(deal).board;
     const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
     for (const [index, call] of deal.practiceAuction.entries()) {
-      check(getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), system))
+      check(getApplicableCandidateCalls(evaluateCurrentContextRules(board, deal.practiceAuction.slice(0, index), system))
         .some((candidate) => candidate.call === call), `practice setup ${deal.description}: ${index} ${call}`);
     }
   }
@@ -1269,10 +1269,10 @@ function runSandwichOpenerOneLevelNewSuitTests (): number {
   for (const test of cases) {
     const auction = test.entry.split(' ') as Call[];
     const board = makeBoard(test.north);
-    const result = getRulesForCurrentContext(board, auction, system);
+    const result = evaluateCurrentContextRules(board, auction, system);
     const supported = getApplicableCandidateCalls(result);
     check(supported.some((item) => item.call === test.call) === test.qualifies, test.name);
-    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.north, true), auction, system)),
+    check(JSON.stringify(result) === JSON.stringify(evaluateCurrentContextRules(makeBoard(test.north, true), auction, system)),
       `${test.name}: private earlier-hand invariance`);
     if (test.boundary !== undefined) check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary') === test.boundary,
       `${test.name}: boundary`);
@@ -1294,7 +1294,7 @@ function runSandwichOpenerOneLevelNewSuitTests (): number {
     const board = makeRuleTestBoard(deal).board;
     const agreements = { ...system, ...deal.requiredSystem };
     for (const [index, call] of deal.practiceAuction.entries()) {
-      check(getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), agreements))
+      check(getApplicableCandidateCalls(evaluateCurrentContextRules(board, deal.practiceAuction.slice(0, index), agreements))
         .some((candidate) => candidate.call === call), `practice ${deal.description}: ${index} ${call}`);
     }
   }
@@ -1408,10 +1408,10 @@ function runSandwichRemainingOpenerTests (): number {
   for (const test of cases) {
     const auction = test.entry.split(' ') as Call[];
     const system = { ...defaultBiddingSystem, ...test.settings };
-    const result = getRulesForCurrentContext(makeBoard(test.north), auction, system);
+    const result = evaluateCurrentContextRules(makeBoard(test.north), auction, system);
     const supported = getApplicableCandidateCalls(result);
     check(supported.some((candidate) => candidate.call === test.call) === test.qualifies, `${test.entry} -> ${test.call} ${JSON.stringify(test.north)}`);
-    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.north, true), auction, system)),
+    check(JSON.stringify(result) === JSON.stringify(evaluateCurrentContextRules(makeBoard(test.north, true), auction, system)),
       `${test.entry}: private earlier-hand invariance`);
     if (test.boundary !== undefined) check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary') === test.boundary,
       `${test.entry}: boundary`);
@@ -1550,10 +1550,10 @@ function runSandwichSuitAdvanceTests (): number {
     const auction = test.entry.split(' ') as Call[];
     const system = { ...defaultBiddingSystem, ...test.settings };
     const board = makeBoard(test.east);
-    const result = getRulesForCurrentContext(board, auction, system);
+    const result = evaluateCurrentContextRules(board, auction, system);
     const supported = getApplicableCandidateCalls(result);
     check(supported.some((item) => item.call === test.call) === test.qualifies, test.name);
-    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.east, true), auction, system)),
+    check(JSON.stringify(result) === JSON.stringify(evaluateCurrentContextRules(makeBoard(test.east, true), auction, system)),
       `${test.name}: private earlier-hand invariance`);
     if (test.boundary !== undefined) check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary') === test.boundary,
       `${test.name}: judgment boundary`);
@@ -1580,7 +1580,7 @@ function runSandwichSuitAdvanceTests (): number {
     const board = makeRuleTestBoard(deal).board;
     const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
     for (const [index, call] of deal.practiceAuction.entries()) check(
-      getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), system))
+      getApplicableCandidateCalls(evaluateCurrentContextRules(board, deal.practiceAuction.slice(0, index), system))
         .some((item) => item.call === call), `practice ${deal.description}: ${index} ${call}`);
   }
   console.log(`${failures} ***FAILURES***. Natural sandwich suit advances: ${entries.length} public inventories, ` +
@@ -1677,12 +1677,12 @@ function runSandwichTakeoutAdvanceTests (): number {
     const auction = test.entry.split(' ') as Call[];
     const system = defaultBiddingSystem;
     const board = makeBoard(test.east);
-    const result = getRulesForCurrentContext(board, auction, system);
+    const result = evaluateCurrentContextRules(board, auction, system);
     const supported = getApplicableCandidateCalls(result);
     check(JSON.stringify(supported.map((item) => item.call).sort()) === JSON.stringify([...test.calls].sort()),
       `${test.name}: expected ${test.calls.join(', ')}, got ${supported.map((item) => item.call).join(', ')}`);
     check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary') === (test.boundary === true), `${test.name}: boundary`);
-    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.east, true), auction, system)),
+    check(JSON.stringify(result) === JSON.stringify(evaluateCurrentContextRules(makeBoard(test.east, true), auction, system)),
       `${test.name}: private earlier-hand invariance`);
     if (test.fit !== undefined) {
       const [call, partnerMinimum, combined] = test.fit;
@@ -1702,7 +1702,7 @@ function runSandwichTakeoutAdvanceTests (): number {
     const board = makeRuleTestBoard(deal).board;
     const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
     for (const [index, call] of deal.practiceAuction.entries()) check(
-      getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), system))
+      getApplicableCandidateCalls(evaluateCurrentContextRules(board, deal.practiceAuction.slice(0, index), system))
         .some((item) => item.call === call), `practice ${deal.description}: ${index} ${call}`);
   }
   console.log(`${failures} ***FAILURES***. Sandwich takeout advances: ${entries.length} public inventories, ` +
@@ -1783,7 +1783,7 @@ function runSandwichResponderRebidTests (): number {
   for (const test of cases) {
     const auction = test.entry.split(' ') as Call[];
     const agreements = { ...system, ...test.settings };
-    const result = getRulesForCurrentContext(makeBoard(test.south), auction, agreements);
+    const result = evaluateCurrentContextRules(makeBoard(test.south), auction, agreements);
     const candidates = getApplicableCandidateCalls(result);
     const calls = candidates.map((item) => item.call);
     check(test.yes.every((call) => calls.includes(call)) && test.no.every((call) => !calls.includes(call)),
@@ -1801,7 +1801,7 @@ function runSandwichResponderRebidTests (): number {
           requirement.kind === 'stopper' && requirement.suit === 'S' && requirement.passed === stopped) === true,
         `${test.entry}: retained NT candidate and stopper evidence`);
     }
-    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.south, true), auction, agreements)),
+    check(JSON.stringify(result) === JSON.stringify(evaluateCurrentContextRules(makeBoard(test.south, true), auction, agreements)),
       `${test.entry}: private earlier-hand invariance`);
     if (test.fit !== undefined) {
       const [call, partnerMinimum, combined] = test.fit;
@@ -1822,7 +1822,7 @@ function runSandwichResponderRebidTests (): number {
     const board = makeRuleTestBoard(deal).board;
     const agreements = { ...system, ...deal.requiredSystem };
     for (const [index, call] of deal.practiceAuction.entries()) check(
-      getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), agreements))
+      getApplicableCandidateCalls(evaluateCurrentContextRules(board, deal.practiceAuction.slice(0, index), agreements))
         .some((item) => item.call === call), `practice ${deal.description}: ${index} ${call}`);
   }
   console.log(`${failures} ***FAILURES***. Sandwich responder rebids: ${publicCases.length} public meanings, ` +
@@ -1923,13 +1923,13 @@ function runSandwichOvercallerRebidTests (): number {
   for (const test of cases) {
     const auction = test.entry.split(' ') as Call[];
     const agreements = { ...system, ...test.settings };
-    const result = getRulesForCurrentContext(makeBoard(test.west), auction, agreements);
+    const result = evaluateCurrentContextRules(makeBoard(test.west), auction, agreements);
     const candidates = getApplicableCandidateCalls(result);
     const calls = candidates.map((item) => item.call);
     check(test.yes.every((call) => calls.includes(call)) && test.no.every((call) => !calls.includes(call)),
       `${test.entry}: expected ${test.yes.join(', ')}; forbidden ${test.no.join(', ')}; actual ${calls.join(', ')}`);
     if (test.boundary === true) check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary'), `${test.entry}: boundary`);
-    check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.west, true), auction, agreements)),
+    check(JSON.stringify(result) === JSON.stringify(evaluateCurrentContextRules(makeBoard(test.west, true), auction, agreements)),
       `${test.entry}: private earlier-hand invariance`);
     if (test.fit !== undefined) {
       const [call, partnerMinimum, combined] = test.fit;
@@ -1946,7 +1946,7 @@ function runSandwichOvercallerRebidTests (): number {
     const board = makeRuleTestBoard(deal).board;
     const agreements = { ...system, ...deal.requiredSystem };
     for (const [index, call] of deal.practiceAuction.entries()) check(
-      getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), agreements))
+      getApplicableCandidateCalls(evaluateCurrentContextRules(board, deal.practiceAuction.slice(0, index), agreements))
         .some((item) => item.call === call), `practice ${deal.description}: ${index} ${call}`);
   }
   console.log(`${failures} ***FAILURES***. Sandwich overcaller rebids: ${publicCases.length} public meanings, ` +
@@ -2041,7 +2041,7 @@ function runSandwichNaturalOneNtAdvanceTests (): number {
     }
     for (const test of cases) {
       const agreements = { ...system, ...test.settings };
-      const result = getRulesForCurrentContext(makeBoard(test.east), quiet, agreements);
+      const result = evaluateCurrentContextRules(makeBoard(test.east), quiet, agreements);
       const candidates = getApplicableCandidateCalls(result);
       const calls = candidates.map((item) => item.call);
       check(test.yes.every((call) => calls.includes(call)) && test.no.every((call) => !calls.includes(call)),
@@ -2049,12 +2049,12 @@ function runSandwichNaturalOneNtAdvanceTests (): number {
       check(candidates.every((item) => item.callEvidence?.sandwichPartnerOneNt?.minHcp === 16), `${test.name}: fixed partner range evidence`);
       if (test.boundary === true) check(result.applicableRules.some((rule) =>
         rule.id === 'respond-to-1nt-boundary-game-going-long-minor'), `${test.name}: judgment boundary`);
-      check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.east, true), quiet, agreements)),
+      check(JSON.stringify(result) === JSON.stringify(evaluateCurrentContextRules(makeBoard(test.east, true), quiet, agreements)),
         `${test.name}: private earlier-hand invariance`);
     }
     for (const action of ['2H', 'Double'] as Call[]) {
       const auction = [...quiet.slice(0, 4), action];
-      const result = getRulesForCurrentContext(makeBoard(balanced7), auction, system);
+      const result = evaluateCurrentContextRules(makeBoard(balanced7), auction, system);
       check(result.applicableRules.some((rule) => rule.id === 'advance-sandwich-1nt-interference-boundary') &&
         getApplicableCandidateCalls(result).length === 0 &&
         !result.ruleDiagnostics.some(({ rule }) => rule.auctionContext?.partnerNaturalOneNt === true),
@@ -2072,7 +2072,7 @@ function runSandwichNaturalOneNtAdvanceTests (): number {
       const agreements = { ...system, ...deal.requiredSystem };
       const board = makeRuleTestBoard(deal).board;
       for (const [index, call] of deal.practiceAuction.entries()) check(
-        getApplicableCandidateCalls(getRulesForCurrentContext(board, deal.practiceAuction.slice(0, index), agreements))
+        getApplicableCandidateCalls(evaluateCurrentContextRules(board, deal.practiceAuction.slice(0, index), agreements))
           .some((item) => item.call === call), `practice ${deal.description}: ${index} ${call}`);
     }
   }
@@ -2159,14 +2159,14 @@ function runSandwichNaturalOneNtRebidTests (): number {
       for (const prefix of [[], ['Pass']] as Call[][]) {
         const auction: Call[] = [...prefix, ...quiet, test.advance, 'Pass'];
         const board = makeBoard(test.hand, auction);
-        const result = getRulesForCurrentContext(board, auction, agreements);
+        const result = evaluateCurrentContextRules(board, auction, agreements);
         const calls = [...new Set(getApplicableCandidateCalls(result).map((item) => item.call))].sort();
         const name = `${range} ${auction.join(' ')} (${getHandFacts(board.deal[getNextSeat('N', auction)]).hcp} HCP)`;
         check(JSON.stringify(calls) === JSON.stringify([...test.calls].sort()),
           `${name}: expected ${test.calls.join(', ')}; actual ${calls.join(', ')}`);
         const status = getBiddingTurnStatus(board, auction, agreements);
         check(status.kind === (test.boundary === true ? 'scopeBoundary' : 'supported'), `${name}: status`);
-        check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(
+        check(JSON.stringify(result) === JSON.stringify(evaluateCurrentContextRules(
           makeBoard(test.hand, auction, true), auction, agreements)), `${name}: private hand isolation`);
         check(!result.ruleDiagnostics.some(({ rule }) => rule.auctionContext?.stage === 'overcallerRebid'),
           `${name}: direct-only rule isolation`);
@@ -2202,14 +2202,14 @@ function runSandwichNaturalOneNtRebidTests (): number {
       [...quiet, '2D', 'Double'], [...quiet, '2D', '2S'],
     ] as Call[][]) {
       const board = makeBoard(minimum, auction);
-      const result = getRulesForCurrentContext(board, auction, system);
+      const result = evaluateCurrentContextRules(board, auction, system);
       check(getApplicableCandidateCalls(result).length === 0 &&
         getBiddingTurnStatus(board, auction, system).kind === 'scopeBoundary' &&
         !result.ruleDiagnostics.some(({ rule }) => rule.auctionContext?.naturalOneNtOvercallerRebid === true),
         `${auction.join(' ')}: interruption excludes quiet replies and automatic Pass`);
     }
     const direct: Call[] = ['1C', '1NT', 'Pass', '2NT', 'Pass'];
-    const result = getRulesForCurrentContext(makeBoard(minimum, direct), direct, system);
+    const result = evaluateCurrentContextRules(makeBoard(minimum, direct), direct, system);
     const directCalls = getApplicableCandidateCalls(result).map((item) => item.call);
     check(directCalls.includes('Pass') && directCalls.includes('3NT') === (range === '15-17') &&
       !result.ruleDiagnostics.some(({ rule }) => rule.id.startsWith('overcaller-rebid-1nt-sandwich-')),
@@ -6874,7 +6874,7 @@ function runSharedOneNtAdvanceBoundaryTests (): number {
           candidate.callEvidence?.responseSelection?.reason === 'fiveFiveTransferOrder');
       checks++;
       const validSetup = deal.practiceAuction.every((call, index) =>
-        getApplicableCandidateCalls(getRulesForCurrentContext(transferBoard,
+        getApplicableCandidateCalls(evaluateCurrentContextRules(transferBoard,
           deal.practiceAuction.slice(0, index), system)).some((candidate) => candidate.call === call));
       if (!validSetup || JSON.stringify([...calls].sort()) !== JSON.stringify(wanted) ||
           suppressed.length !== 2 - wanted.length || suppressed.some((candidate) => {
@@ -13150,7 +13150,7 @@ function runMinorRaisePlacementTests (): number {
         else { deal[player] = { cards: rest.slice(offset, offset + 13) }; offset += 13; }
       }
       const board: Board = { dealer: 'N', deal };
-      const result = getRulesForCurrentContext(board, auction, defaultBiddingSystem);
+      const result = evaluateCurrentContextRules(board, auction, defaultBiddingSystem);
       const calls = [...new Set(getApplicableCandidateCalls(result).map((candidate) => candidate.call))].sort();
       const status = getBiddingTurnStatus(board, auction, defaultBiddingSystem);
       const meaning = getCallPublicMeaning('3NT', makeAuctionPublicContext('N', auction, defaultBiddingSystem), defaultBiddingSystem);

@@ -51,9 +51,9 @@ export function normalizeCallInput (input: string): Call | null {
 //// Public Evaluation API
 ///
 
-/// Rules selected and checked for the next bidder's hand, the actual auction, and agreements.
-/// It includes successful rule matches and explanations for rules that did not qualify.
-export interface CurrentContextRules {
+/// Aggregate rule evaluation for the next bidder, given the actual auction and agreements.
+/// Includes qualifying rules and diagnostics for rules that did not qualify.
+export interface CurrentContextEvalResult {
   // Rules qualifying after agreement, auction context, candidate-call, hand, and suppression
   // checks. Includes applicable scope boundaries, which do not produce concrete calls.
   applicableRules: BidRule[];
@@ -66,7 +66,7 @@ export interface CurrentContextRules {
 
 /// Student-call assessment adds the actual submitted call and the rules whose qualifying
 /// candidate calls match it. No single 'best bid' is imposed on the student.
-export interface BidEvalResult extends CurrentContextRules {
+export interface BidEvalResult extends CurrentContextEvalResult {
   normalizedCall: Call | null;
   // Applicable concrete-call rules matching the submitted call; excludes scope boundaries.
   userCallMatchingRules: BidRule[];
@@ -132,13 +132,13 @@ export interface CandidateCallMatch {
 /// evaluateUserCall judges one submitted call against the rules selected for the next bidder's
 /// actual context.  Match the call against qualifying candidate calls (not merely a rule's declared
 /// calls), retain alternative qualified bids and all diagnostics, and report why a call did not
-/// match.  Uses getRulesForCurrentContext, so student feedback and turn-status checks apply the
+/// match.  Uses evaluateCurrentContextRules, so student feedback and turn-status checks apply the
 /// same agreement, auction-context, hand, and suppression decisions.
 ///
 export function evaluateUserCall (inputCall: Call, board: Board, auction: Call[],
                                   system: BiddingSystem): BidEvalResult {
   // first get all the rules for the current auction stage and series of calls and bidding system
-  const currentRules = getRulesForCurrentContext(board, auction, system);
+  const currentRules = evaluateCurrentContextRules(board, auction, system);
   // for each rule, if a rule has any potential calls it produced match the user's input, save it
   const matchingRulesForUserCall: BidRule[] = [];
   for (const ruleResult of currentRules.ruleDiagnostics) {
@@ -233,7 +233,7 @@ export function getBiddingTurnStatus (board: Board, auction: Call[],
   const stage = getNextBiddingRuleStage(board.dealer, auction, system);
   if (stage === null) return { kind: 'noModeledStage' };
   // do any rules for the next stage produce calls
-  const currentRules = getRulesForCurrentContext(board, auction, system);
+  const currentRules = evaluateCurrentContextRules(board, auction, system);
   if (getApplicableCandidateCalls(currentRules).length > 0) return { kind: 'supported', stage };
   // did we hit a judgment boundary
   const boundary = currentRules.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
@@ -242,19 +242,17 @@ export function getBiddingTurnStatus (board: Board, auction: Call[],
     ({ rule }) => rule.kind !== 'scopeBoundary') };
 }
 
-/// getRulesForCurrentContext returns applicableRules and ruleDiagnostics plus human-readable
-/// telemetry.  Neither auction nor UI state changes.  evaluateUserCall uses the same selection to
-/// assess student input; getBiddingTurnStatus uses it to identify supported calls, boundaries, and
-/// missing treatments.
+/// evaluateCurrentContextRules selects and evaluates rules, reconciles competing candidates,
+/// ranks the results, and collects diagnostics and telemetry.  Neither auction nor UI state changes.
+/// evaluateUserCall uses this evaluation to assess student input; getBiddingTurnStatus uses it
+/// to identify supported calls, boundaries, and missing treatments.
 ///
-export function getRulesForCurrentContext (board: Board, auction: Call[],
-                                           agreements: BiddingSystem): CurrentContextRules {
+export function evaluateCurrentContextRules (board: Board, auction: Call[],
+                                             agreements: BiddingSystem): CurrentContextEvalResult {
   const context = makeRuleEvalContext(board, auction, agreements);
   const telemetryLines: string[] = [];
-  telemetryLines.push(`getRulesForCurrentContext: ${context.seat}; stage=${context.stage}.`);
-  // Select the rule bucket for the bidding stage, then apply partnership agreements.
-  const stageRules = getRulesForStage(context.stage);
-  const activeRules = getActiveBiddingRules(stageRules, agreements);
+  telemetryLines.push(`evaluateCurrentContextRules: ${context.seat}; stage=${context.stage}.`);
+  const activeRules = getActiveAgreementRules(context.stage, agreements);
   let ruleDiagnostics = evaluateRules(activeRules, context, agreements);
   //
   // Opening rules have a few relationships that cannot be expressed by evaluating each rule
@@ -343,13 +341,13 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
   }
   telemetryLines.push(`Applicable rule count: ${applicableRules.length}.`);
   return { applicableRules, ruleDiagnostics, telemetryLines };
-} // getRulesForCurrentContext()
+} // evaluateCurrentContextRules()
 
 /// getApplicableCandidateCalls collects the actual legal calls that qualified in a rule-selection
 /// result.  Scope boundaries are intentionally excluded because they describe judgment limits
 /// rather than recommend calls.  explanations.ts calls this many places.
 ///
-export function getApplicableCandidateCalls (result: CurrentContextRules): CandidateCallMatch[] {
+export function getApplicableCandidateCalls (result: CurrentContextEvalResult): CandidateCallMatch[] {
   const candidates: CandidateCallMatch[] = [];
   for (const ruleResult of result.ruleDiagnostics) {
     for (const candidate of ruleResult.candidates) {
@@ -589,8 +587,20 @@ export function makeAuctionPublicContext (dealer: Seat, auction: Call[],
            stage: getNextBiddingRuleStage(dealer, auction, system), auction };
 }
 
-/// getRulesForStage chooses the relevant rule bucket before hand evaluation.  A missing stage
-/// deliberately selects no rules; termination policy is handled separately.
+/// getActiveAgreementRules returns the rules for a bidding stage that are enabled by the
+/// partnership agreements.  No auction-context or hand requirements have been evaluated.
+///
+function getActiveAgreementRules (stage: BidStage | null, system: BiddingSystem): BidRule[] {
+  return getRulesForStage(stage).filter((rule) =>
+    rule.agreement === undefined ||
+    system[rule.agreement.setting] === rule.agreement.value);
+}
+
+/// getRulesForStage returns the rule collection associated with a bidding stage without filtering
+/// by agreements or auction context.  Shared collections may contain rules for several related
+/// stages.  The statistics generator also uses this function directly to measure coverage
+/// independently of agreements.  A missing stage deliberately selects no rules; termination policy
+/// is handled separately.
 ///
 export function getRulesForStage (stage: BidStage | null): BidRule[] {
   switch (stage) {
@@ -642,7 +652,7 @@ export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
   if (! isLegalCall(call, context.auction)) {
     return { status: 'unknown', categories: [] };
   }
-  const rules = getActiveBiddingRules(getRulesForStage(context.stage), system);
+  const rules = getActiveAgreementRules(context.stage, system);
   const meanings: CallCategory[][] = [];
   for (const rule of rules) {
     if (rule.kind === 'scopeBoundary' || rule.calls === undefined ||
@@ -663,15 +673,6 @@ export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
   if (meanings.length === 0) return { status: 'unknown', categories: [] };
   return combinePublicCallCategories(meanings);
 } //getCallPublicMeaning()
-
-/// getActiveBiddingRules returns the rules enabled by the current bidding agreements.  Rules
-/// without an agreement constraint are always enabled.
-///
-export function getActiveBiddingRules (rules: BidRule[], system: BiddingSystem): BidRule[] {
-  return rules.filter((rule) =>
-    rule.agreement === undefined ||
-    system[rule.agreement.setting] === rule.agreement.value);
-}
 
 /// combinePublicCallCategories returns the combined public meaning of a call from all rules that
 /// describe it, or an ambiguous meaning if their categories conflict.  All rules must agree on
@@ -700,8 +701,10 @@ function combinePublicCallCategories (meanings: CallCategory[][]): CallPublicMea
 //// Individual rule and candidate evaluation
 ///
 
-/// evaluateRules filters the already-selected stage rules by auction context and evaluates the rule
-/// against the hand.
+/// evaluateRules filters the supplied rules by auction context and evaluates each matching rule
+/// against the bidder's hand.  The caller is responsible for selecting rules by stage and agreements.
+/// Tests may supply their own rule collections to exercise auction matching and evaluation
+/// independently of normal rule selection.
 ///
 export function evaluateRules (rules: BidRule[], context: RuleEvalContext,
                                system: BiddingSystem): RuleEvalResult[] {
