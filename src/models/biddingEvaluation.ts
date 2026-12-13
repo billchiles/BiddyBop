@@ -620,6 +620,17 @@ export function getRulesForStage (stage: BidStage | null): BidRule[] {
 //// Public call meaning
 ///
 
+/// The result of filtering a rule's declared calls using only the auction and agreements.
+interface RuleAuctionCalls {
+  // Calls still available for rule-specific selection, in declaration order.
+  calls: Call[];
+  // Declared calls excluded for illegality, not for a change in bidding meaning.  Used for telemetry.
+  illegalCalls: Call[];
+  // Natural opposing suits relevant to this rule's competitive rebid treatment.  Opener's private
+  // evaluation also uses these suits to determine whether natural NT candidates have stoppers.
+  opponentSuits: Suit[];
+}
+
 /// getCallPublicMeaning determines what a call communicates under the partnership agreements and
 /// the auction immediately preceding that call.  Do not evaluate private hand requirements,
 /// candidate preferences, suppressors or hand-specific evidence.  Rules with a callRefinement or
@@ -639,11 +650,7 @@ export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
         ! auctionContextRuleMatches(rule.auctionContext, context, system)) {
       continue;
     }
-    const legalCalls = rule.calls.filter((candidate) =>
-      isLegalCall(candidate, context.auction));
-    const availableCalls = filterSandwichResponderPublicCalls(filterReusedOpenerRebidPublicCalls(
-      filterOpenerGameForceCompetitionCalls(rule, legalCalls, context, system),
-      getReusedOpenerRebidOpponentSuits(rule, context, system)), context, system);
+    const { calls: availableCalls } = getRuleCallsForAuction(rule, context, system);
     if (! availableCalls.includes(call)) continue;
     const ruleMeaningFunct = rule.deriveCallPublicMeaning;
     if (ruleMeaningFunct !== undefined) {
@@ -752,24 +759,26 @@ function evaluateRule (rule: BidRule, context: RuleEvalContext,
     callEvidence: callResult.callEvidence };
 }
 
-/// getRuleCalls determines which of a rule's declared calls are available for evaluation.  First
-/// remove illegal calls and calls whose intended bidding meanings no longer apply because of
-/// competition (for example, removing a call that would be natural but due because of competition
-/// becomes a cue bid).  Then invoke the rule's callRefinement, if supplied, to select from the
-/// remaining candidates.  Filtering before refinement allows the refiner to consider suitable
-/// alternatives rather than selecting a call that must subsequently be discarded.
+/// getRuleCalls prepares the candidates for private hand evaluation.  First apply auction-based
+/// restrictions, then require stoppers for NT candidates from opener rebid rules permitted in
+/// competition.  Apply any rule-specific refinement only after these exclusions, so the refiner
+/// can consider alternatives rather than selecting a call that must subsequently be discarded.
 ///
 function getRuleCalls (rule: BidRule, context: RuleEvalContext,
                        system: BiddingSystem): CallRefinementResult {
-  if (rule.calls === undefined) {
-    return { calls: [], telemetryLines: [] };
+  const { calls, illegalCalls, opponentSuits } = getRuleCallsForAuction(rule, context, system);
+  const telemetryLines = illegalCalls.length === 0 ? [] :
+    [`Unavailable in this auction: ${illegalCalls.join(', ')}.`];
+  let available = calls;
+  // Opener must stop the relevant natural opposing suits before refinement.  Responder's NT
+  // stopper requirements are evaluated later, where failed candidates retain structured evidence.
+  if (context.stage === 'openerRebid' && opponentSuits.length > 0) {
+    available = calls.filter((call) => {
+      const bid = parseSuitBid(call);
+      return bid === null || bid.strain !== 'NT' ||
+        opponentSuits.every((suit) => hasBasicSuitStopper(context, suit));
+    });
   }
-  const legalCalls = rule.calls.filter((call) => isLegalCall(call, context.auction));
-  const removed = rule.calls.filter((call) => ! legalCalls.includes(call));
-  const telemetryLines = removed.length === 0 ? [] :
-    [`Unavailable in this auction: ${removed.join(', ')}.`];
-  const available = filterSandwichResponderPublicCalls(
-    filterReusedOpenerRebidCalls(rule, legalCalls, context, system), context, system);
   if (rule.callRefinement === undefined || available.length === 0) {
     return { calls: available, telemetryLines };
   }
@@ -782,27 +791,38 @@ function getRuleCalls (rule: BidRule, context: RuleEvalContext,
   };
 }
 
-/// filterReusedOpenerRebidCalls protects meanings that change when ordinary natural opener
-/// rules are reused in competition.  A natural opponent suit is now a cuebid rather than opener's
-/// second/help suit, and a natural notrump rebid requires a basic stopper in that suit.
-function filterReusedOpenerRebidCalls (rule: BidRule, calls: Call[],
-                                       context: RuleEvalContext, system: BiddingSystem): Call[] {
-  calls = filterOpenerGameForceCompetitionCalls(rule, calls, context, system);
-  const opponentSuits = getReusedOpenerRebidOpponentSuits(rule, context, system);
-  if (opponentSuits.length === 0) {
-    return calls;
+/// getRuleCallsForAuction determines which declared calls remain legal and retain their intended
+/// bidding meanings given the auction and agreements.  Both public interpretation and private
+/// evaluation use these exclusions before rule-specific selection.  No hand facts are considered.
+///
+function getRuleCallsForAuction (rule: BidRule, context: AuctionEvalContext,
+                                 system: BiddingSystem): RuleAuctionCalls {
+  if (rule.calls === undefined) {
+    return { calls: [], illegalCalls: [], opponentSuits: [] };
   }
-  return filterReusedOpenerRebidPublicCalls(calls, opponentSuits).filter((call) => {
-    const bid = parseSuitBid(call);
-    return bid === null || bid.strain !== 'NT' ||
-      opponentSuits.every((suit) => hasBasicSuitStopper(context, suit));
-  });
+  const legalCalls: Call[] = [];
+  const illegalCalls: Call[] = [];
+  for (const call of rule.calls) {
+    if (isLegalCall(call, context.auction)) {
+      legalCalls.push(call);
+    } else {
+      illegalCalls.push(call);
+    }
+  }
+  const available = filterOpenerGameForceCompetitionCalls(rule, legalCalls, context, system);
+  // Only one rebid stage can apply.  The opener helper also checks the individual rule's
+  // permission to apply after interference.
+  const opponentSuits = context.stage === 'responderRebid'
+    ? getSandwichResponderOpponentSuits(context, system)
+    : getReusedOpenerRebidOpponentSuits(rule, context, system);
+  return { calls: excludeCallsInOpponentSuits(available, opponentSuits), illegalCalls, opponentSuits };
 }
 
-/// An unsupported intervention against a natural game force is not thereby a known
-/// natural overcall. Reuse only reviewed unchanged shape descriptions after Double or
-/// an economical side-suit contract through three; exclude its printed denomination
-/// conservatively. This is an auction-only guard shared by public and private evaluation.
+/// An intervention classified as 'other' against a natural game force is not necessarily a
+/// natural overcall.  Retain only suit rebids that can still describe opener's shape after Double
+/// or the cheapest bid in a new side suit through the three level.  Exclude NT, non-contract
+/// calls, and bids in the intervening denomination without assuming that denomination is natural.
+///
 function filterOpenerGameForceCompetitionCalls (rule: BidRule, calls: Call[],
     context: AuctionEvalContext, system: BiddingSystem): Call[] {
   if (context.stage !== 'openerRebid' || rule.auctionContext?.openerRebidAfterInterference !== true) return calls;
@@ -821,7 +841,9 @@ function filterOpenerGameForceCompetitionCalls (rule: BidRule, calls: Call[],
   });
 }
 
-/// Identify the opposing natural suits only when ordinary opener-rebid rules are reused.
+/// Identify the relevant natural opposing suits only for opener rebid rules permitted in
+/// competition.  A natural sandwich overcall supplies its named suit; otherwise use the natural
+/// suits identified in the direct competitive auction.
 function getReusedOpenerRebidOpponentSuits (rule: BidRule, context: AuctionEvalContext,
                                             system: BiddingSystem): Suit[] {
   if (context.stage !== 'openerRebid' ||
@@ -836,17 +858,11 @@ function getReusedOpenerRebidOpponentSuits (rule: BidRule, context: AuctionEvalC
   return getOpponentNaturallyBidSuitsForOpenerRebid(context.dealer, context.auction);
 }
 
-/// Natural responder continuations must not treat a naturally named opposing suit as
-/// a new suit. The public filter never evaluates a stopper or any private requirement.
-function filterSandwichResponderPublicCalls (calls: Call[], context: AuctionEvalContext,
-    system: BiddingSystem): Call[] {
-  const suits = getSandwichResponderOpponentSuits(context, system);
-  return filterReusedOpenerRebidPublicCalls(calls, suits);
-}
-
-/// Natural opener rebids cannot name an opposing natural suit; that would be a cuebid.
-/// Natural NT remains publicly interpretable even when the actual bidder lacks a stopper.
-function filterReusedOpenerRebidPublicCalls (calls: Call[], opponentSuits: Suit[]): Call[] {
+/// Exclude contract bids naming the specified opposing natural suits, since those bids would
+/// no longer be natural suit descriptions under the calling rule.  Preserve NT and non-contract
+/// calls; private stopper requirements are evaluated separately.
+///
+function excludeCallsInOpponentSuits (calls: Call[], opponentSuits: Suit[]): Call[] {
   if (opponentSuits.length === 0) return calls;
   return calls.filter((call) => {
     const bid = parseSuitBid(call);
