@@ -1789,6 +1789,18 @@ function runSandwichResponderRebidTests (): number {
     check(test.yes.every((call) => calls.includes(call)) && test.no.every((call) => !calls.includes(call)),
       `${test.entry}: expected ${test.yes.join(', ')}; forbidden ${test.no.join(', ')}; actual ${calls.join(', ')}`);
     if (test.boundary === true) check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary'), `${test.entry}: scope boundary`);
+    if (test.entry === diamonds) {
+      // Unlike opener's shared pre-refinement filter, responder's stopper check must preserve
+      // the evaluated NT candidate and its failed requirement for instructional feedback.
+      const candidate = result.ruleDiagnostics.find(({ rule }) =>
+        rule.id === 'responder-rebid-sandwich-diamond-invite-nt')
+        ?.candidates.find(({ call }) => call === '2NT');
+      const stopped = test.yes.includes('2NT');
+      check(candidate !== undefined && candidate.ruleApplies === stopped &&
+        candidate.callEvidence?.requirements?.some((requirement) =>
+          requirement.kind === 'stopper' && requirement.suit === 'S' && requirement.passed === stopped) === true,
+        `${test.entry}: retained NT candidate and stopper evidence`);
+    }
     check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.south, true), auction, agreements)),
       `${test.entry}: private earlier-hand invariance`);
     if (test.fit !== undefined) {
@@ -7553,13 +7565,14 @@ function runCompetitiveOpenerRebidBoundaryTests (): number {
     south: { S: 'QJ8', H: 'AQ74', D: 'T52', C: 'K86' },
   };
   const { board: noStopperBoard } = makeRuleTestBoard(noStopperDeal);
-  const noStopperCandidates = getApplicableCandidateCalls(evaluateUserCall(
-    '1NT', noStopperBoard, ['1C', '1D', '1H', 'Pass'], defaultBiddingSystem));
+  const noStopperAuction: Call[] = ['1C', '1D', '1H', 'Pass'];
+  const noStopperResult = evaluateUserCall('1NT', noStopperBoard, noStopperAuction, defaultBiddingSystem);
+  const noStopperRule = noStopperResult.ruleDiagnostics.find(({ rule }) =>
+    rule.id === 'opener-rebid-1nt-after-minor-one-level-new-suit');
   checks += 1;
-  if (noStopperCandidates.some(({ call, rule }) =>
-      call === '1NT' && rule.id === 'opener-rebid-1nt-after-minor-one-level-new-suit')) {
+  if (noStopperRule === undefined || noStopperRule.candidates.some(({ call }) => call === '1NT')) {
     failures += 1;
-    console.error('FAIL reused opener 1NT survived without a stopper in the overcalled suit.');
+    console.error('FAIL opener 1NT was not excluded before candidate evaluation without a stopper.');
   }
 
   const stopperDeal: RuleTestDeal = {
