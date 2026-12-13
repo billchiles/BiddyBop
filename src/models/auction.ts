@@ -159,9 +159,9 @@ function isSupportedCompetitiveOpenerRebid (dealer: Seat, auction: Call[],
       advance === undefined) {
     return false;
   }
-  // After a one-level suit opening, reuse reviewed natural responses and explicitly modeled
-  // artificial continuations.  An advancer raise is admitted only where opener's next decision
-  // has been reviewed rather than inferred from the compact partnership auction.
+  // After a one-level suit opening, recognize natural responses and artificial continuations for
+  // which opener has bidding guidance in competition.  Consider advancer's actual call and level,
+  // not just the compact partnership auction.
   if (openingBid.level === 1 && openingBid.strain !== 'NT') {
     const interference = getDirectInterference(dealer, auction);
     if (interference === 'suitOvercall') {

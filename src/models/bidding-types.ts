@@ -356,11 +356,12 @@ export interface AuctionContext {
   sandwichAdvancerCallKind?: SandwichAdvancerCallKind | SandwichAdvancerCallKind[];
   // At +7, constrain responder's actual second call.
   sandwichResponderRebidKind?: SandwichResponderRebidKind | SandwichResponderRebidKind[];
-  // Opt in to reuse after sandwich interference with a known natural opener rebid
-  // and physical advancer Pass; specify the original game-force status. Quiet meaning is unchanged.
+  // Allow this responder rebid rule to apply after sandwich interference when opener has rebid
+  // naturally and advancer has passed.  Specify the game-force status of responder's original call.
   responderRebidAfterSandwich?: 'nonGameForcing' | 'gameForcing';
-  // Ordinary opener-rebid rules must opt in before they can be reused after opponent interference.
-  // Explicit competitive opener-rebid rules instead declare their interference context directly.
+  // Allow this opener rebid rule to apply after opponent interference, subject to its other auction
+  // constraints and additional competitive call filtering.  Rules specific to competitive auctions
+  // may declare their interference context directly.
   openerRebidAfterInterference?: boolean;
   // At responder's rebid, require opener's actual third partnership call (not merely a 1NT opening).
   openerRebidCall?: Call;

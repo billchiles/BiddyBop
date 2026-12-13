@@ -331,16 +331,15 @@ not exact wording.
   Pass and responder action. `none` requires no sandwich intervention; `present`
   matches all substantive intervention, including `other`; `suitOvercall`,
   `ntOvercall`, `takeoutDouble` and `other` require that exact classification. A list
-  accepts any listed condition, allowing explicit reuse in quiet and selected competitive
-  auctions without admitting unsupported interventions. Omission and `ignored` are unconstrained; use `ignored` to document deliberate
+  accepts any listed condition, allowing a rule to apply in uncontested and selected competitive
+  auctions without admitting unsupported interventions.  Omission and `ignored` are unconstrained; use `ignored` to document deliberate
   independence from sandwich competition. `present` and `ignored` are matcher
   conditions, not actual classifications. Explicit constraints are checked before
-  special NT matcher returns. Existing opener/responder rebid rules are isolated
-  with `none` until their reuse is reviewed for the actual competitive meaning.
-  Direct `openerRebidAfterInterference` remains independent of sandwich interference.
-  Prefer unchanged declaration reuse where the actual public promise, hand requirements,
-  forcing status and legal level agree; otherwise share calculations rather than
-  generalize incompatible rules.
+  special NT matcher returns.  Opener/responder rebid rules declaring `none` exclude sandwich
+  interference.  Direct `openerRebidAfterInterference` remains independent of sandwich interference.
+  A single rule can apply in multiple auction contexts where the public promise, hand requirements,
+  forcing status and legal level agree, subject to any additional competitive constraints.
+  Otherwise share calculations rather than generalize incompatible rules.
 - `sandwichResponseKind` constrains the actual first response after a one-level suit opening
   and a physical opposing Pass. Unlike the structural `responderCall` constraint, it checks
   agreement-dependent public meaning: `naturalOneLevelNewSuit`, `naturalNonjumpTwoLevelNewSuit`, `naturalOneNt`,
@@ -1207,8 +1206,9 @@ forcing, competitive meaning and rejected-call explanations.
 ### Remaining opener rebids after sandwich interference
 
 Retain responder's original public meaning. Substantive intervention interrupts an ordinary
-one-round force, not the prior promise of game-going strength. Reuse quiet declarations
-only where the original call is still legal and its shape, strength and forcing meaning survive.
+one-round force, not the prior promise of game-going strength.  Rules for uncontested rebids may
+also apply in competition only where the original call remains legal and its shape, strength
+and forcing meaning survive.
 Do not elevate a blocked economical rebid into a jump, reverse, invitation or game try.
 
 **Natural 1NT response.** Economical repeats require six cards and 12–16 length points;
@@ -1394,9 +1394,10 @@ prior force interpretation and direct/weak-two/DONT behavior.
 
 At physical +6, distinguish opener's actual Pass or reviewed natural rebid and
 advancer's physical Pass, publicly natural suit/NT advance or unsupported action.
-Reuse an uncontested declaration only when opener's public meaning, original
-response's forcing status, natural descriptive level and the subsequent Pass agree.
-`responderRebidAfterSandwich` explicitly opts those declarations in; the original
+A rule for an uncontested responder rebid may also apply after sandwich interference only when
+opener's public meaning, the original response's forcing status, the natural descriptive level
+and advancer's subsequent Pass satisfy its constraints.
+`responderRebidAfterSandwich` explicitly allows that competitive context; the
 `getUncontestedThreeCallContinuation` remains strictly uncontested. `getSandwichOpenerRebidKind`
 and `getSandwichAdvancerCallKind` interpret strictly shorter public prefixes, without
 access to earlier hands. Repeated prior continuation classifications are cached
@@ -1422,8 +1423,8 @@ After a natural one-level new-suit response:
 - A reviewed competitive six-card minor repeat can be accepted with two cards in
   support: eight trumps are guaranteed. Quiet five-card fallback repeats retain the
   existing three-card support test. A competitive 3m is not a voluntary jump repeat;
-  a known eight-card fit does not justify an automatic raise to four. Reuse selected
-  natural second-suit, repeat and NT continuations only at compatible legal levels.
+  a known eight-card fit does not justify an automatic raise to four.  Natural second-suit, repeat
+  and NT continuations apply only at compatible legal levels.
 - If opener actually Passes, no additional support or strength has been promised.
   With 6–10 length points an ordinary fallback Pass is available when no qualifying
   action competes. A cheapest two-level repeat of responder's original good six-card
@@ -1456,7 +1457,7 @@ ordinary invitation values can Pass after opener accepts and places a natural ga
 Other selected minimum responses can Pass after opener Passes, but neither an
 unsupported continuation nor a stronger hand creates a default Pass. A public 2/1,
 strong jump shift, Jacoby 2NT or splinter game force survives competition as a prior
-commitment; reuse selected compatible natural game placements and forcing descriptions,
+commitment; compatible natural game placements and forcing descriptions may still apply,
 never an ordinary below-game signoff. A genuine reverse creates a new one-round force
 when advancer Passes; a substantive advance interrupts that immediate force. Reopening
 Doubles, ambiguous/artificial actions and other unmodeled competitive decisions remain
@@ -1746,17 +1747,18 @@ preempt, penalty doubles, and scoring.
 
 ## Opener rebids after interference
 
-### Stage recognition and rule reuse
+### Stage recognition and rule applicability in competitive contexts
 
 Direct competitive opener rebids use two explicit gates. `getNextBiddingRuleStage` recognizes only physical direct competitive opener
 turns whose responder/advancer pattern has a declared continuation treatment. Within those turns,
-an ordinary opener-rebid rule must set `openerRebidAfterInterference: true` before its uncontested
-meaning can be reused; purpose-built competitive rules declare their `interference` context instead.
+an opener rebid rule must explicitly allow interference with `openerRebidAfterInterference: true`
+or declare the applicable `interference` condition.  Rules declaring `openerRebidAfterInterference`
+must also specify the applicable advancer call conditions when advancer makes a call other than Pass.
 `AdvancerCallContext` classifies the fourth physical call by meaning (`raise`, `preemptiveRaise`,
 `newSuit`, `responsiveDouble`, `cuebid`, and so on) so opener rules do not infer semantics from the
-bid text alone. When a natural opener rule is reused in competition, every suit the opponents have
-introduced naturally is removed from opener's natural candidates, and a natural notrump rebid
-requires the shared basic stopper in each such suit. Artificial cuebids and responsive Doubles do
+bid text alone.  For rules declaring `openerRebidAfterInterference`, candidate bids in relevant
+natural opposing suits are excluded, and a natural notrump candidate requires a basic stopper in
+each such suit before rule-specific refinement. Artificial cuebids and responsive Doubles do
 not create a natural opponent suit merely because they name or affect a strain.
 
 ### Forcing responses and support continuations
@@ -1780,8 +1782,8 @@ For a natural forcing responder suit, competition does not mechanically promote 
 uncontested rebid one level higher. Opener can support responder below game, repeat a six-card
 opening suit below game, retain an economical second suit or reverse only when that original call
 remains available, and use the ordinary balanced notrump range only when that NT level remains
-available. A reused NT call requires the shared basic stopper in every suit the opponents have bid
-naturally. The one-level forcing families use their normal four-card support threshold. A natural
+available.  The shared competitive filter requires a basic stopper in every relevant natural
+opposing suit. The one-level forcing families use their normal four-card support threshold. A natural
 two-level new-suit response after a suit overcall is a distinct forcing-one-round family,
 independent of the uncontested `twoLevelNewSuitResponse` agreement; it promises five or more cards,
 so three-card opener support is sufficient.
@@ -1797,8 +1799,8 @@ without advancer intervention. The boundary then explains that Pass versus biddi
 on can depend on playing strength, fit, honor location, vulnerability, and the level reached rather
 than pretending the point model determines one call.
 
-Ordinary medium game tries after a simple raise remain reusable only in the reviewed
-Pass/simple-raise auctions; after the other advancer actions, 17-18-point hands use a
+Ordinary medium game tries after a simple raise apply only when advancer Passes or makes a
+supported simple raise; after the other advancer actions, 17-18-point hands use a
 `scopeBoundary` because Pass versus continuing depends on competitive judgment not represented by
 the point model alone.
 
@@ -1839,7 +1841,7 @@ a scope boundary explains the competing Pass/bid-on judgment rather than inventi
 After responder's strength-showing Redouble of a takeout Double and advancer's Pass, opener may
 also Pass; this waits for the doubler's next turn and does not create a general penalty-double
 system. If advancer instead makes the selected weak suit escape, opener reaches an explicit
-penalty/runout scope boundary rather than reusing that Pass. Responder Pass is also a physical call
+penalty/runout scope boundary rather than applying the rule for Pass. Responder Pass is also a physical call
 that can matter to opener even though the compact partnership auction omits Passes: after a suit
 overcall and Pass-Pass, opener reaches reopening/balancing guidance; after a takeout Double and
 Pass-Pass, opener reaches doubled-contract runout/stand guidance. Semantic `responderCall` matching

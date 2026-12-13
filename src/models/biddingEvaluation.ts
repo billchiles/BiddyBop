@@ -814,7 +814,7 @@ function getRuleCallsForAuction (rule: BidRule, context: AuctionEvalContext,
   // permission to apply after interference.
   const opponentSuits = context.stage === 'responderRebid'
     ? getSandwichResponderOpponentSuits(context, system)
-    : getReusedOpenerRebidOpponentSuits(rule, context, system);
+    : getCompetitiveOpenerRebidOpponentSuits(rule, context, system);
   return { calls: excludeCallsInOpponentSuits(available, opponentSuits), illegalCalls, opponentSuits };
 }
 
@@ -841,11 +841,12 @@ function filterOpenerGameForceCompetitionCalls (rule: BidRule, calls: Call[],
   });
 }
 
-/// Identify the relevant natural opposing suits only for opener rebid rules permitted in
-/// competition.  A natural sandwich overcall supplies its named suit; otherwise use the natural
-/// suits identified in the direct competitive auction.
-function getReusedOpenerRebidOpponentSuits (rule: BidRule, context: AuctionEvalContext,
-                                            system: BiddingSystem): Suit[] {
+/// getCompetitiveOpenerRebidOpponentSuits identifies the natural opposing suits that constrain
+/// candidate calls of an opener rebid rule declaring openerRebidAfterInterference.  A natural
+/// sandwich overcall supplies its named suit; otherwise use the natural opposing suits identified
+/// in the direct competitive auction.
+function getCompetitiveOpenerRebidOpponentSuits (rule: BidRule, context: AuctionEvalContext,
+                                              system: BiddingSystem): Suit[] {
   if (context.stage !== 'openerRebid' ||
       rule.auctionContext?.openerRebidAfterInterference !== true) {
     return [];
@@ -1804,16 +1805,15 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
   }
 
   const interference = getDirectInterference(evalContext.dealer, evalContext.auction);
-  // getNextBiddingRuleStage admits only reviewed physical competitive opener turns.  Keep ordinary opener
-  // rules isolated as a second line of defense: reuse must be explicit, while a rule that declares
-  // interference is already a purpose-built competitive treatment.
+  // In competitive opener rebid auctions, require the rule to explicitly allow interference or
+  // declare the interference condition it matches.
   if (evalContext.stage === 'openerRebid' && interference !== 'none' &&
       ruleContext.openerRebidAfterInterference !== true &&
       ruleContext.interference === undefined) {
     return false;
   }
-  // Reused uncontested meanings need a second explicit opt-in once advancer actually acts.
-  // Purpose-built competitive rules can keep using their interference context and refiners.
+  // When advancer makes a call other than Pass, rules declaring openerRebidAfterInterference
+  // must also specify the applicable advancer call conditions.
   const advancerKind = evalContext.stage === 'openerRebid'
     ? getAdvancerCallKindForOpenerRebid(evalContext.dealer, evalContext.auction) : null;
   if (evalContext.stage === 'openerRebid' && interference !== 'none' &&

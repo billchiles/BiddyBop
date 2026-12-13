@@ -924,13 +924,14 @@ export const OpenerRebidRules: BidRule[] = [
                'choosing a game or further competition can depend on playing tricks and controls.'],
   },
   //
-  // Selected competitive opener rebids.  Natural responder meanings reuse explicitly opted-in
-  // uncontested rules where competition has not changed the call; these declarations cover
-  // artificial or level-sensitive competitive meanings that need their own opener treatment.
+  // Selected competitive opener rebids.  Rules that explicitly allow competition apply where the
+  // original bidding meanings remain valid.  The following declarations cover artificial or
+  // level-sensitive competitive meanings that require different opener guidance.
   //
   //// Competitive suit-opening rebids -- Sandwich interference after a natural one-level new suit
-  // Reuse ordinary raises, repeats and unchanged natural second suits/reverses where their
-  // public meaning survives. These distinct rules cover the differing competitive treatments.
+  // Ordinary raises, repeats, natural second suits and reverses remain available where their
+  // public meanings survive interference.  The following rules cover actions requiring different
+  // bidding guidance in competition.
   {
     id: 'opener-rebid-pass-after-sandwich-one-level-new-suit',
     callEvidenceBuilder: buildOpenerOneLevelNewSuitRebidEvidence,
@@ -1031,7 +1032,7 @@ export const OpenerRebidRules: BidRule[] = [
   },
   //
   //// Competitive suit-opening rebids -- Remaining sandwich response treatments
-  // Reuse unchanged natural declarations; keep different competitive meanings separate.
+  // These rules cover continuations whose natural meanings or hand requirements differ in competition.
   {
     id: 'opener-rebid-minor-repeat-after-sandwich-1nt',
     callEvidenceBuilder: buildOpenerOneNtRebidEvidence,

@@ -1476,7 +1476,7 @@ export const ResponderRebidRules: BidRule[] = [
   //// After a minimum repetition of opener's opening suit
   // Share natural partscore, invitation, and notrump decisions after a one-level new-suit
   // response.  The repeated suit must be the original opening suit, bid at the two level.
-  // Do not reuse these decisions after 1NT responses or two-level game-forcing responses.
+  // These decisions do not apply after 1NT responses or two-level game-forcing responses.
   // Major-fit game placement and an independently strong seven-card spade suit remain
   // specific to the natural 1H - 1S - 2H auction.
   {
