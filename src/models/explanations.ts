@@ -214,8 +214,9 @@ function collectBidFailureLines(result: BidEvalResult, handFacts: HandFacts,
   if (ntGame.length > 0) return ntGame;
   const minorPlacement = getMinorRaisePlacementFailureLines(result);
   if (minorPlacement.length > 0) return minorPlacement;
-  // These competitive opener rules reuse quiet descriptions, but a rejected call must
-  // not inherit the quiet auction's forcing, signoff, or invitation explanation.
+  // Natural opener rebid descriptions may apply in both uncontested and competitive auctions.
+  // A rejected call must not inherit forcing, signoff, or invitation guidance from the
+  // uncontested auction when interference has changed that guidance.
   if (result.ruleDiagnostics.some(({ rule, candidates }) =>
       candidates.some((candidate) => candidate.callEvidence?.openerSandwichContinuation !== undefined) ||
       (rule.auctionContext?.stage === 'openerRebid' &&

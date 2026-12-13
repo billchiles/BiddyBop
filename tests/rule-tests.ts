@@ -554,11 +554,11 @@ function runSandwichInfrastructureTests (): number {
                 !rule.id.startsWith('responder-rebid-sandwich-');
               if (opener && rule.auctionContext?.stage === 'openerRebid') {
                 const interference = rule.auctionContext.sandwichInterference;
-                const reused = Array.isArray(interference) && interference.includes('none') &&
+                const appliesInBothContexts = Array.isArray(interference) && interference.includes('none') &&
                   interference.includes(test.interference) && rule.auctionContext.responderCall !== undefined &&
                   (rule.auctionContext.openerRebidAfterInterference === true ||
                    responseInfo?.categories.includes('gameForcing') === true);
-                return !kindMatches && !reused;
+                return !kindMatches && !appliesInBothContexts;
               }
               return true;
             }) ||
@@ -1789,6 +1789,18 @@ function runSandwichResponderRebidTests (): number {
     check(test.yes.every((call) => calls.includes(call)) && test.no.every((call) => !calls.includes(call)),
       `${test.entry}: expected ${test.yes.join(', ')}; forbidden ${test.no.join(', ')}; actual ${calls.join(', ')}`);
     if (test.boundary === true) check(result.applicableRules.some((rule) => rule.kind === 'scopeBoundary'), `${test.entry}: scope boundary`);
+    if (test.entry === diamonds) {
+      // Unlike opener's shared pre-refinement filter, responder's stopper check must preserve
+      // the evaluated NT candidate and its failed requirement for instructional feedback.
+      const candidate = result.ruleDiagnostics.find(({ rule }) =>
+        rule.id === 'responder-rebid-sandwich-diamond-invite-nt')
+        ?.candidates.find(({ call }) => call === '2NT');
+      const stopped = test.yes.includes('2NT');
+      check(candidate !== undefined && candidate.ruleApplies === stopped &&
+        candidate.callEvidence?.requirements?.some((requirement) =>
+          requirement.kind === 'stopper' && requirement.suit === 'S' && requirement.passed === stopped) === true,
+        `${test.entry}: retained NT candidate and stopper evidence`);
+    }
     check(JSON.stringify(result) === JSON.stringify(getRulesForCurrentContext(makeBoard(test.south, true), auction, agreements)),
       `${test.entry}: private earlier-hand invariance`);
     if (test.fit !== undefined) {
@@ -7484,9 +7496,9 @@ function runJumpOvercallForcingAdvanceRebidTests (): number {
 
 //// Opener rebids and follow-ups
 
-/// Competitive opener-rebid boundaries protect the deliberately selected advancer-Pass families.
-/// Meaning-preserving natural calls may reuse opted-in descriptive rules, while repurposed calls
-/// such as a support cuebid or Jordan 2NT use purpose-built competitive continuations.
+/// Competitive opener-rebid boundaries protect the supported advancer-Pass auctions.
+/// Natural descriptive rules may apply when their bidding meanings survive interference.  Calls
+/// such as a support cuebid or Jordan 2NT have separate competitive meanings.
 function runCompetitiveOpenerRebidBoundaryTests (): number {
   let checks = 0;
   let failures = 0;
@@ -7526,10 +7538,10 @@ function runCompetitiveOpenerRebidBoundaryTests (): number {
     console.error(`  Surviving: ${formatCandidates(redoubleCandidates)}`);
   }
 
-  // Reusing a natural opener family after an overcall must not turn the opponent's suit into a
-  // natural second suit.  In this hand diamonds are opener's only four-card side suit.
+  // A natural opener rebid rule applicable after an overcall must not treat the opponent's suit
+  // as a natural second suit.  In this hand diamonds are opener's only four-card side suit.
   const { board: cueBoard } = makeRuleTestBoard({
-    description: 'Opponent-suit exclusion for a reused opener rebid.',
+    description: 'Opponent-suit exclusion for a natural opener rebid in competition.',
     practiceAuction: ['1C', '1D', '1H', 'Pass', 'Pass'],
     north: { S: 'A64', H: '2', D: 'KJ63', C: 'AQ972' },
     south: { S: 'QJT8', H: 'KQJ9', D: '854', C: '86' },
@@ -7540,31 +7552,32 @@ function runCompetitiveOpenerRebidBoundaryTests (): number {
   if (cueCandidates.some(({ call, rule }) =>
       call === '2D' && rule.id === 'opener-rebid-second-suit-after-minor-one-level-new-suit')) {
     failures += 1;
-    console.error('FAIL reused opener rule treated opponent diamonds as a natural second suit.');
+    console.error('FAIL opener rule treated opponent diamonds as a natural second suit.');
   }
 
-  // A reused natural notrump rebid after a suit overcall needs the same conservative stopper
-  // used by the other natural NT families.  These hands differ only in the diamond holding that
+  // A natural notrump rebid after a suit overcall needs a basic stopper in the overcalled suit.
+  // These hands differ only in the diamond holding that
   // supplies or denies a stopper.
   const noStopperDeal: RuleTestDeal = {
-    description: 'Reused opener 1NT requires a stopper in the overcalled suit.',
+    description: 'Natural opener 1NT requires a stopper in the overcalled suit.',
     practiceAuction: ['1C', '1D', '1H', 'Pass', '1NT'],
     north: { S: 'A64', H: 'K2', D: '9863', C: 'AQT7' },
     south: { S: 'QJ8', H: 'AQ74', D: 'T52', C: 'K86' },
   };
   const { board: noStopperBoard } = makeRuleTestBoard(noStopperDeal);
-  const noStopperCandidates = getApplicableCandidateCalls(evaluateUserCall(
-    '1NT', noStopperBoard, ['1C', '1D', '1H', 'Pass'], defaultBiddingSystem));
+  const noStopperAuction: Call[] = ['1C', '1D', '1H', 'Pass'];
+  const noStopperResult = evaluateUserCall('1NT', noStopperBoard, noStopperAuction, defaultBiddingSystem);
+  const noStopperRule = noStopperResult.ruleDiagnostics.find(({ rule }) =>
+    rule.id === 'opener-rebid-1nt-after-minor-one-level-new-suit');
   checks += 1;
-  if (noStopperCandidates.some(({ call, rule }) =>
-      call === '1NT' && rule.id === 'opener-rebid-1nt-after-minor-one-level-new-suit')) {
+  if (noStopperRule === undefined || noStopperRule.candidates.some(({ call }) => call === '1NT')) {
     failures += 1;
-    console.error('FAIL reused opener 1NT survived without a stopper in the overcalled suit.');
+    console.error('FAIL opener 1NT was not excluded before candidate evaluation without a stopper.');
   }
 
   const stopperDeal: RuleTestDeal = {
     ...noStopperDeal,
-    description: 'Reused opener 1NT remains available with a stopper in the overcalled suit.',
+    description: 'Natural opener 1NT remains available with a stopper in the overcalled suit.',
     north: { S: 'A64', H: 'K2', D: 'J963', C: 'AQT7' },
     south: { S: 'QJ8', H: 'AQ74', D: 'T52', C: 'K86' },
   };
@@ -7575,7 +7588,7 @@ function runCompetitiveOpenerRebidBoundaryTests (): number {
   if (! stopperCandidates.some(({ call, rule }) =>
       call === '1NT' && rule.id === 'opener-rebid-1nt-after-minor-one-level-new-suit')) {
     failures += 1;
-    console.error('FAIL reused opener 1NT disappeared despite a stopper in the overcalled suit.');
+    console.error('FAIL natural opener 1NT disappeared despite a stopper in the overcalled suit.');
     console.error(`  Surviving: ${formatCandidates(stopperCandidates)}`);
   }
 
@@ -8257,7 +8270,7 @@ function runCompetitiveOpenerRebidBoundaryTests (): number {
   }
 
   console.log(`${failures} ***FAILURES***. Competitive opener-rebid boundaries: ${checks} checks.`);
-  console.log('  Allows the selected advancer-Pass continuations while keeping repurposed');
+  console.log('  Allows the selected advancer-Pass continuations while keeping changed');
   console.log('  responder meanings and advancer competition outside this selected family.\n');
   return failures;
 }

@@ -1551,8 +1551,9 @@ export function openerSandwichStrengthApplies (context: RuleEvalContext, minimum
       hcp: facts.hcp, passed }] } };
 }
 
-/// Physical facts for competitive explanations of reused and distinct opener rebids.
-/// The declarations establish the response meaning; this builder does not test eligibility.
+/// Auction facts for explaining opener rebids after sandwich interference, whether the rule
+/// also applies without interference or is specific to competition.  The declarations establish
+/// the response meaning; this builder does not test eligibility.
 export function buildOpenerSandwichContinuationEvidence (_call: Call, context: RuleEvalContext): CallEvidence | undefined {
   const action = getSandwichCallForOpenerRebid(context.dealer, context.auction);
   const response = getResponderCall(context.dealer, context.auction);
@@ -1712,7 +1713,8 @@ export function openerMinorRaiseThreeNtApplies (context: RuleEvalContext, min: n
     { kind: 'totalPoints', actual: f.totalPointsWLength, min, valuation: 'length',
       passed: f.totalPointsWLength >= min },
   ];
-  // A dedicated sandwich rule has not gone through the reused-rule opposing-suit filter.
+  // Rules specific to this sandwich auction may not declare openerRebidAfterInterference,
+  // so check the opposing suit stopper explicitly.
   const sandwichCall = getSandwichCallForOpenerRebid(context.dealer, context.auction);
   const opposing = sandwichCall === null ? null : parseSuitBid(sandwichCall);
   if (opposing !== null && opposing.strain !== 'NT') {
