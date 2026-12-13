@@ -587,15 +587,6 @@ export function makeAuctionPublicContext (dealer: Seat, auction: Call[],
            stage: getNextBiddingRuleStage(dealer, auction, system), auction };
 }
 
-/// getActiveAgreementRules returns the rules for a bidding stage that are enabled by the
-/// partnership agreements.  No auction-context or hand requirements have been evaluated.
-///
-function getActiveAgreementRules (stage: BidStage | null, system: BiddingSystem): BidRule[] {
-  return getRulesForStage(stage).filter((rule) =>
-    rule.agreement === undefined ||
-    system[rule.agreement.setting] === rule.agreement.value);
-}
-
 /// getRulesForStage returns the rule collection associated with a bidding stage without filtering
 /// by agreements or auction context.  Shared collections may contain rules for several related
 /// stages.  The statistics generator also uses this function directly to measure coverage
@@ -673,6 +664,15 @@ export function getCallPublicMeaning (call: Call, context: AuctionEvalContext,
   if (meanings.length === 0) return { status: 'unknown', categories: [] };
   return combinePublicCallCategories(meanings);
 } //getCallPublicMeaning()
+
+/// getActiveAgreementRules returns the rules for a bidding stage that are enabled by the
+/// partnership agreements.  No auction-context or hand requirements have been evaluated.
+///
+function getActiveAgreementRules (stage: BidStage | null, system: BiddingSystem): BidRule[] {
+  return getRulesForStage(stage).filter((rule) =>
+    rule.agreement === undefined ||
+    system[rule.agreement.setting] === rule.agreement.value);
+}
 
 /// combinePublicCallCategories returns the combined public meaning of a call from all rules that
 /// describe it, or an ambiguous meaning if their categories conflict.  All rules must agree on
