@@ -1,6 +1,6 @@
 /// Selected responder decisions after Stayman and completed Jacoby transfers.
 /// All four seats have fixed hands; these seven-call auctions complement the shorter
-/// convention-introduction deals without forcing mechanical repetitions.
+/// convention-introduction deals without forcing unnecesary repetitions.
 import type { RuleTestDeal } from './test-deals-registry';
 
 //// Responder after Stayman and Jacoby transfers

@@ -2217,7 +2217,7 @@ export const OvercallRules: BidRule[] = [
     scopeBoundaryWhen: (context) => takeoutDoublerBoundaryApplies(context, 'ordinary'),
     meaning: 'A nonforcing advance may be passed; improving the contract may require judgment.',
     guidance: ['A fit, playing strength, bidding space, and competition determine whether ' +
-               'to compete further. No mechanical bid is recommended for this hand.'],
+               'to compete further. No particular bid is recommended for this hand.'],
   },
   //
   {
@@ -2227,7 +2227,7 @@ export const OvercallRules: BidRule[] = [
     auctionContext: { stage: 'overcallerRebid', openerLevel: 1, openerStrain: 'suit',
                       interference: 'takeoutDouble' },
     scopeBoundaryWhen: takeoutDoublerFurtherCompetitionBoundaryApplies,
-    meaning: 'After both sides compete further, the doubler cannot choose a mechanical continuation.',
+    meaning: 'After both sides compete further, the doubler cannot choose a continuation.',
     guidance: ['Pass may be reasonable after a nonforcing advance, but a forcing call from ' +
                'partner changes the obligation. Further competition and penalty decisions ' +
                'require partnership judgment beyond the app’s guidance.'],

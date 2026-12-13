@@ -1935,14 +1935,18 @@ export const OpenerRebidRules: BidRule[] = [
                    supportLength: { min: 3 } },
     meaning: "Bid game with maximum values and support for responder's natural suit.",
   },
+
   //
   //// Competitive suit-opening rebids -- Forcing suit after further competition
-  // After responder makes a natural forcing suit bid and advancer then competes naturally, opener
-  // does not mechanically preserve the old uncontested ladder.  Keep only calls whose descriptive
-  // meaning remains clear at the new level: support below game, a six-card opening suit below game,
-  // an unchanged economical second suit or reverse, natural balanced NT with all opponent suits
-  // stopped, or a clear maximum game raise.  With no such action, a minimum may genuinely Pass;
-  // extra-value hands stop at family-specific scope guidance rather than receiving a fabricated bid.
+  //
+
+  // After responder makes a natural forcing suit bid and advancer competes naturally, retain opener
+  // rebids whose original bidding meanings and strength requirements remain appropriate despite the
+  // interference.  These include support for responder below game, repeating a six-card opening
+  // suit below game, showing a second suit without increasing the normal bidding level, bidding
+  // natural NT with stoppers in the opponents' suits, and raising responder to game with maximum
+  // values.  Without a suitable rebid, a minimum opener may Pass.  Stronger hands may require
+  // competitive judgment beyond the app's bidding guidance.
   {
     id: 'opener-rebid-support-after-forcing-response-advancer-competition',
     callEvidenceBuilder: buildOpenerForcingResponseAdvancerRebidEvidence,

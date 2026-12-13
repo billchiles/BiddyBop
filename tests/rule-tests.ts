@@ -12382,7 +12382,7 @@ function runBiddingTurnStatusTests (): number {
 }
 /// Regression for the former premature-termination bug: unsupported turns and explicit
 /// boundaries do not prevent a legal physical auction from reaching later modeled decisions.
-/// These check the evaluator/state path and mechanical auction legality; BidPanel is separately
+/// These check the evaluator/state path and auction legality; BidPanel is separately
 /// responsible for disabling entry only when the auction or recorded practice is complete.
 function runContinuousAuctionFeedbackTests (): number {
   const { board } = makeRuleTestBoard({

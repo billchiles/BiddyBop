@@ -210,7 +210,7 @@ to select and evaluate rules. The main execution path through cross-rule suppres
 2. `getRulesForStage()` — Select the rule bucket for the derived stage.
 3. `getActiveBiddingRules()` — Select declarations enabled by the partnership agreements.
 4. `auctionContextRuleMatches()` — Match rules using public auction information.
-5. `getRuleCalls()` — Filter mechanically unavailable calls and refine legal candidates
+5. `getRuleCalls()` — Filter illegal calls and refine legal candidates
    using auction information and, sometimes, private hand facts.
 6. `evaluateCandidateCall()` — Evaluate hand requirements and build explanation evidence.
 7. Cross-rule suppression — Reconcile independently evaluated candidate calls.

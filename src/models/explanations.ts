@@ -5257,7 +5257,7 @@ export function getJumpAdvanceLines(result: BidEvalResult, rule: BidRule): strin
 }
 
 /// Explain a tested strength/length failure, or a filtered-out suit/quality decision.
-/// Never infer that a mechanically unavailable call failed a hand requirement.
+/// Never infer that a illegal call failed a hand requirement.
 export function getJumpAdvanceFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const entered = result.normalizedCall;

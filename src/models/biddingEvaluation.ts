@@ -200,10 +200,53 @@ function getForceViolatedByPass (dealer: Seat, auction: Call[], system: BiddingS
     meaning.categories.includes('gameForcing') ? force : null;
 }
 
+///
+//// Next bidding-turn status
+///
+
+/// What feedback the trainer can give for the next physical bidding turn.  This status never
+/// controls auction entry: every legal call is allowed in New Deal, even when the app cannot
+/// evaluate it.  Only real auction completion or the recorded end of a Test Deal disables user call
+/// entry.
+export type BiddingTurnStatus =
+  // Actual bridge auction ended (four opening Passes or three Passes after a contract).
+  | { kind: 'auctionComplete' }
+  // A modeled stage has at least one concrete candidate bid that qualifies for this hand.
+  | { kind: 'supported'; stage: BidStage }
+  // A rule explicitly explains why the trainer cannot select further calls here.
+  | { kind: 'scopeBoundary'; stage: BidStage; rule: BidRule }
+  // A modeled stage exists, but no concrete rule or explanatory boundary qualifies.
+  // Treat this as a missing rule treatment, not successful termination.
+  | { kind: 'noApplicableRule'; stage: BidStage; hasAuctionTreatment: boolean }
+  // No modeled bidding-rule stage exists for this physical turn.
+  | { kind: 'noModeledStage' }
+  ;
+
+/// getBiddingTurnStatus classifies rule feedback for the next turn, without limiting the user's
+/// ability to bid.  Stage selection and rule qualification are separate: a recognized stage can
+/// still have no qualifying bid.  Scope boundaries explain judgment limits but do not end the
+/// auction.
+///
+export function getBiddingTurnStatus (board: Board, auction: Call[],
+                                      system: BiddingSystem): BiddingTurnStatus {
+  if (auctionIsComplete(auction)) return { kind: 'auctionComplete' };
+  const stage = getNextBiddingRuleStage(board.dealer, auction, system);
+  if (stage === null) return { kind: 'noModeledStage' };
+  // do any rules for the next stage produce calls
+  const currentRules = getRulesForCurrentContext(board, auction, system);
+  if (getApplicableCandidateCalls(currentRules).length > 0) return { kind: 'supported', stage };
+  // did we hit a judgment boundary
+  const boundary = currentRules.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
+  if (boundary !== undefined) return { kind: 'scopeBoundary', stage, rule: boundary };
+  return { kind: 'noApplicableRule', stage, hasAuctionTreatment: currentRules.ruleDiagnostics.some(
+    ({ rule }) => rule.kind !== 'scopeBoundary') };
+}
+
 /// getRulesForCurrentContext returns applicableRules and ruleDiagnostics plus human-readable
 /// telemetry.  Neither auction nor UI state changes.  evaluateUserCall uses the same selection to
 /// assess student input; getBiddingTurnStatus uses it to identify supported calls, boundaries, and
 /// missing treatments.
+///
 export function getRulesForCurrentContext (board: Board, auction: Call[],
                                            agreements: BiddingSystem): CurrentContextRules {
   const context = makeRuleEvalContext(board, auction, agreements);
@@ -301,48 +344,6 @@ export function getRulesForCurrentContext (board: Board, auction: Call[],
   telemetryLines.push(`Applicable rule count: ${applicableRules.length}.`);
   return { applicableRules, ruleDiagnostics, telemetryLines };
 } // getRulesForCurrentContext()
-
-///
-//// Next bidding-turn status
-///
-
-/// What feedback the trainer can give for the next physical bidding turn.  This status never
-/// controls auction entry: every mechanically legal call is allowed in New Deal, even when the
-/// app cannot evaluate it.  Only real auction completion or the recorded end of a Test Deal
-/// disables user call entry.
-export type BiddingTurnStatus =
-  // Actual bridge auction ended (four opening Passes or three Passes after a contract).
-  | { kind: 'auctionComplete' }
-  // A modeled stage has at least one concrete candidate bid that qualifies for this hand.
-  | { kind: 'supported'; stage: BidStage }
-  // A rule explicitly explains why the trainer cannot select further calls here.
-  | { kind: 'scopeBoundary'; stage: BidStage; rule: BidRule }
-  // A modeled stage exists, but no concrete rule or explanatory boundary qualifies.
-  // Treat this as a missing rule treatment, not successful termination.
-  | { kind: 'noApplicableRule'; stage: BidStage; hasAuctionTreatment: boolean }
-  // No modeled bidding-rule stage exists for this physical turn.
-  | { kind: 'noModeledStage' }
-  ;
-
-/// getBiddingTurnStatus classifies rule feedback for the next turn, without limiting the user's
-/// ability to bid.  Stage selection and rule qualification are separate: a recognized stage can
-/// still have no qualifying bid.  Scope boundaries explain judgment limits but do not end the
-/// auction.
-///
-export function getBiddingTurnStatus (board: Board, auction: Call[],
-                                      system: BiddingSystem): BiddingTurnStatus {
-  if (auctionIsComplete(auction)) return { kind: 'auctionComplete' };
-  const stage = getNextBiddingRuleStage(board.dealer, auction, system);
-  if (stage === null) return { kind: 'noModeledStage' };
-  // do any rules for the next stage produce calls
-  const currentRules = getRulesForCurrentContext(board, auction, system);
-  if (getApplicableCandidateCalls(currentRules).length > 0) return { kind: 'supported', stage };
-  // did we hit a judgment boundary
-  const boundary = currentRules.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
-  if (boundary !== undefined) return { kind: 'scopeBoundary', stage, rule: boundary };
-  return { kind: 'noApplicableRule', stage, hasAuctionTreatment: currentRules.ruleDiagnostics.some(
-    ({ rule }) => rule.kind !== 'scopeBoundary') };
-}
 
 /// getApplicableCandidateCalls collects the actual legal calls that qualified in a rule-selection
 /// result.  Scope boundaries are intentionally excluded because they describe judgment limits
@@ -751,22 +752,24 @@ function evaluateRule (rule: BidRule, context: RuleEvalContext,
     callEvidence: callResult.callEvidence };
 }
 
-/// xxxxgetRuleCalls first removes mechanically unavailable calls and context-level reuse exclusions,
-/// then refines the remaining candidates.  Refiners never have to select an illegal or
-/// semantically repurposed call before alternative calls are considered.
+/// getRuleCalls determines which of a rule's declared calls are available for evaluation.  First
+/// remove illegal calls and calls whose intended bidding meanings no longer apply because of
+/// competition (for example, removing a call that would be natural but due because of competition
+/// becomes a cue bid).  Then invoke the rule's callRefinement, if supplied, to select from the
+/// remaining candidates.  Filtering before refinement allows the refiner to consider suitable
+/// alternatives rather than selecting a call that must subsequently be discarded.
 ///
 function getRuleCalls (rule: BidRule, context: RuleEvalContext,
                        system: BiddingSystem): CallRefinementResult {
   if (rule.calls === undefined) {
     return { calls: [], telemetryLines: [] };
   }
-  const mechanicallyAvailable = rule.calls.filter((call) =>
-    isLegalCall(call, context.auction));
-  const removed = rule.calls.filter((call) => ! mechanicallyAvailable.includes(call));
+  const legalCalls = rule.calls.filter((call) => isLegalCall(call, context.auction));
+  const removed = rule.calls.filter((call) => ! legalCalls.includes(call));
   const telemetryLines = removed.length === 0 ? [] :
     [`Unavailable in this auction: ${removed.join(', ')}.`];
   const available = filterSandwichResponderPublicCalls(
-    filterReusedOpenerRebidCalls(rule, mechanicallyAvailable, context, system), context, system);
+    filterReusedOpenerRebidCalls(rule, legalCalls, context, system), context, system);
   if (rule.callRefinement === undefined || available.length === 0) {
     return { calls: available, telemetryLines };
   }
