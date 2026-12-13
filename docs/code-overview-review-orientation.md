@@ -55,20 +55,20 @@ This is a conceptual data/control-flow diagram, not a literal import graph. `Bid
 | `Board`, `Hand`, `HandFacts` | `cards.ts` | Dealer, four hands, cards and derived strength/distribution facts. |
 | `Call`, `BidStage`, `BiddingSystem`, `AuctionEvalContext` | `bidding-types.ts` | Physical call history, modeled bidding roles, agreements and information public to the table. |
 | `RuleEvalContext`, `BidRule`, `CallEvidence` | `bidding-types.ts` | Public context plus only the acting hand; rule declarations; recorded facts for feedback. |
-| `CurrentContextRules`, `RuleEvalResult`, `CandidateCallMatch`, `BidEvalResult` | `biddingEvaluation.ts` | Rule and candidate outcomes, including failures, evidence, telemetry and matches for the student's call. |
+| `CurrentContextEvalResult`, `RuleEvalResult`, `CandidateCallMatch`, `BidEvalResult` | `biddingEvaluation.ts` | Rule and candidate outcomes, including failures, evidence, telemetry and matches for the student's call. |
 
 The auction is a `Call[]`, including Passes, Doubles and Redoubles. Dealer and call index establish the seat. The *stage* is the particular bidding role the app recognizes at that point in the auction; it is not simply the number of calls made. Keeping the physical auction separate from the modeled stage is fundamental.
 
 ## 3. The main evaluation pipeline
 
-Read the comment and body of `getRulesForCurrentContext()` in `src/models/biddingEvaluation.ts` before diving into the individual bidding rules. It is the best central description of the engine.
+Read the comment and body of `evaluateCurrentContextRules()` in `src/models/biddingEvaluation.ts` before diving into the individual bidding rules. It is the best central description of the engine.
 
 1. `makeRuleEvalContext()` uses `makeAuctionPublicContext()` to derive the seat and stage, then obtains the acting hand and `getHandFacts()`.
-2. `getRulesForStage()` chooses the appropriate array of rules. `getActiveBiddingRules()` filters by the selected agreements.
+2. `getActiveAgreementRules()` obtains the rule collection with `getRulesForStage()` and filters it by the selected agreements.
 3. `evaluateRules()` uses `auctionContextRuleMatches()` to filter rules by auction conditions, then calls `evaluateRule()` for each survivor.
 4. `getRuleCalls()` removes unavailable or contextually inappropriate calls and runs an optional `callRefinement` to select among the remaining declared calls.
 5. `evaluateCandidateCall()` tests each candidate's `appliesWhen`, either a declarative `HandConstraint` (handled by `evaluateHandConstraint()`) or executable domain logic. It preserves evidence for failed as well as successful checks; a rule's optional `callEvidenceBuilder` adds observations without deciding qualification.
-6. Back in `getRulesForCurrentContext()`, the cross-rule suppressors reconcile overlapping treatments, such as convenient minors, Stayman versus transfers, fallback Pass/NT and scope boundaries. Rules are sorted by explicit `priority.rank`, not by an implicit preference arising from declaration order.
+6. Back in `evaluateCurrentContextRules()`, the cross-rule suppressors reconcile overlapping treatments, such as convenient minors, Stayman versus transfers, fallback Pass/NT and scope boundaries. Rules are sorted by explicit `priority.rank`, not by an implicit preference arising from declaration order.
 7. `evaluateUserCall()` identifies the qualifying rules that match the submitted call and returns the complete `BidEvalResult` for explanation.
 
 A `BidRule` is therefore more than a hand predicate: its auction context, agreements, candidate calls, refiners, qualification, public categories and explanation guidance serve different purposes. Start with `open-1nt-balanced-15-17` in `opening-rules.ts` for a simple declaration, then `open-five-card-major` for a refiner example. Follow its `refineOneLevelSuitOpening` into `opening-functions.ts`.
@@ -93,7 +93,7 @@ A `BidRule` is therefore more than a hand predicate: its auction context, agreem
 BidPanel.handleSubmit()
   -> commitUserCall()
      -> normalizeCallInput() / isLegalCall()
-     -> evaluateUserCall() -> getRulesForCurrentContext()
+     -> evaluateUserCall() -> evaluateCurrentContextRules()
         -> OpeningBidRules -> candidate requirements/evidence
      -> setAuction([...auction, normalizedCall])
      -> finishBidEntry()
@@ -131,7 +131,7 @@ Paths below are relative to the repository root; model filenames are under `src/
 | Pass | Files / entry points | Goal |
 |---|---|---|
 | 1. Application | `README.md`, `src/main.tsx`, `src/App.tsx`, `src/components/BidPanel.tsx` | Understand state ownership and follow `commitUserCall()` / `finishBidEntry()`. Skim the three smaller UI components and CSS later. |
-| 2. Engine | `biddingEvaluation.ts`: `getRulesForCurrentContext()`, `evaluateUserCall()`, `getBiddingTurnStatus()` | Understand the orchestration before lower-level predicates. |
+| 2. Engine | `biddingEvaluation.ts`: `evaluateCurrentContextRules()`, `evaluateUserCall()`, `getBiddingTurnStatus()` | Understand the orchestration before lower-level predicates. |
 | 3. Contracts and primitives | `bidding-types.ts`, `cards.ts`, `auction.ts` | Read types as needed; understand hand facts, stage selection, legal calls and the public/private split. Then return to evaluator internals, context matching and suppressors. |
 | 4. Rule families | `opening-rules.ts` / `opening-functions.ts`, then responding, opener-rebidding, responder-rebidding, overcalling and advancing rule/function pairs | Follow each declaration into its helper, not every helper in file order. Overcalling includes balancing and defensive rebids; sandwich stages share existing rule arrays. |
 | 5. Shared treatments | `common-rule-helpers.ts`, `natural-1nt-partner-calls.ts`, `natural-1nt-interference-partner-calls.ts` | Understand reusable fit, stopper, protection and natural NT treatments. |
