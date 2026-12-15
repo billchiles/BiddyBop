@@ -658,6 +658,17 @@ function appendRuleExplanation (lines: string[], rule: BidRule, handFacts?: Hand
   }
 }
 
+/// findCallDiagnostic retrieves the evaluation result for a rule and its candidate evaluation
+/// for the specified call, defaulting to the entered call.  The diagnostic may exist without a
+/// corresponding candidate, and the candidate may have qualified or failed.
+///
+function findCallDiagnostic (result: BidEvalResult, ruleId: string,
+                             targetCall: Call | null = result.normalizedCall) {
+  const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
+  const candidate = diagnostic?.candidates.find(({ call }) => call === targetCall);
+  return { diagnostic, candidate };
+}
+
 ///
 //// Opening bid explanations
 ///
@@ -672,7 +683,7 @@ const NATURAL_NT_AND_STRONG_TWO_CLUB_IDS = [
 /// Rule meaning, guidance, and ID remain in the existing explanation builder.
 export function getOpeningRequirementSupportLine(result: BidEvalResult, rule: BidRule): string | null {
   if (!NATURAL_NT_AND_STRONG_TWO_CLUB_IDS.includes(rule.id)) return null;
-  const candidate = openingRequirementCandidate(result, rule.id);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return null;
   const checks = openingChecks(candidate);
   if (checks === null) return null;
@@ -697,7 +708,7 @@ export function getOpeningRequirementFailureLines(result: BidEvalResult): string
   const lines: string[] = [];
   for (const { rule } of result.ruleDiagnostics) {
     if (!NATURAL_NT_AND_STRONG_TWO_CLUB_IDS.includes(rule.id)) continue;
-    const candidate = openingRequirementCandidate(result, rule.id);
+    const { candidate } = findCallDiagnostic(result, rule.id);
     if (candidate === undefined || candidate.ruleApplies) continue;
     const checks = openingChecks(candidate);
     if (checks === null) continue;
@@ -805,8 +816,7 @@ type Requirement = NonNullable<CallEvidence['requirements']>[number];
 /// Other supported openings remain visible in the existing supported-calls list.
 export function getPreemptOpeningSupportLine(result: BidEvalResult, rule: BidRule): string | null {
   if (!PREEMPT_OPENING_IDS.includes(rule.id)) return null;
-  const diagnostic = result.ruleDiagnostics.find(({ rule: item }) => item.id === rule.id);
-  const candidate = diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true || result.normalizedCall === null) return null;
   const quality = diagnostic?.callEvidence?.preemptSuitQuality?.find(
     ({ call }) => call === result.normalizedCall);
@@ -882,11 +892,6 @@ export function getPreemptOpeningFailureLines(result: BidEvalResult): string[] {
 
 
 
-function openingRequirementCandidate(result: BidEvalResult, ruleId: string): CandidateCallMatch | undefined {
-  const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
-  return diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
-}
-
 function openingChecks(candidate: CandidateCallMatch | undefined): {
   hcp: Extract<NonNullable<CallEvidence['requirements']>[number], { kind: 'hcp' }>;
   balanced: Extract<NonNullable<CallEvidence['requirements']>[number], { kind: 'balanced' }> | undefined;
@@ -953,7 +958,7 @@ function qualifyingOvercallAlternative(result: BidEvalResult, ruleIds: string[],
 /// another takeout-Double rule when this one succeeds.
 export function getTakeoutDoubleSupportLine(result: BidEvalResult, rule: BidRule): string | null {
   if (result.normalizedCall !== 'Double') return null;
-  const candidate = doubleCandidate(result, rule.id);
+  const { candidate } = findCallDiagnostic(result, rule.id, 'Double');
   if (candidate?.ruleApplies !== true) return null;
   const requirements = candidate.callEvidence?.requirements ?? [];
   if (SANDWICH_DOUBLE_IDS.includes(rule.id)) {
@@ -1034,8 +1039,10 @@ export function getTakeoutDoubleSupportLine(result: BidEvalResult, rule: BidRule
 /// in the current auction. An unsupported Double in some other context is not this treatment.
 export function getTakeoutDoubleFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall !== 'Double' || result.userCallMatchingRules.length !== 0) return [];
-  const sandwichId = SANDWICH_DOUBLE_IDS.find((id) => doubleCandidate(result, id) !== undefined);
-  const sandwich = sandwichId === undefined ? undefined : doubleCandidate(result, sandwichId);
+  const sandwichId = SANDWICH_DOUBLE_IDS.find((id) =>
+    findCallDiagnostic(result, id, 'Double').candidate !== undefined);
+  const sandwich = sandwichId === undefined ? undefined :
+    findCallDiagnostic(result, sandwichId, 'Double').candidate;
   if (sandwich !== undefined) {
     const checks = sandwich.callEvidence?.requirements ?? [];
     const hcp = checks.find((item) => item.kind === 'hcp');
@@ -1056,9 +1063,9 @@ export function getTakeoutDoubleFailureLines(result: BidEvalResult): string[] {
       `This treatment requires four cards in at least one unbid major [${sandwichId}].`);
     return lines;
   }
-  const ordinary = ORDINARY_IDS.map((id) => doubleCandidate(result, id))
+  const ordinary = ORDINARY_IDS.map((id) => findCallDiagnostic(result, id, 'Double').candidate)
     .find((candidate) => candidate !== undefined);
-  const strong = STRONG_IDS.map((id) => doubleCandidate(result, id))
+  const strong = STRONG_IDS.map((id) => findCallDiagnostic(result, id, 'Double').candidate)
     .find((candidate) => candidate !== undefined);
   if (ordinary === undefined || strong === undefined ||
       ordinary.ruleApplies || strong.ruleApplies) return [];
@@ -1082,11 +1089,6 @@ export function getTakeoutDoubleFailureLines(result: BidEvalResult): string[] {
     }
   }
   return lines;
-}
-
-function doubleCandidate(result: BidEvalResult, ruleId: string): CandidateCallMatch | undefined {
-  return result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId)
-    ?.candidates.find(({ call }) => call === 'Double');
 }
 
 function suitNames(suits: Extract<Requirement, { kind: 'unbidSuitSupport' }>['shortSuits']): string {
@@ -1114,7 +1116,7 @@ const BALANCING_STRONG_ID = 'balance-strong-double';
 /// Double treatment. The separate balancing tests use different strength thresholds.
 export function getBalancingDoubleSupportLine(result: BidEvalResult, rule: BidRule): string | null {
   if (result.normalizedCall !== 'Double') return null;
-  const candidate = doubleCandidate(result, rule.id);
+  const { candidate } = findCallDiagnostic(result, rule.id, 'Double');
   if (candidate?.ruleApplies !== true) return null;
   const checks = candidate.callEvidence?.requirements ?? [];
   const hcp = checks.find((item) => item.kind === 'hcp');
@@ -1147,8 +1149,8 @@ export function getBalancingDoubleSupportLine(result: BidEvalResult, rule: BidRu
 /// are used to judge Doubles in the seat immediately after opener or other auctions.
 export function getBalancingDoubleFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall !== 'Double' || result.userCallMatchingRules.length !== 0) return [];
-  const ordinary = doubleCandidate(result, BALANCING_ORDINARY_ID);
-  const strong = doubleCandidate(result, BALANCING_STRONG_ID);
+  const { candidate: ordinary } = findCallDiagnostic(result, BALANCING_ORDINARY_ID, 'Double');
+  const { candidate: strong } = findCallDiagnostic(result, BALANCING_STRONG_ID, 'Double');
   if (ordinary === undefined || strong === undefined ||
       ordinary.ruleApplies || strong.ruleApplies) return [];
   const checks = ordinary.callEvidence?.requirements ?? [];
@@ -1232,8 +1234,7 @@ export function getBalancingCallSupportLine(result: BidEvalResult, rule: BidRule
       `after opener.${comparison} [${rule.id}]`;
   }
   if (rule.id === BALANCING_PASS_ID) {
-    const candidate = result.ruleDiagnostics.find(({ rule: item }) => item.id === rule.id)
-      ?.candidates.find(({ call }) => call === 'Pass');
+    const { candidate } = findCallDiagnostic(result, rule.id, 'Pass');
     const pass = candidate?.callEvidence?.balancingPass;
     if (candidate?.ruleApplies !== true || pass === undefined || pass.reason === null) return null;
     if (pass.reason === 'weak') {
@@ -1299,17 +1300,15 @@ export function getBalancingCallFailureLines(result: BidEvalResult): string[] {
 }
 
 function balancingSuitEvidence(result: BidEvalResult, ruleId: string) {
-  const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
+  const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
   const check = diagnostic?.callEvidence?.balancingSuit?.find(
     (item) => item.call === result.normalizedCall);
-  const candidate = diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
   const hcp = candidate?.callEvidence?.requirements?.find((item) => item.kind === 'hcp');
   return { check, candidate, hcp: hcp?.kind === 'hcp' ? hcp : undefined };
 }
 
 function balancingNtEvidence(result: BidEvalResult) {
-  const candidate = result.ruleDiagnostics.find(({ rule }) => rule.id === BALANCING_NT_ID)
-    ?.candidates.find(({ call }) => call === '1NT');
+  const { candidate } = findCallDiagnostic(result, BALANCING_NT_ID, '1NT');
   const checks = candidate?.callEvidence?.requirements;
   const hcp = checks?.find((item) => item.kind === 'hcp');
   const balanced = checks?.find((item) => item.kind === 'balanced');
@@ -1340,8 +1339,7 @@ export function getDirectOvercallPassSupportLine(result: BidEvalResult, rule: Bi
   if ((rule.id !== DIRECT_OVERCALL_PASS_ID &&
        rule.id !== NATURAL_ONE_NT_DEFENSE_PASS_ID && !SANDWICH_PASS_IDS.includes(rule.id)) ||
       result.normalizedCall !== 'Pass') return null;
-  const candidate = result.ruleDiagnostics.find(({ rule: entry }) => entry.id === rule.id)
-    ?.candidates.find(({ call }) => call === 'Pass');
+  const { candidate } = findCallDiagnostic(result, rule.id, 'Pass');
   if (candidate?.ruleApplies !== true || getApplicableCandidateCalls(result).some(
       (item) => item.call !== 'Pass')) return null;
   const hcp = candidate.callEvidence?.requirements?.find((item) => item.kind === 'hcp');
@@ -1396,8 +1394,7 @@ export function getNaturalOneNtDefenseDontComparisonLine(result: BidEvalResult, 
     string | null {
   if (rule.id !== NATURAL_ONE_NT_DEFENSE_PASS_ID &&
       rule.id !== NATURAL_ONE_NT_DEFENSE_SUIT_ID) return null;
-  const candidate = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
-    ?.candidates.find((item) => item.call === result.normalizedCall);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return null;
   const comparison = candidate.callEvidence?.dontComparison;
   if (comparison === undefined) return null;
@@ -1448,7 +1445,7 @@ export function getNaturalOvercallSupportLine(result: BidEvalResult, rule: BidRu
       check.level === 2 && check.length === 5
       ? `${check.honors.join(', ')} meet the exceptional-five standard (three of A/K/Q/J, including two of A/K/Q)`
       : honors ?? 'the suit meets the good-honor standard';
-    const double = SANDWICH_DOUBLE_IDS.map((id) => doubleCandidate(result, id))
+    const double = SANDWICH_DOUBLE_IDS.map((id) => findCallDiagnostic(result, id, 'Double').candidate)
       .find((item) => item?.ruleApplies === true);
     const support = double?.callEvidence?.requirements?.find((item) => item.kind === 'unbidSuitSupport');
     const otherMajor = support?.kind === 'unbidSuitSupport' && support.testedLengths?.some(({ suit }) =>
@@ -1648,8 +1645,7 @@ export function getNaturalOvercallFailureLines(result: BidEvalResult): string[] 
 
 
 function naturalSuitOvercallEvidence(result: BidEvalResult, ruleId: string) {
-  const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
-  const candidate = diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
   const check = diagnostic?.callEvidence?.naturalOvercallSuit?.find(
     (item) => item.call === result.normalizedCall) ??
     candidate?.callEvidence?.naturalOvercallSuit?.find(
@@ -1658,8 +1654,7 @@ function naturalSuitOvercallEvidence(result: BidEvalResult, ruleId: string) {
 }
 
 function naturalOneNtOvercallEvidence(result: BidEvalResult, ruleId = NATURAL_ONE_NT_OVERCALL_ID) {
-  const candidate = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId)
-    ?.candidates.find(({ call }) => call === '1NT');
+  const { candidate } = findCallDiagnostic(result, ruleId, '1NT');
   const checks = candidate?.callEvidence?.requirements;
   const hcp = checks?.find((item) => item.kind === 'hcp');
   const balanced = checks?.find((item) => item.kind === 'balanced');
@@ -1782,10 +1777,9 @@ export function getWeakTwoOvercallFailureLines(result: BidEvalResult): string[] 
 }
 
 function weakTwoSuitEvidence(result: BidEvalResult, id: string) {
-  const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === id);
+  const { diagnostic, candidate } = findCallDiagnostic(result, id);
   const choice = diagnostic?.callEvidence?.weakTwoSuit?.find(
     ({ call }) => call === result.normalizedCall);
-  const candidate = diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
   const checks = candidate?.callEvidence?.requirements;
   const hcp = checks?.find((item) => item.kind === 'hcp');
   const points = checks?.find((item) => item.kind === 'totalPoints');
@@ -1795,8 +1789,7 @@ function weakTwoSuitEvidence(result: BidEvalResult, id: string) {
 }
 
 function weakTwoNtEvidence(result: BidEvalResult) {
-  const candidate = result.ruleDiagnostics.find(({ rule }) => rule.id === WEAK_TWO_NT_ID)
-    ?.candidates.find(({ call }) => call === '2NT');
+  const { candidate } = findCallDiagnostic(result, WEAK_TWO_NT_ID, '2NT');
   const checks = candidate?.callEvidence?.requirements;
   const hcp = checks?.find((item) => item.kind === 'hcp');
   const balanced = checks?.find((item) => item.kind === 'balanced');
@@ -1829,7 +1822,7 @@ const DONT_NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'sev
 /// Use the shape and honor observations captured by the actual applicability function.
 export function getDontInitialSupportLine(result: BidEvalResult, rule: BidRule): string | null {
   if (!DONT_INITIAL_IDS.includes(rule.id)) return null;
-  const candidate = dontInitialCandidate(result, rule.id);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   const info = candidate?.callEvidence?.dontInitial;
   if (candidate?.ruleApplies !== true || info === undefined) return null;
   if (info.singleSuit !== null) {
@@ -1962,11 +1955,6 @@ function dontSuit(suit: 'C' | 'D' | 'H' | 'S'): string {
   return suitPlural(`1${suit}` as Call);
 }
 
-function dontInitialCandidate(result: BidEvalResult, ruleId: string): CandidateCallMatch | undefined {
-  return result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId)
-    ?.candidates.find(({ call }) => call === result.normalizedCall);
-}
-
 ///
 //// Preemptive jump-overcall explanations
 ///
@@ -2033,10 +2021,9 @@ export function getJumpOvercallFailureLines(result: BidEvalResult): string[] {
 
 
 function jumpOvercallEvidence(result: BidEvalResult, ruleId: string) {
-  const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
+  const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
   const check = diagnostic?.callEvidence?.jumpOvercallSuit?.find(
     ({ call }) => call === result.normalizedCall);
-  const candidate = diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
   const hcp = candidate?.callEvidence?.requirements?.find((item) => item.kind === 'hcp');
   return { check, candidate, hcp: hcp?.kind === 'hcp' ? hcp : undefined };
 }
@@ -2061,8 +2048,7 @@ const MINOR_TWO_CLUB_IDS = [
 /// meaning and forcing obligation to the matching rule's existing meaning and guidance.
 export function getMinorResponseSupportLines(result: BidEvalResult, rule: BidRule): string[] {
   if (result.normalizedCall === null) return [];
-  const diagnostic = result.ruleDiagnostics.find(({ rule: item }) => item.id === rule.id);
-  const candidate = diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const hcp = minorRequirement(candidate, 'hcp');
   if (rule.id === MINOR_NEW_SUIT_ID) {
@@ -2156,8 +2142,7 @@ export function getMinorResponseFailureLines(result: BidEvalResult): string[] {
   const relevantIds = [...MINOR_NT_IDS, ...MINOR_TWO_CLUB_IDS, ...MINOR_RAISE_IDS,
     'respond-to-minor-w/-pass-0-5'];
   for (const ruleId of relevantIds) {
-    const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
-    const candidate = diagnostic?.candidates.find(({ call }) => call === entered);
+    const { candidate } = findCallDiagnostic(result, ruleId, entered);
     if (candidate?.ruleApplies !== false) continue;
     const hcp = minorRequirement(candidate, 'hcp');
     const support = minorRequirement(candidate, 'minorSupport');
@@ -2460,14 +2445,6 @@ const THREE_CARD_MAJOR_ROUTE_IDS = [
   'respond-to-major-w/-support-limit-raise-three-card-nonforcing-1nt-fallback',
   'respond-to-major-w/-support-limit-raise-three-card-new-suit-first',
 ];
-
-/// Find the diagnostic for a rule and its candidate for the entered call. Shared by
-/// response, advance, and competitive explanation families throughout this file.
-function findCallDiagnostic(result: BidEvalResult, ruleId: string) {
-  const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
-  const candidate = diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
-  return { diagnostic, candidate };
-}
 
 function supportPointText(points: Extract<Requirement, { kind: 'totalPoints' }>): string {
   if (points.hcp === undefined) return `${points.actual} support points`;
@@ -2793,8 +2770,7 @@ export function getStrongTwoCResponseLines(result: BidEvalResult, rule: BidRule)
   const waitingId = 'respond-to-2c-w/-2d-waiting';
   if (rule.id !== waitingId && rule.id !== 'respond-to-2c-w/-positive-suit' &&
       rule.id !== 'respond-to-2c-w/-2nt-positive-balanced') return [];
-  const diagnostic = result.ruleDiagnostics.find(({ rule: entry }) => entry.id === rule.id);
-  const candidate = diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true || result.normalizedCall === null) return [];
   const hcp = minorRequirement(candidate, 'hcp');
   if (rule.id === waitingId) {
@@ -2807,9 +2783,8 @@ export function getStrongTwoCResponseLines(result: BidEvalResult, rule: BidRule)
     if (positives.length === 0) {
       const positiveSuit = result.ruleDiagnostics.find(({ rule: item }) =>
         item.id === 'respond-to-2c-w/-positive-suit');
-      const positiveNt = result.ruleDiagnostics.find(({ rule: item }) =>
-        item.id === 'respond-to-2c-w/-2nt-positive-balanced')
-        ?.candidates.find(({ call }) => call === '2NT');
+      const { candidate: positiveNt } = findCallDiagnostic(result,
+        'respond-to-2c-w/-2nt-positive-balanced', '2NT');
       const ntHcp = positiveNt === undefined ? undefined : minorRequirement(positiveNt, 'hcp');
       const balanced = positiveNt === undefined ? undefined : minorRequirement(positiveNt, 'balanced');
       const suitChecks = positiveSuit?.callEvidence?.strongTwoCPositiveSuit?.considered;
@@ -2919,9 +2894,8 @@ export function getStrongTwoCResponseFailureLines(result: BidEvalResult): string
         bid remains available ${id}.`.replace(/\s+/g, ' ')];
     }
   }
-  const twoNt = call === '2NT' ? result.ruleDiagnostics.find(({ rule }) =>
-    rule.id === 'respond-to-2c-w/-2nt-positive-balanced')
-    ?.candidates.find(({ call: tested }) => tested === call) : undefined;
+  const twoNt = call === '2NT' ?
+    findCallDiagnostic(result, 'respond-to-2c-w/-2nt-positive-balanced', call).candidate : undefined;
   if (twoNt === undefined || twoNt.ruleApplies) return [];
   const strength = minorRequirement(twoNt, 'hcp');
   if (strength !== undefined && !strength.passed) {
@@ -3072,9 +3046,8 @@ export function getResponderJumpShiftFailureLines(result: BidEvalResult): string
 
 
 function jumpShiftDiagnostic(result: BidEvalResult, ruleId: string) {
-  const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
+  const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
   const selection = diagnostic?.callEvidence?.jumpShift;
-  const candidate = diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
   const hcp = candidate === undefined ? undefined : minorRequirement(candidate, 'hcp');
   const support = candidate === undefined ? undefined : minorRequirement(candidate, 'partnerSupport');
   const suit = selection?.considered.find(({ call }) => call === result.normalizedCall);
@@ -3088,7 +3061,7 @@ function jumpShiftDiagnostic(result: BidEvalResult, ruleId: string) {
 /// quality test, not an HCP substitute or an invitation to game.
 export function getNaturalOneNtAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
   if (result.normalizedCall === null || !rule.id.startsWith('advance-natural-vs-1nt-')) return [];
-  const candidate = findCallDiagnostic(result, rule.id).candidate;
+  const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const evidence = candidate.callEvidence?.naturalOneNtAdvance;
   if (evidence === undefined) return [];
@@ -3128,7 +3101,7 @@ export function getNaturalOneNtAdvanceFailureLines(result: BidEvalResult): strin
   const ids = ['advance-natural-vs-1nt-pass', 'advance-natural-vs-1nt-competitive-raise',
                'advance-natural-vs-1nt-independent-new-suit'];
   for (const id of ids) {
-    const candidate = findCallDiagnostic(result, id).candidate;
+    const { candidate } = findCallDiagnostic(result, id);
     const e = candidate?.callEvidence?.naturalOneNtAdvance;
     if (e === undefined || candidate?.ruleApplies !== false) continue;
     if (entered === 'Pass' && e.kind === 'pass') {
@@ -3511,7 +3484,7 @@ const COMPETITIVE_RESPONSE_RULES = [
 /// strength promises, especially artificial Doubles, Jordan 2NT, and Redouble.
 export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule): string[] {
   if (!COMPETITIVE_RESPONSE_RULES.includes(rule.id)) return [];
-  const candidate = competitiveResponseCandidate(result, rule.id);
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const facts = candidate.callEvidence?.competitiveResponse;
   const id = `[${rule.id}]`;
@@ -3553,8 +3526,7 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
       `after the opponent's 1NT overcall ${id}.`];
   }
   if (rule.id === 'respond-after-double-weak-jump-shift') {
-    const selected = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
-      ?.callEvidence?.jumpShift;
+    const selected = diagnostic?.callEvidence?.jumpShift;
     const chosen = selected?.considered.find((item) => item.call === candidate.call);
     const hcp = minorRequirement(candidate, 'hcp');
     if (selected?.selectedCall !== candidate.call || chosen === undefined ||
@@ -3654,12 +3626,11 @@ export function getNaturalNewSuitOvercallLines(result: BidEvalResult, rule: BidR
   const twoId = 'respond-over-suit-new-suit-two-level';
   const threeId = 'respond-over-suit-new-suit-three-level';
   if (rule.id !== oneId && rule.id !== twoId && rule.id !== threeId) return [];
-  const candidate = competitiveResponseCandidate(result, rule.id);
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const hcp = minorRequirement(candidate, 'hcp');
-  const considered = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
-    ?.callEvidence?.competitiveNewSuit?.considered.find((item) =>
-      item.call === candidate.call);
+  const considered = diagnostic?.callEvidence?.competitiveNewSuit?.considered.find((item) =>
+    item.call === candidate.call);
   if (hcp?.kind !== 'hcp' || !hcp.passed || hcp.min === undefined ||
       considered === undefined) return [];
   const strength = `Your ${hcp.actual} HCP meet the ${hcp.min}-HCP minimum`;
@@ -3700,8 +3671,7 @@ export function getCompetitiveResponseAlternativeLines(result: BidEvalResult, ru
     const naturalCalls: Call[] = ['1H', '1S'];
     const alternatives = naturalCalls.filter((item) => qualifiedResponse(result, naturalId, item));
     if (alternatives.length > 0) {
-    const suits = result.ruleDiagnostics.find(({ rule: item }) => item.id === negativeId)
-      ?.candidates.find((item) => item.call === 'Double')
+    const suits = findCallDiagnostic(result, negativeId, 'Double').candidate
       ?.callEvidence?.competitiveResponse?.unbidSuits;
     if (suits === undefined) return [];
     return [`Natural ${alternatives.join(' or ')} also ${alternatives.length === 1 ? 'qualifies' : 'qualify'}, ` +
@@ -3894,7 +3864,7 @@ export function getStage6BCompetitiveAlternativeLines(result: BidEvalResult, rul
 export function getCompetitiveResponseFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   if (result.normalizedCall === '1NT') {
-    const ntAfterDouble = competitiveResponseCandidate(result, 'respond-after-double-natural-1nt');
+    const { candidate: ntAfterDouble } = findCallDiagnostic(result, 'respond-after-double-natural-1nt');
     if (ntAfterDouble !== undefined && !ntAfterDouble.ruleApplies) {
       const hcp = minorRequirement(ntAfterDouble, 'hcp');
       const balanced = minorRequirement(ntAfterDouble, 'balanced');
@@ -3909,7 +3879,7 @@ export function getCompetitiveResponseFailureLines(result: BidEvalResult): strin
       }
     }
   }
-  const oneLevel = competitiveResponseCandidate(result, 'respond-after-double-new-suit-one-level');
+  const { candidate: oneLevel } = findCallDiagnostic(result, 'respond-after-double-new-suit-one-level');
   if (oneLevel !== undefined && !oneLevel.ruleApplies) {
     const hcp = minorRequirement(oneLevel, 'hcp');
     const length = minorRequirement(oneLevel, 'suitLength');
@@ -3929,7 +3899,7 @@ export function getCompetitiveResponseFailureLines(result: BidEvalResult): strin
     'respond-over-1nt-new-suit-two-level',
   ];
   for (const id of weakTwoIds) {
-    const candidate = competitiveResponseCandidate(result, id);
+    const { candidate } = findCallDiagnostic(result, id);
     const facts = candidate?.callEvidence?.competitiveTwoLevelNewSuit;
     if (candidate === undefined || candidate.ruleApplies || facts === undefined) continue;
     const entered = candidate.call;
@@ -3972,7 +3942,7 @@ export function getCompetitiveResponseFailureLines(result: BidEvalResult): strin
     'respond-over-1nt-preemptive-jump-raise',
   ];
   for (const id of preemptiveIds) {
-    const candidate = competitiveResponseCandidate(result, id);
+    const { candidate } = findCallDiagnostic(result, id);
     if (candidate === undefined || candidate.ruleApplies) continue;
     const support = minorRequirement(candidate, 'partnerSupport');
     const points = minorRequirement(candidate, 'totalPoints');
@@ -4004,7 +3974,7 @@ export function getCompetitiveResponseFailureLines(result: BidEvalResult): strin
         `${facts.supportPoints} [${id}].`];
     }
   }
-  const nt = competitiveResponseCandidate(result, 'respond-over-suit-natural-notrump');
+  const { candidate: nt } = findCallDiagnostic(result, 'respond-over-suit-natural-notrump');
   if (nt !== undefined && !nt.ruleApplies) {
     const hcp = minorRequirement(nt, 'hcp');
     const balanced = minorRequirement(nt, 'balanced');
@@ -4033,7 +4003,7 @@ export function getCompetitiveResponseFailureLines(result: BidEvalResult): strin
       `[${newSuit!.rule.id}].`];
   }
   for (const id of COMPETITIVE_RESPONSE_RULES) {
-    const candidate = competitiveResponseCandidate(result, id);
+    const { candidate } = findCallDiagnostic(result, id);
     if (candidate === undefined || candidate.ruleApplies) continue;
     const facts = candidate.callEvidence?.competitiveResponse;
     const entered = result.normalizedCall;
@@ -4077,11 +4047,6 @@ export function getCompetitiveResponseFailureLines(result: BidEvalResult): strin
 function qualifiedResponse(result: BidEvalResult, ruleId: string, call: Call): boolean {
   return result.ruleDiagnostics.some(({ rule, candidates }) =>
     rule.id === ruleId && candidates.some((item) => item.call === call && item.ruleApplies));
-}
-
-function competitiveResponseCandidate(result: BidEvalResult, id: string) {
-  return result.ruleDiagnostics.find((entry) => entry.rule.id === id)
-    ?.candidates.find((item) => item.call === result.normalizedCall);
 }
 
 ///
@@ -4217,8 +4182,7 @@ const THREE_LEVEL_PREEMPT_RESPONSE_IDS = [
 export function getThreeLevelPreemptResponseLines(result: BidEvalResult, rule: BidRule): string[] {
   if (!THREE_LEVEL_PREEMPT_RESPONSE_IDS.includes(rule.id) || result.normalizedCall === null)
     return [];
-  const entry = result.ruleDiagnostics.find(({ rule: other }) => other.id === rule.id);
-  const candidate = entry?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { diagnostic: entry, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const id = `[${rule.id}]`;
   const fit = candidate.callEvidence?.threeLevelPreemptResponse;
@@ -4267,9 +4231,8 @@ export function getThreeLevelPreemptResponseLines(result: BidEvalResult, rule: B
 export function getThreeLevelPreemptResponseFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const call = result.normalizedCall;
-  const pass = result.ruleDiagnostics.find(({ rule }) =>
-    rule.id === 'respond-to-three-level-preempt-w/-pass');
-  const passCandidate = pass?.candidates.find((item) => item.call === call);
+  const { candidate: passCandidate } = findCallDiagnostic(result,
+    'respond-to-three-level-preempt-w/-pass', call);
   const passFacts = passCandidate?.callEvidence?.threeLevelPreemptResponse;
   if (call === 'Pass' && passFacts !== undefined && passFacts.support > 2 &&
       passCandidate?.ruleApplies === false) {
@@ -4277,9 +4240,8 @@ export function getThreeLevelPreemptResponseFailureLines(result: BidEvalResult):
       `${suitPlural(`1${passFacts.openingSuit}` as Call)}; you have ` +
       `${passFacts.support} [respond-to-three-level-preempt-w/-pass].`];
   }
-  const raise = result.ruleDiagnostics.find(({ rule }) =>
-    rule.id === 'respond-to-three-level-preempt-w/-raise-to-four');
-  const raiseCandidate = raise?.candidates.find((item) => item.call === call);
+  const { candidate: raiseCandidate } = findCallDiagnostic(result,
+    'respond-to-three-level-preempt-w/-raise-to-four', call);
   const raiseFacts = raiseCandidate?.callEvidence?.threeLevelPreemptResponse;
   if (raiseFacts !== undefined && raiseFacts.support < 3 &&
       raiseCandidate?.ruleApplies === false) {
@@ -4325,8 +4287,7 @@ const JUMP_RESPONSE_IDS = [
 
 export function getJumpResponseLines(result: BidEvalResult, rule: BidRule): string[] {
   if (!JUMP_RESPONSE_IDS.includes(rule.id) || result.normalizedCall === null) return [];
-  const candidate = result.ruleDiagnostics.find(({ rule: other }) => other.id === rule.id)
-    ?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const id = `[${rule.id}]`;
   if (rule.id === CONSTRUCTIVE_MAJOR_GAME_ID) {
@@ -4371,8 +4332,7 @@ export function getJumpResponseLines(result: BidEvalResult, rule: BidRule): stri
 export function getJumpResponseFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   for (const id of JUMP_RESPONSE_IDS) {
-    const candidate = result.ruleDiagnostics.find(({ rule }) => rule.id === id)
-      ?.candidates.find(({ call }) => call === result.normalizedCall);
+    const { candidate } = findCallDiagnostic(result, id);
     if (candidate === undefined || candidate.ruleApplies) continue;
     if (id === CONSTRUCTIVE_MAJOR_GAME_ID) {
       const points = minorRequirement(candidate, 'totalPoints');
@@ -4431,8 +4391,7 @@ export function getJumpResponseFailureLines(result: BidEvalResult): string[] {
 
 
 function weakTwoResponseDiagnostic(result: BidEvalResult, id: string) {
-  const entry = result.ruleDiagnostics.find(({ rule }) => rule.id === id);
-  const candidate = entry?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { diagnostic: entry, candidate } = findCallDiagnostic(result, id);
   return { entry, candidate, facts: candidate?.callEvidence?.weakTwoResponse };
 }
 
@@ -5120,7 +5079,7 @@ function oneNtInterferencePartnerLines(result: BidEvalResult, rule: BidRule): st
 export function getResponderPreemptiveAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
   if (rule.id !== 'advance-after-responder-preemptive-jump-pass' ||
       result.normalizedCall !== 'Pass') return [];
-  const candidate = findCallDiagnostic(result, rule.id).candidate;
+  const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const hcp = minorRequirement(candidate, 'hcp');
   if (hcp === undefined) return [];
@@ -5149,9 +5108,8 @@ const JUMP_ADVANCE_RULES = [
 /// The refiner's result, not a second DONT decision tree, establishes the action.
 export function getDontAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
   if (rule.id !== DONT_ADVANCE_ID || result.normalizedCall === null) return [];
-  const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === rule.id);
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   const choice = diagnostic?.callEvidence?.dontAdvance;
-  const candidate = diagnostic?.candidates.find((item) => item.call === result.normalizedCall);
   if (choice === undefined || candidate?.ruleApplies !== true ||
       choice.selectedCall !== result.normalizedCall) return [];
   return [dontAdvanceExplanation(choice) + ` [${rule.id}]`];
@@ -5339,8 +5297,7 @@ function dontAdvanceExplanation(choice: NonNullable<CallEvidence['dontAdvance']>
 }
 
 function jumpAdvanceDiagnostic(result: BidEvalResult, ruleId: string) {
-  const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === ruleId);
-  const candidate = diagnostic?.candidates.find((item) => item.call === result.normalizedCall);
+  const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
   const evidence = candidate?.callEvidence?.jumpAdvance ?? diagnostic?.callEvidence?.jumpAdvance;
   const considered = evidence?.considered?.find((item) => item.call === result.normalizedCall);
   return { diagnostic, candidate, evidence, considered };
@@ -5587,8 +5544,7 @@ const COMPETITIVE_NATURAL_PREFIXES = [
 /// Positive messages rely on the evaluated rule, not independent hand checks.
 export function getCompetitiveNaturalAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
   if (!competitiveNaturalRule(rule.id) || result.normalizedCall === null) return [];
-  const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === rule.id);
-  const candidate = diagnostic?.candidates.find((item) => item.call === result.normalizedCall);
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const checks = candidate.callEvidence?.requirements ?? [];
   const points = checks.find((item) => item.kind === 'totalPoints');
@@ -6002,8 +5958,7 @@ const TAKEOUT_DOUBLER_REBID_PREFIX = 'overcaller-rebid-takeout-';
 export function getTakeoutDoublerRebidLines(result: BidEvalResult, rule: BidRule): string[] {
   if (!rule.id.startsWith(TAKEOUT_DOUBLER_REBID_PREFIX) ||
       result.normalizedCall === null) return [];
-  const diagnostic = result.ruleDiagnostics.find(({ rule: entry }) => entry.id === rule.id);
-  const candidate = diagnostic?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   const decision = candidate?.callEvidence?.takeoutDoublerRebid;
   if (candidate?.ruleApplies !== true || decision === undefined) return [];
   const { treatment, hcp, supportPoints, support, partnerSuit,
@@ -6165,8 +6120,7 @@ function negativeDoubleAdvanceRule(ruleId: string): boolean {
 /// Opponent bids and advancer's conventional calls retain their distinct meanings.
 export function getContestedSuitOvercallerRebidLines(result: BidEvalResult, rule: BidRule): string[] {
   if (!rule.id.startsWith('overcaller-rebid-contested-suit-')) return [];
-  const candidate = result.ruleDiagnostics.find(({ rule: entry }) => entry.id === rule.id)
-    ?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   const decision = candidate?.callEvidence?.contestedSuitOvercallerRebid;
   if (candidate?.ruleApplies !== true || decision === undefined) return [];
   const { treatment, advanceKind, hcp, overcallSuit, overcallLength,
@@ -6321,8 +6275,7 @@ export function getOneNtOvercallerRebidLines(result: BidEvalResult, rule: BidRul
   if (result.normalizedCall === null ||
       !(rule.id.startsWith('overcaller-rebid-1nt-') ||
         rule.id.startsWith('overcaller-rebid-interfered-1nt-'))) return [];
-  const candidate = result.ruleDiagnostics.find(({ rule: entry }) => entry.id === rule.id)
-    ?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   const f = candidate?.callEvidence?.ntOvercallerRebid;
   if (candidate?.ruleApplies !== true || f === undefined) return [];
   const id = `[${rule.id}]`;
@@ -6447,8 +6400,7 @@ export function getOvercallerConventionFailureLines(result: BidEvalResult): stri
 export function getWeakTwoDefenseRebidLines(result: BidEvalResult, rule: BidRule): string[] {
   if (result.normalizedCall === null || !rule.id.startsWith('overcaller-rebid-weak-two-'))
     return [];
-  const candidate = result.ruleDiagnostics.find(({ rule: entry }) => entry.id === rule.id)
-    ?.candidates.find(({ call }) => call === result.normalizedCall);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   const f = candidate?.callEvidence?.weakTwoDefenseRebid;
   if (candidate?.ruleApplies !== true || f === undefined) return [];
   const id = `[${rule.id}]`;
@@ -6587,8 +6539,7 @@ export function getWeakTwoDefenseRebidFailureLines(result: BidEvalResult): strin
 /// The positive Pass rests on advancer's nonforcing promise and opener's Pass.
 /// It does not require overcaller to inspect advancer's cards or discover a fit.
 export function getNaturalOneNtDefenseRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  const candidate = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
-    ?.candidates.find((item) => item.call === result.normalizedCall);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const evidence = candidate.callEvidence?.naturalOneNtDefenseRebid;
   if (evidence === undefined) return [];
@@ -6659,8 +6610,7 @@ export function getOvercallerForcingAdvancePassFailureLines(result: BidEvalResul
 /// Sandwich rebids use the recorded requirements and advance meaning, not a direct
 /// new-suit force or a strong shape-breaking takeout Double.
 function getSandwichOvercallerRebidLines (result: BidEvalResult, rule: BidRule): string[] {
-  const candidate = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
-    ?.candidates.find((item) => item.call === result.normalizedCall);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   const e = candidate?.callEvidence?.sandwichOvercallerRebid;
   if (candidate?.ruleApplies !== true || e === undefined) return [];
   const id = `[${rule.id}]`;
@@ -6719,8 +6669,7 @@ function getSandwichOvercallerRebidFailureLines (result: BidEvalResult): string[
 /// Explain the selected rebid after a natural suit overcall from its evaluated
 /// strength, suit-length, support, and stopper evidence; do not reselect a call.
 export function getNaturalSuitOvercallerRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  const candidate = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
-    ?.candidates.find((item) => item.call === result.normalizedCall);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const decision = candidate.callEvidence?.naturalSuitOvercallerRebid;
   if (decision === undefined) return [];
@@ -6917,8 +6866,7 @@ export function getNaturalSuitOvercallerRebidFailureLines(result: BidEvalResult)
 /// Explain the selected hand description, and important nearby choices, from evaluated facts.
 /// A second qualifying rebid is still a legitimate description, not a mistake in the exercise.
 export function getOpenerOneNtRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === rule.id);
-  const candidate = diagnostic?.candidates.find((item) => item.call === result.normalizedCall);
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const facts = candidate.callEvidence?.openerOneNtRebid;
   if (facts === undefined) return [];
@@ -7229,8 +7177,7 @@ export function getOpenerOneNtRebidFailureLines(result: BidEvalResult): string[]
 /// stronger invitations, and game-forcing treatments. Do not choose among other valid calls.
 export function getOpenerOneLevelNewSuitRebidLines(result: BidEvalResult, rule: BidRule): string[] {
   if (! isOpenerOneLevelNewSuitRule(rule)) return [];
-  const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === rule.id);
-  const candidate = diagnostic?.candidates.find((item) => item.call === result.normalizedCall);
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const facts = candidate.callEvidence?.openerOneLevelNewSuitRebid;
   if (facts === undefined) return [];
@@ -7647,8 +7594,7 @@ function isOpenerOneLevelNewSuitRule(rule: BidRule): boolean {
 /// Several rebids can qualify simultaneously; do not turn the recorded call into the only answer.
 export function getOpenerTwoLevelNewSuitRebidLines(result: BidEvalResult, rule: BidRule): string[] {
   if (!isOpenerTwoLevelNewSuitRule(rule.id)) return [];
-  const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === rule.id);
-  const candidate = diagnostic?.candidates.find((item) => item.call === result.normalizedCall);
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const facts = candidate.callEvidence?.openerTwoLevelNewSuitRebid;
   if (facts === undefined) return [];
@@ -7994,8 +7940,7 @@ function simpleRaisePerspective(facts: HandFacts): string {
 export function getNaturalResponderRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
   if (!rule.id.startsWith('responder-rebid-')) return [];
-  const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === rule.id);
-  const candidate = diagnostic?.candidates.find((item) => item.call === result.normalizedCall);
+  const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const e = candidate.callEvidence?.naturalResponderRebid;
   const id = `[${rule.id}]`;
