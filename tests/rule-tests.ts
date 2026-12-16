@@ -9,7 +9,7 @@ import { compareSuitBids, getAdvancerCallKindForOpenerRebid, getNextBiddingRuleS
   from '../src/models/auction';
 import { evaluateRules, evaluateUserCall, getApplicableCandidateCalls, makeRuleEvalContext, makeAuctionPublicContext, getCallPublicMeaning, getSandwichInterference, getSandwichResponseInfo, getSandwichOpenerRebidKind, evaluateCurrentContextRules, getBiddingTurnStatus, getOutstandingForce,
          getUnfulfilledForceAtAuctionEnd, normalizeCallInput,
-         type CandidateCallMatch } from '../src/models/biddingEvaluation';
+         maybeSuppressFallbackPasses, type RuleEvalResult, type CandidateCallMatch } from '../src/models/biddingEvaluation';
 import { getHandFacts, makeRuleTestBoard, type Suit, type Board } from '../src/models/cards';
 import { getBidExplanationLines, getMatchedCallExplanationLines, getRecordedCallExplanationLines,
          getRuleExplanationLines, getOutstandingForceGuidance, getCompetitiveResponseAlternativeLines,
@@ -137,6 +137,7 @@ function runAllRuleTests (): void {
     runTwoNtNaturalResponseEvidenceTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
+    runFallbackPassSuppressionTests,
     runOpeningPositionAndPassTests,
     runWeakTwoOpeningRangeTests,
     runWeakTwoInquiryExplanationTests,
@@ -253,6 +254,70 @@ function runAllRuleTests (): void {
   if (failureCount !== 0) {
     throw new Error(`${failureCount} rule-test failure${failureCount === 1 ? '' : 's'}.`);
   }
+}
+
+/// Exercise declared fallback policies directly, including interactions that need not occur
+/// in the current rule collections.
+function runFallbackPassSuppressionTests (): number {
+  function result (id: string, policy: BidRule['fallbackPass'], calls: Call[],
+                   qualifies: boolean, kind: BidRule['kind'] = 'overcall'): RuleEvalResult {
+    const rule: BidRule = { id, title: id, kind, calls };
+    if (policy !== undefined) rule.fallbackPass = policy;
+    return { rule, ruleApplies: qualifies, telemetryLines: ['initial'],
+      candidates: calls.map((call) => ({ rule, call, ruleApplies: qualifies,
+        telemetryLines: ['initial'], callEvidence: { suppressedBy: '1C' } })) };
+  }
+  let failures = 0;
+  let checks = 0;
+  for (const callApplies of [false, true]) {
+    for (const boundaryApplies of [false, true]) {
+      for (const reverse of [false, true]) {
+        const callOnly = result('call-only', 'Call', ['Pass'], true);
+        const callOrBoundary = result('call-or-boundary', 'CallOrScopeBoundary', ['Pass'], true);
+        const intentional = result('intentional', undefined, ['Pass'], true);
+        const rejected = result('rejected', 'CallOrScopeBoundary', ['Pass'], false);
+        const alternative = result('alternative', undefined, ['Double'], callApplies);
+        const boundary = result('boundary', undefined, [], boundaryApplies, 'scopeBoundary');
+        const diagnostics = [callOnly, callOrBoundary, intentional, rejected, alternative, boundary];
+        if (reverse) diagnostics.reverse();
+        const returned = maybeSuppressFallbackPasses(diagnostics);
+        const expected = [
+          { diagnostic: callOnly, applies: !callApplies, reason: callApplies ? 'constructiveCall' : undefined },
+          { diagnostic: callOrBoundary, applies: !callApplies && !boundaryApplies,
+            reason: callApplies ? 'constructiveCall' : boundaryApplies ? 'scopeBoundary' : undefined },
+          { diagnostic: intentional, applies: true, reason: undefined },
+          { diagnostic: rejected, applies: false, reason: undefined },
+        ];
+        for (const { diagnostic, applies, reason } of expected) {
+          const candidate = diagnostic.candidates[0]!;
+          checks++;
+          if (returned !== diagnostics || diagnostic.ruleApplies !== applies ||
+              candidate.ruleApplies !== applies || candidate.callEvidence?.fallbackPassSuppression !== reason ||
+              candidate.callEvidence?.suppressedBy !== '1C' ||
+              candidate.telemetryLines.length !== (reason === undefined ? 1 : 2) ||
+              diagnostic.telemetryLines.length !== (reason === undefined ? 1 : 2)) {
+            failures++;
+            console.error(`FAIL fallback Pass ${diagnostic.rule.id}: call=${callApplies}, boundary=${boundaryApplies}, reverse=${reverse}`);
+          }
+        }
+        checks++;
+        if (alternative.ruleApplies !== callApplies || boundary.ruleApplies !== boundaryApplies) {
+          failures++;
+          console.error('FAIL fallback Pass suppression changed an alternative or boundary.');
+        }
+      }
+    }
+  }
+  const mixed = result('mixed', 'Call', ['Pass', '1S'], true);
+  maybeSuppressFallbackPasses([mixed]);
+  checks++;
+  if (!mixed.ruleApplies || mixed.candidates[0]!.ruleApplies || !mixed.candidates[1]!.ruleApplies ||
+      mixed.candidates[0]!.callEvidence?.fallbackPassSuppression !== 'constructiveCall') {
+    failures++;
+    console.error('FAIL fallback Pass suppression did not preserve a surviving candidate.');
+  }
+  console.log(`${failures} ***FAILURES***. Declarative fallback Pass suppression: ${checks} checks.`);
+  return failures;
 }
 
 //// Practice-deal evaluation and shared helpers

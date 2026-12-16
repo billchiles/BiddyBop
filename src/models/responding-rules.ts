@@ -1458,6 +1458,7 @@ export const ResponseBidRules: BidRule[] = [
     title: 'Pass an opposing 1NT overcall without a qualifying constructive response',
     auctionContext: { stage: 'responding', openerLevel: 1, openerStrain: 'suit',
                       interference: 'notrumpOvercall' },
+    fallbackPass: 'Call',
     calls: ['Pass'],
     callCategory: ['signoff'],
     appliesWhen: { hcp: { min: 6, max: 9 } },

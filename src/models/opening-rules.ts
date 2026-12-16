@@ -18,6 +18,7 @@ export const OpeningBidRules: BidRule[] = [
     kind: 'openingBid',
     title: 'Pass without a qualifying opening bid',
     auctionContext: { stage: 'opening', auction: [] },
+    fallbackPass: 'Call',
     calls: ['Pass'],
     callCategory: ['signoff'],
     meaning: 'No opening bid qualifies under the chosen opening agreements.',

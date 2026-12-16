@@ -255,54 +255,13 @@ export function evaluateCurrentContextRules (board: Board, auction: Call[],
   const activeRules = getActiveAgreementRules(context.stage, agreements);
   let ruleDiagnostics = evaluateRules(activeRules, context, agreements);
   //
-  // Opening rules have a few relationships that cannot be expressed by evaluating each rule
-  // independently, for example, whether to choose a convenient minor or 1NT.
+  // Resolve specialized opening and advancing preferences before evaluating fallback Passes.
   if (context.stage === 'opening') {
     ruleDiagnostics = maybeSuppressConvenientMinor(ruleDiagnostics);
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
-      'open-pass-no-qualifying-action');
   }
-  if (context.stage === 'overcalling') {
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
-      'overcall-pass-no-qualifying-action');
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
-      'overcall-pass-natural-vs-1nt');
-  }
-  if (context.stage === 'sandwichOvercalling') {
-    // Every initial sandwich Pass is a fallback; the matched scope boundaries are
-    // specifically for this auction. No rule IDs or ordering are needed to reconcile them.
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
-  }
-  if (context.stage === 'sandwichAdvancing') {
-    const interference = getSandwichInterference(context, agreements);
-    if (interference === 'takeoutDouble') 
-      ruleDiagnostics = maybeSuppressMinimumTakeoutAdvance(ruleDiagnostics);
-    // Only these reviewed optional advances have fallback Passes; outstanding Doubles
-    // do not declare a Pass, and quiet NT convention completions have other semantics.
-    if (interference === 'suitOvercall' || interference === 'takeoutDouble') {
-      ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
-    }
-  }
-  if (context.stage === 'openerRebid' &&
-      getSandwichCallForOpenerRebid(context.dealer, context.auction) !== null) {
-    const response = getSandwichResponseInfo(context, agreements);
-    const interference = getSandwichInterference(context, agreements);
-    // Every modeled Pass in these reviewed competitive opener contexts is a fallback.
-    // Quiet signoffs and invitation decisions retain their own independent semantics.
-    if (response !== null && ! response.categories.includes('gameForcing') &&
-        (interference === 'suitOvercall' || interference === 'takeoutDouble' || 
-         interference === 'ntOvercall')) {
-      ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics);
-    }
-  }
-  if (context.stage === 'sandwichOvercallerRebid') {
-    // Only the natural-suit/Double fallback is suppressed; later NT invitations retain independent Pass.
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics, 
-                                                          'overcaller-rebid-sandwich-pass');
-  }
-  if (context.stage === 'responderRebid' && getSandwichInterference(context, agreements) !== 'none') {
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
-      'responder-rebid-sandwich-pass-after-opener-pass');
+  if (context.stage === 'sandwichAdvancing' &&
+      getSandwichInterference(context, agreements) === 'takeoutDouble') {
+    ruleDiagnostics = maybeSuppressMinimumTakeoutAdvance(ruleDiagnostics);
   }
   // When responding to a natural notrump opening, a preferred suit action makes direct Pass/notrump
   // only a fallback bid.  Derive partner's opening only for this response-stage behavior.
@@ -314,20 +273,24 @@ export function evaluateCurrentContextRules (board: Board, auction: Call[],
   const weakTwoTwoNtResponse = ruleDiagnostics.some((result) =>
     result.rule.auctionContext?.partnerNaturalTwoNtOverWeakTwo === true);
   if (sharedOneNtResponse || weakTwoTwoNtResponse || partnerOpeningCall === '2NT') {
+    // Resolve Stayman before choosing among surviving Jacoby transfers.  Preserve the
+    // specialized suit-response selection sequence before suppressing direct Pass/NT.
     ruleDiagnostics = maybeSuppressTransfersForStayman(ruleDiagnostics); // jacoby vs stayman
     ruleDiagnostics = maybeSuppressOneFiveOrMoreMajorTransfer(ruleDiagnostics, context, agreements);
     ruleDiagnostics = maybeSuppressJacobyForDirectMajorSlam(ruleDiagnostics);
     ruleDiagnostics = maybeSuppressJacobyForMajorGame(ruleDiagnostics); // jacoby vs major game (and texas)
     // Apply fallback suppression last, after the other suppressors settle the supported suit
-    // responses. This processing dependency is independent of rule declaration order.
+    // responses.  This processing dependency is independent of rule declaration order.
     ruleDiagnostics = maybeSuppressNtResponseFallback(ruleDiagnostics); // fallback pass or NT
   }
-  // Suppress 1NT when one of a major is better.
+  // Resolve major support versus 1NT before determining whether a fallback Pass survives.
   if (context.stage === 'responding') {
     ruleDiagnostics = maybeSuppress1NTWhenMajorSupport(ruleDiagnostics);
-    ruleDiagnostics = maybeSuppressPassWithoutOtherAction(ruleDiagnostics,
-      'respond-over-1nt-pass-no-constructive-action');
   }
+  // Settle fallback Passes after specialized suppressors have selected qualifying alternatives,
+  // but before concrete calls supersede scope boundaries.  Otherwise a fallback Pass could
+  // suppress the very boundary that should displace it.
+  ruleDiagnostics = maybeSuppressFallbackPasses(ruleDiagnostics);
   ruleDiagnostics = maybeSuppressScopeBoundaryWhenBidApplies(ruleDiagnostics);
   //
   // Rank expresses a bidding preference if it is present.  Equal-ranked and unranked rules do not
@@ -956,34 +919,28 @@ function evaluateCandidateCall (rule: BidRule, call: Call, context: RuleEvalCont
 //// Cross-rule suppression -- Pass and scope boundaries
 ///
 
-/// maybeSuppressPassWithoutOtherAction suppresses fallback Pass candidates when another qualifying
-/// non-Pass call exists.  Fallback Pass calls exist to avoid duplicating the suit, support, and
-/// convention requirements in various Pass rules.  If passRuleId is supplied, consider only Pass
-/// candidates from that rule.  Otherwise, treat all qualifying Pass candidates as fallbacks and
-/// suppress them also when a scope boundary applies.  Modify and return the supplied rule
-/// diagnostics, preserving suppressed candidates and recording the reason for suppression in their
-/// evidence and telemetry.
+/// maybeSuppressFallbackPasses reconciles qualifying Pass candidates whose rules declare a
+/// fallback policy with other qualifying calls and applicable scope boundaries.  A non-Pass
+/// call takes precedence over a boundary as the reason for suppression.  Modify and return
+/// the supplied diagnostics, preserving rejected and suppressed candidates and recording
+/// the reason for suppression in their evidence and telemetry.
 ///
-function maybeSuppressPassWithoutOtherAction (ruleDiagnostics: RuleEvalResult[],
-                                              passRuleId?: string): RuleEvalResult[] {
-  // Select the qualifying fallback Pass rules.  If no rule ID is supplied, the caller asserts that
-  // every qualifying Pass candidate is a fallback.  THIS IS CODED WEIRD, should just check for
-  // passRuleID and return it before looping.
+export function maybeSuppressFallbackPasses (ruleDiagnostics: RuleEvalResult[]): RuleEvalResult[] {
   const passResults = ruleDiagnostics.filter((result) => result.ruleApplies &&
-    (passRuleId === undefined ? 
-      result.candidates.some((candidate) => candidate.call === 'Pass' && candidate.ruleApplies) : 
-      result.rule.id === passRuleId));
+    result.rule.fallbackPass !== undefined && result.candidates.some((candidate) =>
+      candidate.call === 'Pass' && candidate.ruleApplies));
   if (passResults.length === 0) return ruleDiagnostics;
+  // Determine the alternatives before modifying any diagnostics, independent of rule order.
   const constructiveCallApplies = ruleDiagnostics.some((result) =>
     result.candidates.some((candidate) => candidate.ruleApplies && candidate.call !== 'Pass'));
-  // A selected judgment boundary must also outrank the ordinary fallback Pass.
-  const boundaryApplies = passRuleId === undefined && ruleDiagnostics.some((result) =>
+  const boundaryApplies = ruleDiagnostics.some((result) =>
     result.rule.kind === 'scopeBoundary' && result.ruleApplies);
   if (!constructiveCallApplies && !boundaryApplies) return ruleDiagnostics;
   const suppressionLine = constructiveCallApplies ?
     'SUPPRESSED: a constructive call qualifies instead of fallback Pass.' :
     'SUPPRESSED: the hand requires competitive judgment instead of fallback Pass.';
   for (const passResult of passResults) {
+    if (!constructiveCallApplies && passResult.rule.fallbackPass !== 'CallOrScopeBoundary') continue;
     for (const candidate of passResult.candidates) {
       if (candidate.call === 'Pass' && candidate.ruleApplies) {
         candidate.ruleApplies = false;
