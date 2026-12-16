@@ -259,10 +259,7 @@ export function evaluateCurrentContextRules (board: Board, auction: Call[],
   if (context.stage === 'opening') {
     ruleDiagnostics = maybeSuppressConvenientMinor(ruleDiagnostics);
   }
-  if (context.stage === 'sandwichAdvancing' &&
-      getSandwichInterference(context, agreements) === 'takeoutDouble') {
-    ruleDiagnostics = maybeSuppressMinimumTakeoutAdvance(ruleDiagnostics);
-  }
+  ruleDiagnostics = maybeSuppressMinimumTakeoutAdvance(ruleDiagnostics);
   // When responding to a natural notrump opening, a preferred suit action makes direct Pass/notrump
   // only a fallback bid.  Derive partner's opening only for this response-stage behavior.
   const partnerOpeningCall = context.stage === 'responding'
@@ -283,9 +280,9 @@ export function evaluateCurrentContextRules (board: Board, auction: Call[],
     // responses.  This processing dependency is independent of rule declaration order.
     ruleDiagnostics = maybeSuppressNtResponseFallback(ruleDiagnostics); // fallback pass or NT
   }
-  // Resolve major support versus 1NT before determining whether a fallback Pass survives.
+  // Prefer a qualifying one-level new suit to fallback 1NT before settling fallback Passes.
   if (context.stage === 'responding') {
-    ruleDiagnostics = maybeSuppress1NTWhenMajorSupport(ruleDiagnostics);
+    ruleDiagnostics = maybeSuppress1NTForOneLevelNewSuit(ruleDiagnostics);
   }
   // Settle fallback Passes after specialized suppressors have selected qualifying alternatives,
   // but before concrete calls supersede scope boundaries.  Otherwise a fallback Pass could
@@ -955,8 +952,10 @@ export function maybeSuppressFallbackPasses (ruleDiagnostics: RuleEvalResult[]):
   return ruleDiagnostics;
 }
 
-/// A qualifying sandwich single-jump invitation replaces the compulsory minimum
-/// fallback. Use evaluated candidates, not a duplicate strength/fit predicate.
+/// maybeSuppressMinimumTakeoutAdvance prefers a qualifying sandwich single-jump invitation to
+/// the compulsory minimum suit advance.  Use evaluated candidates rather than duplicating the
+/// invitation's strength and fit requirements.  Modify and return the supplied diagnostics;
+/// both rules' auction restrictions already limit this relationship to the reviewed auctions.
 function maybeSuppressMinimumTakeoutAdvance (ruleDiagnostics: RuleEvalResult[]): RuleEvalResult[] {
   const invitation = ruleDiagnostics.find(({ rule }) => rule.id === 'advance-sandwich-takeout-invitational-jump');
   if (invitation?.candidates.some((candidate) => candidate.ruleApplies) !== true) return ruleDiagnostics;
@@ -994,12 +993,9 @@ function maybeSuppressScopeBoundaryWhenBidApplies (ruleDiagnostics: RuleEvalResu
 //// Cross-rule suppression -- Opening and 1NT response choices
 ///
 
-/// maybeSuppressConvenientMinor takes all applicable rules for current auction and responder's hand
-/// and removes a declarative qualifying convenient-minor opening when an already-evaluated natural
-/// 1NT or 2NT opening applies.  We can't cause this mutual exclusion declaratively only, while some
-/// better bids do naturally eliminate the fallback convenient minor.  Both the rule-level and
-/// candidate-level applicability flags are changed so downstream code sees the convenient-minor
-/// rule consistently as no longer applicable.
+/// maybeSuppressConvenientMinor suppresses a qualifying convenient-minor opening when a natural
+/// 1NT or 2NT opening qualifies for opener's hand.  Modify and return the supplied diagnostics,
+/// preserving the suppressed candidates and recording the suppression in evidence and telemetry.
 ///
 function maybeSuppressConvenientMinor (ruleDiagnostics: RuleEvalResult[]): RuleEvalResult[] {
   const convenientMinorResult = ruleDiagnostics.find((result) =>
@@ -1344,12 +1340,12 @@ function suppressForResponseSelection (candidate: CandidateCallMatch,
   candidate.ruleApplies = false;
 }
 
-/// maybeSuppress1NTWhenMajorSupport takes all applicable rules for current auction and responder's
-/// hand and removes the no-support 1NT response when responder already has a qualifying one-level
-/// new-suit response.  After 1H, four or more spades are shown with 1S; the 1NT response is the
-/// fallback when that preferred one-level response is unavailable.
+/// maybeSuppress1NTForOneLevelNewSuit suppresses a qualifying no-support 1NT response when
+/// a preferred one-level new-suit response qualifies.  After 1H, show four or more spades
+/// with 1S rather than 1NT.  Modify and return the supplied diagnostics, preserving the
+/// suppressed candidates and recording the preferred call in the rule evidence.
 ///
-function maybeSuppress1NTWhenMajorSupport (ruleDiagnostics: RuleEvalResult[]) :
+function maybeSuppress1NTForOneLevelNewSuit (ruleDiagnostics: RuleEvalResult[]) :
       RuleEvalResult[] {
   const newSuitResult = ruleDiagnostics.find((result) =>
     result.rule.id === 'respond-to-major-w/o-support-new-suit-one-level' &&
@@ -1379,7 +1375,7 @@ function maybeSuppress1NTWhenMajorSupport (ruleDiagnostics: RuleEvalResult[]) :
     }
   }
   return ruleDiagnostics;
-} // maybeSuppress1NTWhenMajorSupport()
+} // maybeSuppress1NTForOneLevelNewSuit()
 
 
 ///

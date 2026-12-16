@@ -598,6 +598,7 @@ export const OpenerRebidRules: BidRule[] = [
   // Responder's suits are nonforcing (8+ HCP at two, 10+ at three); use the
   // same conservative signoff/invitation/game ladder with actual opponent suits.
   {
+    // Review the oneNtInterferenceNatural*Applies and scope-boundary decisions together.
     id: 'opener-rebid-pass-after-1nt-interference-natural-suit',
     kind: 'openerRebid',
     title: 'Pass a nonforcing natural response to 1NT interference',
@@ -612,6 +613,7 @@ export const OpenerRebidRules: BidRule[] = [
                'Strong fit and stoppers may justify an invitation or game.'],
   },
   {
+    // Review the oneNtInterferenceNatural*Applies and scope-boundary decisions together.
     id: 'opener-rebid-raise-major-after-1nt-interference-natural-suit',
     kind: 'openerRebid',
     title: 'Invite or bid game with major support after 1NT interference',
@@ -625,6 +627,7 @@ export const OpenerRebidRules: BidRule[] = [
              'places game with sufficient strength and support.',
   },
   {
+    // Review the oneNtInterferenceNatural*Applies and scope-boundary decisions together.
     id: 'opener-rebid-3nt-after-1nt-interference-natural-suit',
     kind: 'openerRebid',
     title: 'Bid 3NT after a constructive natural suit response with a stopper',
@@ -638,6 +641,7 @@ export const OpenerRebidRules: BidRule[] = [
              'suit without a preferred major fit.',
   },
   {
+    // Review the oneNtInterferenceNatural*Applies and scope-boundary decisions together.
     id: 'opener-rebid-scope-boundary-after-1nt-interference',
     kind: 'scopeBoundary',
     title: 'Unresolved strain after natural interference over 1NT',
@@ -1625,6 +1629,7 @@ export const OpenerRebidRules: BidRule[] = [
     guidance: ['Five of a minor is not automatic merely because opener has maximum values.'],
   },
   {
+    // Review openerNegativeDoubleCompetitionPassApplies when changing minimum descriptive rebids.
     id: 'opener-rebid-implied-suit-after-negative-double-competition-minimum',
     kind: 'openerRebid',
     title: 'Describe an implied-suit fit after advancer acts with a minimum',
@@ -1666,6 +1671,7 @@ export const OpenerRebidRules: BidRule[] = [
                'higher merely to preserve the uncontested strength ladder.'],
   },
   {
+    // Review openerNegativeDoubleCompetitionPassApplies when changing minimum descriptive rebids.
     id: 'opener-rebid-repeat-opening-suit-after-negative-double',
     kind: 'openerRebid',
     title: 'Repeat a six-card opening suit after a negative Double',
@@ -1683,6 +1689,7 @@ export const OpenerRebidRules: BidRule[] = [
     meaning: 'Without an implied-suit fit, repeat a six-card opening suit while it stays below game.',
   },
   {
+    // Review openerNegativeDoubleCompetitionPassApplies when changing minimum descriptive rebids.
     id: 'opener-rebid-natural-nt-after-negative-double',
     kind: 'openerRebid',
     title: 'Rebid natural notrump after a negative Double',
@@ -1956,6 +1963,7 @@ export const OpenerRebidRules: BidRule[] = [
   // values.  Without a suitable rebid, a minimum opener may Pass.  Stronger hands may require
   // competitive judgment beyond the app's bidding guidance.
   {
+    // Review hasClearForcingResponseCompetitionContinuation when changing minimum descriptive rebids.
     id: 'opener-rebid-support-after-forcing-response-advancer-competition',
     callEvidenceBuilder: buildOpenerForcingResponseAdvancerRebidEvidence,
     kind: 'openerRebid',
@@ -1975,6 +1983,7 @@ export const OpenerRebidRules: BidRule[] = [
                'their normal four-card support threshold.'],
   },
   {
+    // Review hasClearForcingResponseCompetitionContinuation when changing minimum descriptive rebids.
     id: 'opener-rebid-repeat-after-forcing-response-advancer-competition',
     callEvidenceBuilder: buildOpenerForcingResponseAdvancerRebidEvidence,
     kind: 'openerRebid',
@@ -1993,6 +2002,7 @@ export const OpenerRebidRules: BidRule[] = [
                'does not promote a blocked partscore rebid into game by formula.'],
   },
   {
+    // Review hasClearForcingResponseCompetitionContinuation when changing minimum descriptive rebids.
     id: 'opener-rebid-second-suit-after-forcing-response-advancer-competition',
     callEvidenceBuilder: buildOpenerForcingResponseAdvancerRebidEvidence,
     kind: 'openerRebid',
@@ -2031,6 +2041,7 @@ export const OpenerRebidRules: BidRule[] = [
                'original descriptive call.'],
   },
   {
+    // Review hasClearForcingResponseCompetitionContinuation when changing minimum descriptive rebids.
     id: 'opener-rebid-nt-after-forcing-response-advancer-competition',
     callEvidenceBuilder: buildOpenerForcingResponseAdvancerRebidEvidence,
     kind: 'openerRebid',
