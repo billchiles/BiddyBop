@@ -358,6 +358,8 @@ export function oneNtInterferenceDoubleNtApplies (call: Call, context: RuleEvalC
   ], callEvidence: oneNtInterferenceEvidence(context, system, 'doubleNt') };
 }
 
+/// Coordinate natural response support, NT strength and stopper requirements with the other
+/// oneNtInterferenceNatural*Applies functions and oneNtInterferenceScopeBoundaryApplies.
 export function oneNtInterferenceNaturalPassApplies (_call: Call, context: RuleEvalContext,
                                                       system: BiddingSystem): AppliesWhenResult {
   const info = getOneNtInterferenceContinuation(context, system);
@@ -382,6 +384,8 @@ export function oneNtInterferenceNaturalPassApplies (_call: Call, context: RuleE
   ], callEvidence: oneNtInterferenceEvidence(context, system, 'naturalPass') };
 }
 
+/// Coordinate natural response support, NT strength and stopper requirements with the other
+/// oneNtInterferenceNatural*Applies functions and oneNtInterferenceScopeBoundaryApplies.
 export function oneNtInterferenceNaturalMajorRaiseApplies (call: Call,
     context: RuleEvalContext, system: BiddingSystem): AppliesWhenResult {
   const info = getOneNtInterferenceContinuation(context, system);
@@ -402,6 +406,8 @@ export function oneNtInterferenceNaturalMajorRaiseApplies (call: Call,
   ], callEvidence: oneNtInterferenceEvidence(context, system, 'majorRaise') };
 }
 
+/// Coordinate natural response support, NT strength and stopper requirements with the other
+/// oneNtInterferenceNatural*Applies functions and oneNtInterferenceScopeBoundaryApplies.
 export function oneNtInterferenceNaturalThreeNtApplies (_call: Call,
     context: RuleEvalContext, system: BiddingSystem): AppliesWhenResult {
   const info = getOneNtInterferenceContinuation(context, system);
@@ -417,6 +423,8 @@ export function oneNtInterferenceNaturalThreeNtApplies (_call: Call,
   ], callEvidence: oneNtInterferenceEvidence(context, system, 'naturalThreeNt') };
 }
 
+/// For natural suit responses, keep unresolved-strain decisions coordinated with the
+/// oneNtInterferenceNatural*Applies functions.
 export function oneNtInterferenceScopeBoundaryApplies (context: RuleEvalContext,
     system: BiddingSystem): AppliesWhenResult {
   const info = getOneNtInterferenceContinuation(context, system);
@@ -1851,6 +1859,9 @@ export function openerNegativeDoubleNtApplies (
 /// openerNegativeDoubleCompetitionPassApplies keeps Pass as a real minimum action only after
 /// advancer intervenes and no selected fit, six-card repeat, or natural NT description survives.
 /// Responder still has another turn; this is not a conversion of the negative Double to penalty.
+/// The selected-call helpers are shared with opener-rebid-implied-suit-after-negative-double-competition-minimum,
+/// opener-rebid-repeat-opening-suit-after-negative-double and opener-rebid-natural-nt-after-negative-double.
+/// Keep the minimum support-point range coordinated; Pass checks selected calls, not full rule qualification.
 export function openerNegativeDoubleCompetitionPassApplies (
     _call: Call, context: RuleEvalContext, _system: BiddingSystem): AppliesWhenResult {
   const info = getOpenerNegativeDoubleInfo(context);
@@ -2248,6 +2259,8 @@ export function openerForcingResponseCompetitionNtApplies (
 /// has removed the selected descriptive continuations.  Responder still has another turn; this is
 /// not a claim that the original forcing response was weak or that opener would Pass without the
 /// intervening call.
+/// The clear-continuation helper tracks the related support, repeat, second-suit and NT rules;
+/// its descriptive-call checks are not a full re-evaluation of their separate strength constraints.
 export function openerForcingResponseCompetitionPassApplies (
     _call: Call, context: RuleEvalContext, _system: BiddingSystem): AppliesWhenResult {
   const info = getOpenerForcingResponseCompetitionInfo(context);
@@ -2304,6 +2317,9 @@ export function openerForcingResponseCompetitionScopeBoundaryApplies (
 /// hasClearForcingResponseCompetitionContinuation mirrors only the concrete minimum continuations
 /// declared for this family.  It is intentionally narrower than general bridge judgment: support,
 /// a six-card opening suit, an unchanged economical second suit, or a natural balanced NT rebid.
+/// Keep the support, repeat, second-suit and NT checks coordinated with
+/// opener-rebid-{support,repeat,second-suit,nt}-after-forcing-response-advancer-competition.
+/// This checks clear descriptions for minimum opener rather than each rule's full strength range.
 function hasClearForcingResponseCompetitionContinuation (
     context: RuleEvalContext,
     info: { opening: ParsedSuitBid; response: ParsedSuitBid; advance: ParsedSuitBid;

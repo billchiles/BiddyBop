@@ -5660,6 +5660,24 @@ function runStage6BCompetitiveResponseTests (): number {
       console.error('FAIL Stage 6B competitive alternative: ' + example.auction + ' ' + example.call);
     }
   }
+  // Check that the limited Pass and economical raise agree on these existing minimum hands.
+  for (const { auctionText, passApplies } of [
+    { auctionText: '1H 2S Pass', passApplies: true },
+    { auctionText: '1H 2S 3H', passApplies: false },
+  ]) {
+    const deal = RESPONDER_AFTER_JUMP_OVERCALL_TEST_DEALS.find((item) =>
+      item.practiceAuction.join(' ') === auctionText);
+    checks++;
+    if (deal === undefined) { failures++; continue; }
+    const diagnostics = evaluateCurrentContextRules(makeRuleTestBoard(deal).board,
+      deal.practiceAuction.slice(0, 2), defaultBiddingSystem).ruleDiagnostics;
+    const passResult = diagnostics.find(({ rule }) => rule.id === 'respond-over-jump-pass-limited');
+    const raiseResult = diagnostics.find(({ rule }) => rule.id === 'respond-over-jump-raise-cheapest-to-three');
+    if (passResult?.ruleApplies !== passApplies || raiseResult?.ruleApplies !== ! passApplies) {
+      failures++;
+      console.error(`FAIL paired jump-overcall Pass/raise: ${auctionText}`);
+    }
+  }
   for (const auctionText of ['1H 3S 4H', '1H 2S 3C']) {
     checks++;
     const deal = RESPONDER_AFTER_JUMP_OVERCALL_TEST_DEALS.find((item) =>
@@ -7122,6 +7140,35 @@ function runResponderRaiseAdvanceBoundaryTests (): number {
     rule.id === 'advance-takeout-double-after-responder-raise-responsive-double')) {
     failures += 1;
     console.error('FAIL responsive Double exceeded the modeled 11-point maximum.');
+  }
+
+  // Assert the responsive Double qualification and the competing Pass decision together.
+  for (const { deal, prefix, doubleApplies } of [
+    { deal: ADVANCER_AFTER_RESPONDER_RAISE_OVERCALL_TEST_DEALS[0]!,
+      prefix: 'advance-one-level-suit-overcall-after-responder-raise', doubleApplies: false },
+    { deal: overcallDoubleDeal,
+      prefix: 'advance-one-level-suit-overcall-after-responder-raise', doubleApplies: true },
+    { deal: ADVANCER_AFTER_RESPONDER_RAISE_OVERCALL_TEST_DEALS[7]!,
+      prefix: 'advance-two-level-suit-overcall-after-responder-raise', doubleApplies: false },
+    { deal: twoLevelDoubleDeal,
+      prefix: 'advance-two-level-suit-overcall-after-responder-raise', doubleApplies: true },
+    { deal: ADVANCER_AFTER_RESPONDER_RAISE_TAKEOUT_DOUBLE_TEST_DEALS[0]!,
+      prefix: 'advance-takeout-double-after-responder-raise', doubleApplies: false },
+    { deal: takeoutDoubleDeal,
+      prefix: 'advance-takeout-double-after-responder-raise', doubleApplies: true },
+  ]) {
+    const diagnostics = evaluateCurrentContextRules(makeRuleTestBoard(deal).board,
+      deal.practiceAuction.slice(0, 3), defaultBiddingSystem).ruleDiagnostics;
+    const doubleResult = diagnostics.find(({ rule }) => rule.id === `${prefix}-responsive-double`);
+    const passResult = diagnostics.find(({ rule }) => rule.id === `${prefix}-pass`);
+    const passCandidate = passResult?.candidates.find(({ call }) => call === 'Pass');
+    checks++;
+    if (doubleResult?.ruleApplies !== doubleApplies || passResult?.ruleApplies !== ! doubleApplies ||
+        passCandidate?.ruleApplies !== ! doubleApplies ||
+        passCandidate.callEvidence?.competitiveRaisePass?.hasResponsiveDouble !== doubleApplies) {
+      failures++;
+      console.error(`FAIL paired responsive Double/Pass: ${deal.description}`);
+    }
   }
 
   console.log(`${failures} ***FAILURES***. Responder-raise advancing boundaries: ${checks} checks.`);
@@ -8836,6 +8883,27 @@ function runConventionalOpenerEvidenceTests (): number {
 function runOpenerInterferenceTeachingTests (): number {
   let failures = 0;
   let checks = 0;
+  // Check both the minimum Pass and the preferred descriptive continuation, not merely the
+  // recommended call.  The two fixtures exercise a blocked rebid and an available support raise.
+  for (const { auctionText, passApplies } of [
+    { auctionText: '1C 1D 1H 1S Pass', passApplies: true },
+    { auctionText: '1H 1S 2C 2D 3C', passApplies: false },
+  ]) {
+    const deal = OPENER_REBID_AFTER_INTERFERENCE_TEST_DEALS.find((item) =>
+      item.practiceAuction.join(' ') === auctionText);
+    checks++;
+    if (deal === undefined) { failures++; continue; }
+    const diagnostics = evaluateCurrentContextRules(makeRuleTestBoard(deal).board,
+      deal.practiceAuction.slice(0, 4), defaultBiddingSystem).ruleDiagnostics;
+    const passResult = diagnostics.find(({ rule }) =>
+      rule.id === 'opener-rebid-pass-after-forcing-response-advancer-competition-minimum');
+    const supportResult = diagnostics.find(({ rule }) =>
+      rule.id === 'opener-rebid-support-after-forcing-response-advancer-competition');
+    if (passResult?.ruleApplies !== passApplies || supportResult?.ruleApplies !== ! passApplies) {
+      failures++;
+      console.error(`FAIL paired competitive opener Pass/support: ${auctionText}`);
+    }
+  }
   // A DONT 2H shows both majors, so a heart stopper alone is not enough.
   const { board } = makeRuleTestBoard({
     description: 'DONT two-major stopper: hearts stopped but spades unstopped',

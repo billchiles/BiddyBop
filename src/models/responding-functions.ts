@@ -1293,6 +1293,8 @@ export function refineResponderPreemptiveMajorGameRaise (calls: Call[], context:
 /// refineResponderRaiseAfterJumpOvercall selects only the cheapest legal three-level raise,
 /// enforcing four-card D support or five-card C support in addition to major support.
 ///
+/// Keep minimum trump lengths and economical level coordinated with
+/// responderPassAfterJumpOvercallApplies.
 export function refineResponderRaiseAfterJumpOvercall (calls: Call[], context: RuleEvalContext,
                                                        level: number): CallRefinementResult {
   const auction = getJumpOvercallForResponder(context);
@@ -1339,6 +1341,9 @@ export function refineResponderCuebidAfterJumpOvercall (calls: Call[], context: 
 /// responderPassAfterJumpOvercallApplies allows 6-9 HCP to Pass when responder lacks
 /// sufficient support points and trump length for an economical competitive raise.
 ///
+/// Coordinate trump length, economical level and minimum support points with
+/// respond-over-jump-raise-cheapest-to-three and refineResponderRaiseAfterJumpOvercall.
+/// The Pass exclusion deliberately does not impose the simple raise's upper support-point limit.
 export function responderPassAfterJumpOvercallApplies (_call: Call, context: RuleEvalContext):
     AppliesWhenResult {
   const auction = getJumpOvercallForResponder(context);

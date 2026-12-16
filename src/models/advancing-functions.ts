@@ -364,6 +364,10 @@ function getNaturalSuitOvercallForSandwichAdvancer (context: AuctionEvalContext)
 /// Partner's natural suit overcall is not forcing.  With limited values and no
 /// available constructive raise, natural new suit, or notrump advance, Pass.
 /// Use the same auction/level checks as the positive advancing rules.
+/// Keep the alternative-action checks coordinated with advance-one-level-suit-overcall-*
+/// and advance-two-level-suit-overcall-* simple/preemptive raises, support cuebids,
+/// one-notrump, and new suits at levels one and two.  The Pass HCP ceiling makes
+/// stronger NT and three-level new-suit treatments irrelevant to Pass qualification.
 export function naturalSuitOvercallPassApplies (
     _call: Call, context: RuleEvalContext, level: 1 | 2): AppliesWhenResult {
   const info = getNaturalSuitOvercallForAdvancer(context, level);
@@ -821,6 +825,9 @@ function getTakeoutDoubleForAdvancer (context: AuctionEvalContext): TakeoutDoubl
 
 /// After a simple raise, Pass is appropriate only when advancer has no
 /// constructive support, natural new suit, or responsive Double.
+/// Keep support thresholds coordinated with advance-one-level-suit-overcall-after-responder-raise-*
+/// raises and support cuebid.  The new-suit helper tracks the corresponding economical
+/// new-suit rules; the responsive Double predicate is shared with the positive rule.
 export function overcallResponderRaisePassApplies (_call: Call, context: RuleEvalContext):
     AppliesWhenResult {
   const info = getNaturalSuitOvercallWithResponderRaise(context, 1);
@@ -829,12 +836,9 @@ export function overcallResponderRaisePassApplies (_call: Call, context: RuleEva
   }
   const support = context.handFacts.lengths[info.overcall.strain as Suit];
   const supportPoints = context.handFacts.totalPointsWShortage;
-  const unbidSuits = SUITS.filter((suit) =>
-    suit !== info.opening.strain && suit !== info.overcall.strain);
   const hasRaise = (support >= 4 && supportPoints <= 6) ||
     (support >= 3 && supportPoints >= 6);
-  const hasResponsiveDouble = support < 3 && context.handFacts.totalPointsWLength >= 7 &&
-    hasResponsiveShape(context, unbidSuits);
+  const hasResponsiveDouble = responsiveDoubleAfterOvercallRaiseApplies('Double', context).success;
   const hasNewSuit = hasQualifyingNewSuitAfterOvercallRaise(context, info);
   const success = context.handFacts.hcp <= 10 && ! hasRaise && ! hasResponsiveDouble &&
     !hasNewSuit;
@@ -880,6 +884,9 @@ export function responsiveDoubleAfterOvercallRaiseApplies (_call: Call, context:
   return responsiveDoubleAfterOvercallRaiseForLevel(context, 1, 7);
 }
 
+/// Keep support thresholds coordinated with advance-two-level-suit-overcall-after-responder-raise-*
+/// raises and support cuebid.  The new-suit helper tracks the corresponding economical
+/// new-suit rules; the responsive Double predicate is shared with the positive rule.
 export function twoLevelOvercallResponderRaisePassApplies (_call: Call, context: RuleEvalContext):
     AppliesWhenResult {
   const info = getNaturalSuitOvercallWithResponderRaise(context, 2);
@@ -890,11 +897,8 @@ export function twoLevelOvercallResponderRaisePassApplies (_call: Call, context:
   }
   const support = context.handFacts.lengths[info.overcall.strain as Suit];
   const supportPoints = context.handFacts.totalPointsWShortage;
-  const unbidSuits = SUITS.filter((suit) =>
-    suit !== info.opening.strain && suit !== info.overcall.strain);
   const hasRaise = support >= 3 && supportPoints >= 7;
-  const hasResponsiveDouble = support < 3 && context.handFacts.totalPointsWLength >= 9 &&
-    hasResponsiveShape(context, unbidSuits);
+  const hasResponsiveDouble = responsiveDoubleAfterTwoLevelOvercallRaiseApplies('Double', context).success;
   const hasNewSuit = hasQualifyingNewSuitAfterOvercallRaise(context, info);
   const success = context.handFacts.hcp <= 10 && ! hasRaise && ! hasResponsiveDouble &&
     !hasNewSuit;
@@ -989,6 +993,10 @@ function responsiveDoubleAfterOvercallRaiseForLevel (
     'and no clear fit.'] };
 }
 
+/// Keep suit length, economical level, strength and suit quality coordinated with
+/// advance-one-level-suit-overcall-after-responder-raise-new-suit-* and
+/// advance-two-level-suit-overcall-after-responder-raise-new-suit-*.  These checks
+/// feed overcallResponderRaisePassApplies and twoLevelOvercallResponderRaisePassApplies.
 function hasQualifyingNewSuitAfterOvercallRaise (
     context: RuleEvalContext,
     info: { opening: ParsedSuitBid; overcall: ParsedSuitBid; responderRaise: ParsedSuitBid },
@@ -1010,6 +1018,9 @@ function hasQualifyingNewSuitAfterOvercallRaise (
 
 //// Advances after responder raises against a takeout Double
 
+/// The below-12-point requirement complements advance-takeout-double-after-responder-raise-strong-cuebid.
+/// The new-suit helper tracks the corresponding natural advances; the responsive Double
+/// predicate is shared with the positive rule.
 export function takeoutResponderRaisePassApplies (_call: Call, context: RuleEvalContext):
     AppliesWhenResult {
   const info = getTakeoutDoubleWithResponderRaise(context);
@@ -1019,9 +1030,7 @@ export function takeoutResponderRaisePassApplies (_call: Call, context: RuleEval
     ] };
   }
   const points = context.handFacts.totalPointsWLength;
-  const unbidSuits = SUITS.filter((suit) => suit !== info.opening.strain);
-  const hasResponsiveDouble = points >= 6 && points <= 11 &&
-    hasResponsiveShape(context, unbidSuits);
+  const hasResponsiveDouble = responsiveDoubleAfterTakeoutRaiseApplies('Double', context).success;
   const hasNewSuit = hasQualifyingNewSuitAfterTakeoutRaise(context, info);
   const success = points < 12 && ! hasResponsiveDouble && !hasNewSuit;
   return { success, callEvidence: { competitiveRaisePass: {
@@ -1075,6 +1084,8 @@ export function responsiveDoubleAfterTakeoutRaiseApplies (_call: Call, context: 
     'FAIL: responsive double needs 6-11 length points and at least two four-card unbid suits.'] };
 }
 
+/// Keep length, points, economical level and suit quality coordinated with the two
+/// advance-takeout-double-after-responder-raise-new-suit-* rules used to exclude Pass.
 function hasQualifyingNewSuitAfterTakeoutRaise (
     context: RuleEvalContext,
     info: { opening: ParsedSuitBid; responderRaise: ParsedSuitBid },
@@ -1205,6 +1216,9 @@ function getResponderPreemptiveAction (context: RuleEvalContext):
 
 /// After responder bids naturally, prefer Pass only when advancer has no
 /// meaningful raise or side-suit action in the available bidding space.
+/// Keep support thresholds coordinated with advance-*-suit-overcall-after-responder-natural-action-*
+/// simple/preemptive raises and support cuebid.  The new-suit helper tracks economical
+/// new-suit rules; the NT qualification is shared with the positive treatment.
 export function overcallResponderNaturalActionPassApplies (_call: Call, context: RuleEvalContext):
     AppliesWhenResult {
   const info = getNaturalSuitOvercallWithResponderNaturalActionAtEitherLevel(context);
@@ -1286,6 +1300,8 @@ export function advanceNewSuitAfterNaturalActionPublicMeaning (calls: Call[], co
 
 //// Advances after responder acts naturally against a takeout Double
 
+/// The 11-point ceiling complements advance-takeout-double-after-responder-natural-action-strong-cuebid.
+/// The new-suit helper tracks the corresponding natural advances; NT qualification is shared.
 export function takeoutResponderNaturalActionPassApplies (_call: Call, context: RuleEvalContext):
     AppliesWhenResult {
   const info = getTakeoutDoubleWithResponderNaturalAction(context);
@@ -1390,6 +1406,8 @@ export function naturalNotrumpAfterResponderActionApplies (call: Call, context: 
 
 //// Shared auction and hand checks after responder acts
 
+/// Keep suit length, economical level, strength and suit quality coordinated with
+/// advance-suit-overcall-after-responder-natural-action-new-suit-*; these checks exclude Pass.
 function hasQualifyingNewSuitAfterResponderNaturalAction (
     context: RuleEvalContext,
     info: { opening: ParsedSuitBid; overcall: ParsedSuitBid; responderAction: ParsedSuitBid },
@@ -1449,6 +1467,8 @@ function getNaturalSuitOvercallWithResponderNaturalAction (
   return naturalOneNt || naturalNewSuit ? { opening, overcall, responderAction } : null;
 }
 
+/// Keep suit length, economical level, strength and suit quality coordinated with
+/// advance-takeout-double-after-responder-natural-action-new-suit-*; these checks exclude Pass.
 function hasQualifyingNewSuitAfterTakeoutResponderNaturalAction (
     context: RuleEvalContext,
     info: { opening: ParsedSuitBid; responderAction: ParsedSuitBid },
@@ -1550,6 +1570,9 @@ function getTakeoutDoubleWithResponderRaise (context: AuctionEvalContext):
 
 //// Advances after responder makes a negative Double
 
+/// Keep support thresholds coordinated with advance-*-suit-overcall-after-negative-double-*
+/// simple/preemptive raises and support cuebid.  The NT and new-suit helpers are also
+/// used by strengthRedoubleAfterNegativeDoubleApplies.
 export function overcallNegativeDoublePassApplies (_call: Call, context: RuleEvalContext):
     AppliesWhenResult {
   const info = getNaturalSuitOvercallWithResponderNegativeDouble(context);
@@ -1663,6 +1686,9 @@ function getNegativeDoubleNewSuitFacts (call: Call, overcall: ParsedSuitBid, imp
 
 /// A strength-showing Redouble is the fallback with values when support,
 /// a stopped notrump call, and an eligible new suit are unavailable.
+/// The alternative-action helpers track the corresponding positive support-cuebid,
+/// natural-notrump and new-suit-two-level rules in advance-suit-overcall-after-negative-double-*;
+/// Redouble excludes these stronger descriptive actions, not every possible raise.
 export function strengthRedoubleAfterNegativeDoubleApplies (_call: Call, context: RuleEvalContext):
     AppliesWhenResult {
   const info = getNaturalSuitOvercallWithResponderNegativeDouble(context);
@@ -1681,6 +1707,8 @@ export function strengthRedoubleAfterNegativeDoubleApplies (_call: Call, context
       hasNaturalNotrump, hasNewSuit } } };
 }
 
+/// Keep suit length, HCP, economical level and exclusion of implied opponent suits
+/// coordinated with advance-suit-overcall-after-negative-double-new-suit-two-level.
 function hasSelectedNewSuitAfterNegativeDouble (
     context: RuleEvalContext,
     info: { opening: ParsedSuitBid; overcall: ParsedSuitBid },
@@ -1697,6 +1725,8 @@ function hasSelectedNewSuitAfterNegativeDouble (
   });
 }
 
+/// Keep HCP ranges, balance and stopper requirements
+/// coordinated with advance-suit-overcall-after-negative-double-natural-notrump.
 function hasNaturalNotrumpAfterNegativeDouble (
     context: RuleEvalContext,
     info: { opening: ParsedSuitBid; overcall: ParsedSuitBid },
@@ -1710,6 +1740,8 @@ function hasNaturalNotrumpAfterNegativeDouble (
   return hcp >= 11 && hcp <= 13;
 }
 
+/// Keep support length and support points
+/// coordinated with advance-suit-overcall-after-negative-double-support-cuebid.
 function hasStrongSupportCuebidAfterNegativeDouble (
     context: RuleEvalContext,
     info: { opening: ParsedSuitBid; overcall: ParsedSuitBid },

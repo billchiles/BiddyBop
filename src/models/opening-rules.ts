@@ -104,6 +104,7 @@ export const OpeningBidRules: BidRule[] = [
   },
   //
   {
+    // maybeSuppressConvenientMinor prefers a qualifying natural 1NT or 2NT opening.
     id: 'open-convenient-minor',
     // Basic convenient minors for no 1NT and no 5-card major with opening points.
     kind: 'openingBid',

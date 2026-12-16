@@ -239,6 +239,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
   },
   //
   {
+    // maybeSuppressJacobyForMajorGame prefers this qualifying direct game route to Jacoby.
     id: 'respond-to-1nt-w/-4h-4s-natural-game',
     // Without Texas transfers, bid 4H or 4S directly with game values, a 6+ card major, and
     // no four-card other major.  With 6-4 majors, use Stayman first to look for the 4-4 fit.
@@ -258,6 +259,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
   },
   //
   {
+    // maybeSuppressJacobyForMajorGame prefers this qualifying direct game route to Jacoby.
     id: 'respond-to-1nt-w/-texas-transfer-to-hearts',
     // Texas is the fast game-only route with 6+ hearts when no other major needs exploration.
     // With 6-4 majors start with Stayman; with two 5+ majors use the lower-level transfer route.
@@ -277,6 +279,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
   },
   //
   {
+    // maybeSuppressJacobyForMajorGame prefers this qualifying direct game route to Jacoby.
     id: 'respond-to-1nt-w/-texas-transfer-to-spades',
     // Texas is the fast game-only route with 6+ spades when no other major needs exploration.
     // With 6-4 majors start with Stayman; with two 5+ majors use the lower-level transfer route.

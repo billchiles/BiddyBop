@@ -522,6 +522,7 @@ export const ResponseBidRules: BidRule[] = [
   //
   //// Major openings -- New suits and natural notrump without support
   {
+    // maybeSuppress1NTForOneLevelNewSuit prefers the qualifying one-level new suit to 1NT.
     id: 'respond-to-major-w/o-support-new-suit-one-level',
     // Without support for opener's major, bid an available 4+ card new suit at the one
     // level.
@@ -578,6 +579,7 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // maybeSuppress1NTForOneLevelNewSuit prefers the qualifying one-level new suit to 1NT.
     id: 'respond-to-major-w/o-support-1nt-twooverone',
     // Forcing/semi-forcing 1NT response to a major when responder lacks support and has new-suit.
     kind: 'responseBid',
@@ -642,6 +644,7 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // maybeSuppress1NTForOneLevelNewSuit prefers the qualifying one-level new suit to 1NT.
     id: 'respond-to-major-w/o-support-1nt-standard',
     // Standard shows 6-10 HCP; with 2/1 selected the non-forcing setting is semi-forcing
     // and shows 6-12. Opener may Pass in either case.
@@ -835,6 +838,7 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // maybeSuppressJacobyForMajorGame prefers this qualifying direct game route to Jacoby.
     id: 'respond-to-2nt-w/-4h-4s-natural-game',
     // Without Texas transfers, bid 4H or 4S directly with game values, a 6+ card major, and
     // no four-card other major.  With 6-4 majors, use Stayman first to look for the 4-4 fit.
@@ -853,6 +857,7 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // maybeSuppressJacobyForMajorGame prefers this qualifying direct game route to Jacoby.
     id: 'respond-to-2nt-w/-texas-transfer-to-hearts',
     // Texas is the fast game-only route with 6+ hearts when no other major needs exploration.
     // With 6-4 majors start with Stayman; with two 5+ majors use the lower-level transfer route.
@@ -870,6 +875,7 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // maybeSuppressJacobyForMajorGame prefers this qualifying direct game route to Jacoby.
     id: 'respond-to-2nt-w/-texas-transfer-to-spades',
     // Texas is the fast game-only route with 6+ hearts when no other major needs exploration.
     // With 6-4 majors start with Stayman; with two 5+ majors use the lower-level transfer route.
@@ -1539,6 +1545,7 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // responderPassAfterJumpOvercallApplies mirrors the minimum support requirements, not the upper limit.
     id: 'respond-over-jump-raise-cheapest-to-three',
     kind: 'responseBid',
     title: 'Raise opener at the cheapest three level after a jump overcall',

@@ -177,6 +177,7 @@ export const AdvanceRules: BidRule[] = [
   //
   //// Sandwich takeout Double -- Advances after opener's actual rebid
   {
+    // maybeSuppressMinimumTakeoutAdvance prefers the qualifying invitation to the minimum advance.
     id: 'advance-sandwich-takeout-minimum-suit', kind: 'advance',
     title: 'Choose a compulsory economical suit after the sandwich Double',
     auctionContext: { stage: 'sandwichAdvancing', sandwichInterference: 'takeoutDouble',
@@ -192,6 +193,7 @@ export const AdvanceRules: BidRule[] = [
       'A cheapest three-level response is not a jump invitation. Stronger hands or penalty conversion require judgment.'],
   },
   {
+    // maybeSuppressMinimumTakeoutAdvance prefers the qualifying invitation to the minimum advance.
     id: 'advance-sandwich-takeout-invitational-jump', kind: 'advance',
     title: 'Invite with a single jump after the sandwich Double',
     auctionContext: { stage: 'sandwichAdvancing', sandwichInterference: 'takeoutDouble',
@@ -507,6 +509,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
     id: 'advance-one-level-suit-overcall-simple-raise',
     kind: 'advance',
     title: 'Give partner a simple raise after a one-level suit overcall',
@@ -525,6 +528,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
     id: 'advance-one-level-suit-overcall-preemptive-raise',
     kind: 'advance',
     title: 'Make a weak jump raise with four trumps',
@@ -543,6 +547,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
     id: 'advance-one-level-suit-overcall-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit to show a strong raise',
@@ -562,6 +567,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
     id: 'advance-one-level-suit-overcall-one-notrump',
     kind: 'advance',
     title: 'Advance 1NT with a stopper',
@@ -589,6 +595,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
     id: 'advance-one-level-suit-overcall-new-suit-at-one-level',
     kind: 'advance',
     title: 'Show a five-card new suit at the one level',
@@ -605,6 +612,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
     id: 'advance-one-level-suit-overcall-new-suit-at-two-level',
     kind: 'advance',
     title: 'Show a new suit at the cheapest two-level bid',
@@ -652,6 +660,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
     id: 'advance-two-level-suit-overcall-simple-raise',
     kind: 'advance',
     title: 'Raise a two-level suit overcall to three',
@@ -668,6 +677,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
     id: 'advance-two-level-suit-overcall-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit after a two-level overcall',
@@ -696,6 +706,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
     id: 'advance-two-level-suit-overcall-new-suit-at-two-level',
     kind: 'advance',
     title: 'Show a new suit economically at the two level',
@@ -950,6 +961,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review overcallResponderRaisePassApplies when changing support requirements.
     id: 'advance-one-level-suit-overcall-after-responder-raise-simple-raise',
     kind: 'advance',
     title: 'Compete with a simple raise after responder raises',
@@ -967,6 +979,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review overcallResponderRaisePassApplies when changing support requirements.
     id: 'advance-one-level-suit-overcall-after-responder-raise-preemptive-raise',
     kind: 'advance',
     title: 'Make a weak jump raise after responder raises',
@@ -984,6 +997,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review overcallResponderRaisePassApplies when changing support requirements.
     id: 'advance-one-level-suit-overcall-after-responder-raise-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit to show a strong raise after responder raises',
@@ -1002,6 +1016,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterOvercallRaise, which checks alternatives to Pass.
     id: 'advance-one-level-suit-overcall-after-responder-raise-new-suit-two-level',
     kind: 'advance',
     title: 'Bid a constructive new suit at the two level after responder raises',
@@ -1017,6 +1032,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterOvercallRaise, which checks alternatives to Pass.
     id: 'advance-one-level-suit-overcall-after-responder-raise-new-suit-three-level',
     kind: 'advance',
     title: 'Bid a good new suit at the three level after responder raises',
@@ -1032,6 +1048,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // overcallResponderRaisePassApplies uses this same qualification function.
     id: 'advance-one-level-suit-overcall-after-responder-raise-responsive-double',
     kind: 'advance',
     title: 'Make a responsive Double after partner overcalls and responder raises',
@@ -1065,6 +1082,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review twoLevelOvercallResponderRaisePassApplies when changing support requirements.
     id: 'advance-two-level-suit-overcall-after-responder-raise-simple-raise',
     kind: 'advance',
     title: 'Compete with a simple raise after a two-level suit overcall',
@@ -1083,6 +1101,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review twoLevelOvercallResponderRaisePassApplies when changing support requirements.
     id: 'advance-two-level-suit-overcall-after-responder-raise-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit to show a strong raise after a two-level overcall',
@@ -1100,6 +1119,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterOvercallRaise, which checks alternatives to Pass.
     id: 'advance-two-level-suit-overcall-after-responder-raise-new-suit-two-level',
     kind: 'advance',
     title: 'Bid an economical new suit at the two level after responder raises',
@@ -1116,6 +1136,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterOvercallRaise, which checks alternatives to Pass.
     id: 'advance-two-level-suit-overcall-after-responder-raise-new-suit-three-level',
     kind: 'advance',
     title: 'Bid a good new suit at the three level after responder raises',
@@ -1132,6 +1153,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // twoLevelOvercallResponderRaisePassApplies uses this same qualification function.
     id: 'advance-two-level-suit-overcall-after-responder-raise-responsive-double',
     kind: 'advance',
     title: 'Make a responsive Double after a two-level overcall and raise',
@@ -1163,6 +1185,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterTakeoutRaise, which checks alternatives to Pass.
     id: 'advance-takeout-double-after-responder-raise-new-suit-two-level',
     kind: 'advance',
     title: 'Bid a clear five-card suit at the two level',
@@ -1178,6 +1201,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterTakeoutRaise, which checks alternatives to Pass.
     id: 'advance-takeout-double-after-responder-raise-new-suit-three-level',
     kind: 'advance',
     title: 'Bid a good five-card suit at the three level',
@@ -1193,6 +1217,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // takeoutResponderRaisePassApplies uses this same qualification function.
     id: 'advance-takeout-double-after-responder-raise-responsive-double',
     kind: 'advance',
     title: 'Make a responsive Double after responder raises',
@@ -1209,6 +1234,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Keep the strength minimum coordinated with takeoutResponderRaisePassApplies.
     id: 'advance-takeout-double-after-responder-raise-strong-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit with a strong hand after responder raises',
@@ -1243,6 +1269,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review overcallResponderNaturalActionPassApplies when changing support requirements.
     id: 'advance-one-level-suit-overcall-after-responder-natural-action-simple-raise',
     kind: 'advance',
     title: 'Raise partner’s one-level overcall after responder acts',
@@ -1262,6 +1289,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review overcallResponderNaturalActionPassApplies when changing support requirements.
     id: 'advance-one-level-suit-overcall-after-responder-natural-action-preemptive-raise',
     kind: 'advance',
     title: 'Make a weak jump raise after responder acts',
@@ -1281,6 +1309,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review overcallResponderNaturalActionPassApplies when changing support requirements.
     id: 'advance-two-level-suit-overcall-after-responder-natural-action-simple-raise',
     kind: 'advance',
     title: 'Raise partner’s two-level overcall after responder bids a new suit',
@@ -1300,6 +1329,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review overcallResponderNaturalActionPassApplies when changing support requirements.
     id: 'advance-suit-overcall-after-responder-natural-action-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit to show a strong raise after responder acts',
@@ -1317,6 +1347,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterResponderNaturalAction, which checks alternatives to Pass.
     id: 'advance-suit-overcall-after-responder-natural-action-new-suit-one-level',
     kind: 'advance',
     title: 'Bid a five-card new suit at the one level after responder acts',
@@ -1333,6 +1364,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterResponderNaturalAction, which checks alternatives to Pass.
     id: 'advance-suit-overcall-after-responder-natural-action-new-suit-two-level',
     kind: 'advance',
     title: 'Bid a constructive new suit at the two level after responder acts',
@@ -1349,6 +1381,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterResponderNaturalAction, which checks alternatives to Pass.
     id: 'advance-suit-overcall-after-responder-natural-action-new-suit-three-level',
     kind: 'advance',
     title: 'Bid a good new suit at the three level after responder acts',
@@ -1380,6 +1413,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterTakeoutResponderNaturalAction, which checks alternatives to Pass.
     id: 'advance-takeout-double-after-responder-natural-action-new-suit-one-level',
     kind: 'advance',
     title: 'Bid a clear five-card suit at the one level after responder acts',
@@ -1396,6 +1430,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterTakeoutResponderNaturalAction, which checks alternatives to Pass.
     id: 'advance-takeout-double-after-responder-natural-action-new-suit-two-level',
     kind: 'advance',
     title: 'Bid a clear five-card suit at the two level after responder acts',
@@ -1412,6 +1447,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasQualifyingNewSuitAfterTakeoutResponderNaturalAction, which checks alternatives to Pass.
     id: 'advance-takeout-double-after-responder-natural-action-new-suit-three-level',
     kind: 'advance',
     title: 'Bid a good five-card suit at the three level after responder acts',
@@ -1428,6 +1464,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Keep the strength minimum coordinated with takeoutResponderNaturalActionPassApplies.
     id: 'advance-takeout-double-after-responder-natural-action-strong-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit with a strong hand after responder acts',
@@ -1459,6 +1496,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review overcallNegativeDoublePassApplies when changing support requirements.
     id: 'advance-one-level-suit-overcall-after-negative-double-simple-raise',
     kind: 'advance',
     title: 'Raise partner’s one-level overcall after a negative Double',
@@ -1477,6 +1515,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review overcallNegativeDoublePassApplies when changing support requirements.
     id: 'advance-one-level-suit-overcall-after-negative-double-preemptive-raise',
     kind: 'advance',
     title: 'Make a weak jump raise after responder’s negative Double',
@@ -1495,6 +1534,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review overcallNegativeDoublePassApplies when changing support requirements.
     id: 'advance-two-level-suit-overcall-after-negative-double-simple-raise',
     kind: 'advance',
     title: 'Raise partner’s two-level overcall after a negative Double',
@@ -1513,6 +1553,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasStrongSupportCuebidAfterNegativeDouble and overcallNegativeDoublePassApplies when changing these requirements.
     id: 'advance-suit-overcall-after-negative-double-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit to show a strong raise after a negative Double',
@@ -1530,6 +1571,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasNaturalNotrumpAfterNegativeDouble when changing these requirements.
     id: 'advance-suit-overcall-after-negative-double-natural-notrump',
     kind: 'advance',
     title: 'Bid natural notrump after responder’s negative Double',
@@ -1545,6 +1587,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // Review hasSelectedNewSuitAfterNegativeDouble when changing these requirements.
     id: 'advance-suit-overcall-after-negative-double-new-suit-two-level',
     kind: 'advance',
     title: 'Bid a clear side suit after responder’s negative Double',
