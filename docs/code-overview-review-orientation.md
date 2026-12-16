@@ -71,6 +71,8 @@ Read the comment and body of `evaluateCurrentContextRules()` in `src/models/bidd
 6. Back in `evaluateCurrentContextRules()`, the cross-rule suppressors reconcile overlapping treatments, such as convenient minors, Stayman versus transfers, fallback Pass/NT and scope boundaries. Rules are sorted by explicit `priority.rank`, not by an implicit preference arising from declaration order.
 7. `evaluateUserCall()` identifies the qualifying rules that match the submitted call and returns the complete `BidEvalResult` for explanation.
 
+Rules declaring `fallbackPass` allow a qualifying non-Pass candidate (`Call`), or also an applicable scope boundary (`CallOrScopeBoundary`), to suppress a qualifying Pass. Intentional Pass rules omit the property. The shared suppressor runs after specialized call selection but before concrete calls supersede scope boundaries. Specialized NT response fallback suppression remains separate.
+
 A `BidRule` is therefore more than a hand predicate: its auction context, agreements, candidate calls, refiners, qualification, public categories and explanation guidance serve different purposes. Start with `open-1nt-balanced-15-17` in `opening-rules.ts` for a simple declaration, then `open-five-card-major` for a refiner example. Follow its `refineOneLevelSuitOpening` into `opening-functions.ts`.
 
 **Do not conflate legality with qualification.** `auction.ts` determines whether a call is mechanically available. `getBiddingTurnStatus()` distinguishes a completed auction, a supported turn, a scope boundary, a modeled stage without an applicable rule, and an unmodeled stage. A scope boundary recommends no concrete call; it does not end the physical auction. A legal call can advance an auction even when the app cannot endorse it.

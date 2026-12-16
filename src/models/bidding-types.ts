@@ -173,6 +173,10 @@ export interface BidRule {
   agreement?: BiddingAgreement;
   calls?: Call[];
   callRefinement?: CallRefinementFunction;
+  // Suppress a qualifying Pass candidate when a non-Pass candidate qualifies.
+  // CallOrScopeBoundary also allows an applicable scope boundary to suppress Pass.
+  // Omit this property for intentional Pass calls.
+  fallbackPass?: 'Call' | 'CallOrScopeBoundary';
   // Public bidding meaning, distinct from the actual bidder's private plan and qualification.
   callCategory?: CallCategory[];
   // For interpreting an actual earlier call under this rule's auction context and agreements.

@@ -1062,10 +1062,12 @@ the differing hand-qualification policies remain separate. The shared natural NT
 check applies the appropriate HCP range and stopper requirements. Evidence retains
 actual honor quality, HCP, both stoppers or both unbid-suit lengths as appropriate.
 The initial sandwich rules are in `OvercallRules`; selected continuations use the existing topical arrays.
-At the initial sandwich stage every qualifying Pass is a fallback. Cross-rule evaluation suppresses
-Pass if any constructive candidate or judgment boundary qualifies, without recognizing individual
-rule IDs. A constructive candidate then suppresses the scope boundary. Neither rule declaration
-order nor candidate order affects this decision; other stages retain their selective suppressors.
+All initial sandwich Pass rules declare the `CallOrScopeBoundary` fallback policy. Cross-rule
+evaluation suppresses qualifying fallback Pass candidates if any constructive candidate or judgment
+boundary qualifies. A surviving concrete candidate then suppresses the scope boundary. Neither rule
+declaration order nor candidate order affects this decision. Other fallback Pass rules declare
+`Call` if only a qualifying non-Pass candidate can suppress them; intentional Pass rules omit the
+property. Specialized NT response suppression remains separate.
 
 ### Initial sandwich competition after a natural 1NT response
 
@@ -1277,9 +1279,9 @@ length otherwise), 17+ without a selected action reaches a boundary. Competition
 natural game placement, preemptive game raises or recognized unsupported higher responses
 such as Blackwood reaches a boundary rather than an automatic quiet signoff Pass.
 
-Shared fallback suppression is restricted to the reviewed non-game-forcing sandwich opener
-contexts. Positive calls suppress fallback Pass and boundaries based on evaluated results;
-no independent signoffs elsewhere change. Record the physical interference and evaluated
+The reviewed non-game-forcing sandwich opener Pass rules declare `CallOrScopeBoundary`;
+their auction contexts still restrict their applicability. Positive calls suppress fallback Pass
+and boundaries based on evaluated results; no independent signoffs elsewhere change. Record the physical interference and evaluated
 requirements in the existing evidence/explanation pipeline, without using an earlier bidder's
 private hand. prior force tracking remains unchanged.
 

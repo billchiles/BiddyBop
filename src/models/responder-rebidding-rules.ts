@@ -2015,6 +2015,7 @@ export const ResponderRebidRules: BidRule[] = [
     auctionContext: { stage: 'responderRebid', sandwichInterference: ['suitOvercall', 'takeoutDouble', 'ntOvercall'],
                       sandwichResponseKind: ['naturalOneLevelNewSuit', 'naturalOneNt', 'naturalSimpleRaise', 'naturalNonjumpTwoLevelNewSuit', 'naturalInvitation', 'naturalWeakJumpShift'], sandwichResponseGameForcing: false,
                       sandwichOpenerRebidKind: 'pass', sandwichAdvancerCallKind: ['pass', 'naturalSuit', 'naturalNotrump'] },
+    fallbackPass: 'Call',
     calls: ['Pass'], callCategory: ['signoff'],
     callRefinement: (calls, context) => refineSandwichResponderRebid(calls, context, 'passAfterPass'),
     deriveCallPublicMeaning: (calls, context) => refineSandwichResponderRebid(calls, context, 'passAfterPass'),
