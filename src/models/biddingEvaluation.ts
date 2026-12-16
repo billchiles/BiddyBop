@@ -760,7 +760,7 @@ function evaluateRule (rule: BidRule, context: RuleEvalContext,
   }
   return { rule, candidates, ruleApplies: ruleApplies, telemetryLines,
     callEvidence: callResult.callEvidence };
-}
+} //evaluateRule()
 
 /// getRuleCalls prepares the candidates for private hand evaluation.  First apply auction-based
 /// restrictions, then require stoppers for NT candidates from opener rebid rules permitted in
@@ -818,17 +818,27 @@ function getRuleCallsForAuction (rule: BidRule, context: AuctionEvalContext,
   const opponentSuits = context.stage === 'responderRebid'
     ? getSandwichResponderOpponentSuits(context, system)
     : getCompetitiveOpenerRebidOpponentSuits(rule, context, system);
-  return { calls: excludeCallsInOpponentSuits(available, opponentSuits), illegalCalls, opponentSuits };
+  // Exclude bids in natural opposing suits because they would no longer describe
+  // the bidder's own suits naturally.  Preserve NT and non-contract calls.
+  const calls = opponentSuits.length === 0 ? available : 
+    available.filter((call) => {const bid = parseSuitBid(call);
+                                return bid === null || bid.strain === 'NT' || 
+                                       ! opponentSuits.includes(bid.strain);});
+  return { calls, illegalCalls, opponentSuits };
 }
 
-/// An intervention classified as 'other' against a natural game force is not necessarily a
-/// natural overcall.  Retain only suit rebids that can still describe opener's shape after Double
-/// or the cheapest bid in a new side suit through the three level.  Exclude NT, non-contract
-/// calls, and bids in the intervening denomination without assuming that denomination is natural.
+/// filterOpenerGameForceCompetitionCalls restricts the supplied legal candidate calls of opener
+/// rebid rules that allow interference when advancer's intervention is classified as 'other'.
+/// Return calls unchanged in all other contexts.  If responder's call is not naturally
+/// game-forcing, or advancer's intervention is neither Double nor the cheapest bid in a new side
+/// suit through the three level, return no candidates.  Otherwise, retain only suit bids that can
+/// still describe opener's shape.  Exclude NT, non-contract calls, and bids in advancer's strain
+/// without assuming that advancer's bid was natural.
 ///
 function filterOpenerGameForceCompetitionCalls (rule: BidRule, calls: Call[],
     context: AuctionEvalContext, system: BiddingSystem): Call[] {
-  if (context.stage !== 'openerRebid' || rule.auctionContext?.openerRebidAfterInterference !== true) return calls;
+  if (context.stage !== 'openerRebid' || rule.auctionContext?.openerRebidAfterInterference !== true) 
+    return calls;
   const action = getSandwichCallForOpenerRebid(context.dealer, context.auction);
   if (action === null || getSandwichInterference(context, system) !== 'other') return calls;
   const info = getSandwichResponseInfo(context, system);
@@ -848,8 +858,9 @@ function filterOpenerGameForceCompetitionCalls (rule: BidRule, calls: Call[],
 /// candidate calls of an opener rebid rule declaring openerRebidAfterInterference.  A natural
 /// sandwich overcall supplies its named suit; otherwise use the natural opposing suits identified
 /// in the direct competitive auction.
+///
 function getCompetitiveOpenerRebidOpponentSuits (rule: BidRule, context: AuctionEvalContext,
-                                              system: BiddingSystem): Suit[] {
+                                                 system: BiddingSystem): Suit[] {
   if (context.stage !== 'openerRebid' ||
       rule.auctionContext?.openerRebidAfterInterference !== true) {
     return [];
@@ -862,26 +873,22 @@ function getCompetitiveOpenerRebidOpponentSuits (rule: BidRule, context: Auction
   return getOpponentNaturallyBidSuitsForOpenerRebid(context.dealer, context.auction);
 }
 
-/// Exclude contract bids naming the specified opposing natural suits, since those bids would
-/// no longer be natural suit descriptions under the calling rule.  Preserve NT and non-contract
-/// calls; private stopper requirements are evaluated separately.
+/// getSandwichResponderOpponentSuits returns the distinct suits bid naturally by the opponents
+/// before responder's rebid in a sandwich auction.  These suits constrain responder's natural suit
+/// candidates and establish stopper requirements for NT candidates.  Include both the sandwich
+/// overcall and advancer's subsequent natural suit bid, but exclude artificially named suits and
+/// suits merely implied by a takeout Double.  Return an empty array if the current stage is not
+/// responderRebid or there has been no sandwich interference.
 ///
-function excludeCallsInOpponentSuits (calls: Call[], opponentSuits: Suit[]): Call[] {
-  if (opponentSuits.length === 0) return calls;
-  return calls.filter((call) => {
-    const bid = parseSuitBid(call);
-    return bid === null || bid.strain === 'NT' || !opponentSuits.includes(bid.strain);
-  });
-}
-
-/// Include the later natural advance, but not printed artificial denominations or
-/// suits merely implied by a takeout Double.
 function getSandwichResponderOpponentSuits (context: AuctionEvalContext, system: BiddingSystem): Suit[] {
+  // check auction context
   if (context.stage !== 'responderRebid') return [];
   const interference = getSandwichInterference(context, system);
   if (interference === 'none') return [];
+  // get opening info to index appropriate seats
   const opening = getOpeningCallInfo(context.dealer, context.auction);
   if (opening === null) return [];
+  // collect result info
   const suits: Suit[] = [];
   if (interference === 'suitOvercall') {
     const bid = parseSuitBid(context.auction[opening.index + 3]!);
@@ -895,8 +902,10 @@ function getSandwichResponderOpponentSuits (context: AuctionEvalContext, system:
 }
 
 
-/// evaluateCandidateCall evaluates one concrete call from one already auction-matched rule.  If
-/// there is no appliesWhen, the call has no additional hand constraint.
+/// evaluateCandidateCall determines whether a candidate call of an auction-matched rule qualifies
+/// given the bidder's hand.  Evaluate the rule's appliesWhen constraint, if present, and any
+/// additional competitive hand requirements.  Return the qualification result, telemetry, and
+/// structured evidence for explaining the call, whether it qualifies or fails.
 ///
 function evaluateCandidateCall (rule: BidRule, call: Call, context: RuleEvalContext,
                                 system: BiddingSystem): CandidateCallMatch {
@@ -922,7 +931,8 @@ function evaluateCandidateCall (rule: BidRule, call: Call, context: RuleEvalCont
       result = { ...result, success: result.success && checks.every((check) => check.passed),
         telemetryLines: [...result.telemetryLines, ...checks.map((check) =>
           `${check.passed ? 'PASS' : 'FAIL'}: basic stopper in opposing ${check.suit}.`)],
-        callEvidence: { ...result.callEvidence, requirements: [...(result.callEvidence?.requirements ?? []), ...checks] } };
+        callEvidence: {...result.callEvidence, 
+                       requirements: [...(result.callEvidence?.requirements ?? []), ...checks] } };
     }
   }
   telemetryLines.push(...result.telemetryLines);
@@ -946,14 +956,23 @@ function evaluateCandidateCall (rule: BidRule, call: Call, context: RuleEvalCont
 //// Cross-rule suppression -- Pass and scope boundaries
 ///
 
-/// A stage-specific Pass fallback must not compete with an already evaluated constructive call.
-/// This avoids duplicating the suit, support, and convention requirements in each Pass rule.
+/// maybeSuppressPassWithoutOtherAction suppresses fallback Pass candidates when another qualifying
+/// non-Pass call exists.  Fallback Pass calls exist to avoid duplicating the suit, support, and
+/// convention requirements in various Pass rules.  If passRuleId is supplied, consider only Pass
+/// candidates from that rule.  Otherwise, treat all qualifying Pass candidates as fallbacks and
+/// suppress them also when a scope boundary applies.  Modify and return the supplied rule
+/// diagnostics, preserving suppressed candidates and recording the reason for suppression in their
+/// evidence and telemetry.
+///
 function maybeSuppressPassWithoutOtherAction (ruleDiagnostics: RuleEvalResult[],
                                               passRuleId?: string): RuleEvalResult[] {
-  // Omit the ID only in reviewed contexts where every qualifying Pass is a fallback.
+  // Select the qualifying fallback Pass rules.  If no rule ID is supplied, the caller asserts that
+  // every qualifying Pass candidate is a fallback.  THIS IS CODED WEIRD, should just check for
+  // passRuleID and return it before looping.
   const passResults = ruleDiagnostics.filter((result) => result.ruleApplies &&
-    (passRuleId === undefined ? result.candidates.some((candidate) =>
-      candidate.call === 'Pass' && candidate.ruleApplies) : result.rule.id === passRuleId));
+    (passRuleId === undefined ? 
+      result.candidates.some((candidate) => candidate.call === 'Pass' && candidate.ruleApplies) : 
+      result.rule.id === passRuleId));
   if (passResults.length === 0) return ruleDiagnostics;
   const constructiveCallApplies = ruleDiagnostics.some((result) =>
     result.candidates.some((candidate) => candidate.ruleApplies && candidate.call !== 'Pass'));
