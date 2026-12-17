@@ -28,10 +28,12 @@ import { declaredCallsPublicMeaning } from './common-rule-helpers';
 
 /// Both Jacoby transfers give the same advice about signing off with a weak hand.
 const weakTransferSignoffGuidance = {
-  general: 'With 0-7 HCP over 15-17, or 0-6 over 16-18, transfer with a five-card or ' +
-    'longer major and then pass rather than automatically passing 1NT; the major-suit contract may play better.',
-  sandwichOneNt: 'With 0–6 HCP opposite 16–18, transfer with a five-card or ' +
-    'longer major and then pass rather than automatically passing 1NT; the major-suit contract may play better.',
+  general: 'With 0-7 HCP over a 15-17 1NT bid, or 0-6 over a 16-18 1NT bid, ' +
+    'transfer with a five-card or longer major and then pass rather than ' +
+    'automatically passing 1NT; the major-suit contract may play better.',
+  sandwichOneNt: 'With 0-6 HCP over partner\'s 16-18 1NT overcall, ' +
+    'transfer with a five-card or longer major and then pass rather than ' +
+    'automatically passing 1NT; the major-suit contract may play better.',
 };
 
 export const NaturalOneNtPartnerCallRules: BidRule[] = [
@@ -47,7 +49,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     callCategory: ['signoff'],
     appliesWhen: { hcp: { min: 0, max: 7 }, hcpRelativeToOneNtOpening: true },
     guidance: [{ general: 'If 1NT is 15-17: pass your 0-7 HCP; 16-18 1NT: pass your 0-6 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP, pass with 0-6 HCP.' },
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, pass with 0-6 HCP unless a suit response takes precedence.' },
                'Balanced shape is not required to Pass. With a weak five-card-or-longer major, ' +
                'a qualifying transfer or natural signoff takes precedence.'],
     meaning: 'Sign off in 1NT; partner is expected to leave the contract there ' +
@@ -68,7 +70,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     deriveCallPublicMeaning: declaredCallsPublicMeaning,
     appliesWhen: oneNtTwoNtInvitationApplies, // owns only local 2NT eligibility
     guidance: [{ general: 'If 1NT is 15-17: your hand 8-9 HCP; 16-18 1NT: your hand 7-8 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 7-8 HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, invite game with 7-8 HCP.' }],
     meaning: 'Invitational raise to 2NT.',
   },
   //
@@ -84,7 +86,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 10, max: 15 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
     guidance: [{ general: 'If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your hand 9-14 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 9-14 HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, bid 3NT with 9-14 HCP and a balanced hand.' }],
     meaning: 'Place the contract in game.',
   },
   //
@@ -100,7 +102,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 16, max: 17 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
     guidance: [{ general: 'If 1NT is 15-17: your hand 16-17 HCP; 16-18 1NT: your hand 15-16 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 15-16 HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, invite small slam with 15-16 HCP and a balanced hand.' }],
     meaning: 'Quantitative invitation to small slam.',
   },
   //
@@ -116,7 +118,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 18, max: 19 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
     guidance: [{ general: 'If 1NT is 15-17: your hand 18-19 HCP; 16-18 1NT: your hand 17-18 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 17-18 HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, bid small slam with 17-18 HCP and a balanced hand.' }],
     meaning: 'Place the contract in small slam.',
   },
   //
@@ -133,7 +135,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 20, max: 21 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
     guidance: [{ general: 'If 1NT is 15-17: your hand 20-21 HCP; 16-18 1NT: your hand 19-20 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 19-20 HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, invite grand slam with 19-20 HCP and a balanced hand.' }],
     meaning: 'Forces at least a small slam while inviting the 1NT bidder to bid grand slam ' +
              'with extra values.',
   },
@@ -150,7 +152,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 22 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
     guidance: [{ general: 'If 1NT is 15-17: your hand 22+ HCP; 16-18 1NT: your hand 21+ HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 21+ HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, bid grand slam with 21+ HCP and a balanced hand.' }],
     meaning: 'Place the contract in grand slam.',
   },
   //
@@ -168,7 +170,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 8 }, hcpRelativeToOneNtOpening: true,
                    suitLengths: [{ suit: 'major', exact: 4 } ] },
     guidance: [{ general: 'If 1NT is 15-17: your hand 8+ HCP; 16-18 1NT: your hand 7+ HCP for ordinary Stayman.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 7+ HCP in your hand for ordinary Stayman.' },
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, ordinary Stayman requires 7+ HCP.' },
                'Stayman is artificial and forcing without interference; the 1NT bidder ' +
                'must respond.',
                'Stayman asks the 1NT bidder for a four-card major.',
@@ -228,7 +230,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
                    suitLengths: [{ min: 5 }] },
     meaning: 'Natural weak signoff in a five-card or longer major.',
     guidance: [{ general: 'If 1NT is 15-17: your hand 0-7 HCP; 16-18 1NT: your hand 0-6 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 0-6 HCP in your hand.' },
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, sign off in a long major with 0-6 HCP.' },
                'With a weak hand and a five-card or longer major, prefer the major-suit ' +
                'signoff to automatically passing 1NT.'],
   },
@@ -246,7 +248,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     deriveCallPublicMeaning: declaredCallsPublicMeaning,
     appliesWhen: oneNtNaturalMinorInvitationApplies,
     guidance: [{ general: 'If 1NT is 15-17: your hand 8-9 HCP; 16-18 1NT: your hand 7-8 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 7-8 HCP in your hand.' },
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, invite game in notrump with 7-8 HCP and a good six-card or longer minor.' },
                'Good means six or more cards with at least two of A/K/Q.'],
     meaning: 'Invitational natural minor-suit bid asking whether the 1NT bidder has a ' +
              'fitting top honor.',
@@ -269,7 +271,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
                    suitLengths: [{ min: 6 }],
                    shape: { noFourCardOtherMajor: true } },
     guidance: [{ general: 'If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your hand 9-14 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 9-14 HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, bid game in a long major with 9-14 HCP.' }],
     meaning: 'Natural game signoff with a six-card or longer major.',
   },
   //
@@ -290,7 +292,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
                    // can't use noFourCardOtherMajor because 4D is not 4H which maps to four spades
                    suitLengths: [{ suit: 'H', min: 6 }, { suit: 'S', max: 3 }] },
     guidance: [{ general: 'If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your hand 9-14 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 9-14 HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, Texas transfer to hearts requires 9-14 HCP.' }],
     meaning: 'Texas transfer asks the 1NT bidder to bid 4H.',
   },
   //
@@ -311,7 +313,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
                    // can't use noFourCardOtherMajor because artificial 4H would check spades
                    suitLengths: [{ suit: 'S', min: 6 }, { suit: 'H', max: 3 }] },
     guidance: [{ general: 'If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your hand 9-14 HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 9-14 HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, Texas transfer to spades requires 9-14 HCP.' }],
     meaning: 'Texas transfer asks the 1NT bidder to bid 4S.',
   },
   //
@@ -330,7 +332,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 10 }, hcpRelativeToOneNtOpening: true,
                    suitLengths: [{ min: 5 }] },
     guidance: [{ general: 'If 1NT is 15-17: your hand 10+ HCP; 16-18 1NT: your hand 9+ HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 9+ HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, a game-forcing natural three-level major bid requires 9+ HCP.' }],
     meaning: 'Natural game-forcing major-suit response.',
   },
   //
@@ -352,7 +354,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
                    // important to leave open 4 card major, might be better than 6 card major
                    shape: { noFourCardOtherMajor: true } },
     guidance: [{ general: 'If 1NT is 15-17: your hand 16+ HCP; 16-18 1NT: your hand 15+ HCP.',
-                 sandwichOneNt: 'Opposite 16–18 HCP: 15+ HCP in your hand.' }],
+                 sandwichOneNt: 'Opposite a 16-18 HCP 1NT overcall, show slam interest in a long major with 15+ HCP.' }],
     meaning: 'Natural game-forcing major-suit bid with slam interest.',
   },
   //
