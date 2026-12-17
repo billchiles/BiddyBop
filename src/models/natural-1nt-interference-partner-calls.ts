@@ -92,7 +92,7 @@ export const NaturalOneNtInterferencePartnerCallRules: BidRule[] = [
     appliesWhen: (_call, context, system) =>
       naturalNotrumpAfterOneNtInterferenceApplies(context, system, 10, 15),
     priority: { rank: 60 },
-    guidance: ['If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your handm9-14 HCP.',
+    guidance: ['If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your hand 9-14 HCP.',
                'A basic stopper in the interference suit is required.'],
     meaning: 'Natural game bid with balanced shape and a stopper in the opponent\'s suit.',
   },

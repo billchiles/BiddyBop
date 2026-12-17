@@ -12,6 +12,17 @@ import type { HandFacts, Seat } from './cards';
 /// Bidding rules decide qualification and record the facts. These pure functions
 /// assemble the student-facing feedback, while React handles display and input.
 
+const EXPLANATION_HEADING_MARKER = '------------';
+
+/// Keep heading construction and recognition coordinated for feedback routing and scrolling.
+export function formatExplanationHeading (heading: string): string {
+  return `${EXPLANATION_HEADING_MARKER} ${heading} ${EXPLANATION_HEADING_MARKER}`;
+}
+
+export function isExplanationHeading (line: string): boolean {
+  return line.startsWith(`${EXPLANATION_HEADING_MARKER} `);
+}
+
 export interface BidExplanationRequest {
   title: string;
   call: Call;
@@ -41,7 +52,7 @@ export function getBidExplanationLines(request: BidExplanationRequest): string[]
   if (result !== null && (status.kind === 'supported' || reasons.length > 0)) {
     return buildEvaluatedExplanationLines(title, result, handFacts, auctionLength, status, reasons);
   }
-  if (previewLines.some((line) => line.startsWith('------------ '))) {
+  if (previewLines.some(isExplanationHeading)) {
     return [...previewLines, recordedUnjudged
       ? `${seatLabel} entered ${call}, as recorded for this practice auction.`
       : `${seatLabel} entered ${call}. The app did not judge whether this was the best call.`];
@@ -517,7 +528,8 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
       rule.id === 'responder-rebid-pass-second-suit-after-major-1nt'
       ? { ...rule, guidance: ['The opponent’s intervention released the original one-round force. ' +
         'This reviewed natural second suit promises four cards, even with forcing 1NT enabled.'] } : rule;
-    appendRuleExplanation(lines, sandwichOneNtGuidanceRule(result, guidanceRule), handFacts, auctionLength, !hasRuleId);
+    appendRuleExplanation(lines, guidanceRule, handFacts, auctionLength, !hasRuleId,
+      candidate?.callEvidence);
   }
 }
 
@@ -623,7 +635,8 @@ function appendMatchedCallEvidence(lines: string[], result: BidEvalResult, rule:
 /// Add the actual hand valuation only where it explains a light one-level opening.  The
 /// rule still qualifies on total points; this advice does not make Pass a modeled candidate.
 function appendRuleExplanation (lines: string[], rule: BidRule, handFacts?: HandFacts,
-                                auctionLength?: number, includeRuleId = true): void {
+                                auctionLength?: number, includeRuleId = true,
+                                callEvidence?: CallEvidence): void {
   const idSuffix = includeRuleId ? ` [${rule.id}]` : '';
   if (rule.meaning !== undefined && rule.meaning !== '') {
     lines.push(`  Meaning: ${rule.meaning}${idSuffix}`);
@@ -652,7 +665,10 @@ function appendRuleExplanation (lines: string[], rule: BidRule, handFacts?: Hand
     // Some rules have guidance but no separate Meaning; keep one identifiable rule reference.
     const guidanceId = rule.meaning === undefined || rule.meaning === '' ? idSuffix : '';
     for (const [index, guidanceLine] of rule.guidance.entries()) {
-      lines.push(`  ${guidanceLine}${index === 0 ? guidanceId : ''}`);
+      // Choose the authored variant from the evaluated partner 1NT promise, never from its wording.
+      const text = typeof guidanceLine === 'string' ? guidanceLine :
+        callEvidence?.sandwichPartnerOneNt === undefined ? guidanceLine.general : guidanceLine.sandwichOneNt;
+      lines.push(`  ${text}${index === 0 ? guidanceId : ''}`);
     }
     lines.push('');
   }
@@ -2532,8 +2548,7 @@ export function getMajorSupportFailureLines(result: BidEvalResult): string[] {
         points.actual === 13 && support?.actual !== undefined && support.actual >= 6 &&
         (fallback?.reason === 'new-suit-available' || fallback?.reason === 'shortness');
       if (!specialized13PointExplanation) {
-        lines.push(`${entered} under this treatment requires ${strengthRange(points).replace('total points',
-          'support points')}; your hand has ${points.actual} support points [${ruleId}].`);
+        lines.push(`${entered} under this treatment requires ${strengthRange(points, 'support')}; your hand has ${points.actual} support points [${ruleId}].`);
       }
     }
     if (support?.passed === false) {
@@ -3349,7 +3364,7 @@ export function getNaturalAdvanceFailureLines(result: BidEvalResult): string[] {
     }
     if (points?.kind === 'totalPoints' && !points.passed) {
       return [`${entered} under this raise treatment requires ` +
-        `${strengthRange(points).replace('total points', 'total points with shortage')}; ` +
+        `${strengthRange(points, 'shortage')}; ` +
         `you have ${points.actual} total points with shortage [${ruleId}].`];
     }
     if (length?.kind === 'suitLength' && !length.passed) {
@@ -3441,7 +3456,7 @@ function getSandwichSuitAdvanceFailureLines(result: BidEvalResult): string[] {
     if (support?.passed === false && fit !== undefined) return [`${call} requires at least ${support.min} ` +
       `trumps in partner's suit for this treatment. You have ${fit.ownLength}; partner promises at least ${fit.partnerMinimum}, ` +
       `guaranteeing only ${fit.combinedMinimum} rather than the ${fit.required}-card fit BiddyBop uses here ${id}.`];
-    if (points?.passed === false) return [`The selected ${call} raise uses ${strengthRange(points).replace('total points', 'total points with shortage')}; ` +
+    if (points?.passed === false) return [`The selected ${call} raise uses ${strengthRange(points, 'shortage')}; ` +
       `you have ${points.actual} total points with shortage ${id}.`];
     const hcp = minorRequirement(candidate, 'hcp');
     const length = minorRequirement(candidate, 'suitLength');
@@ -4684,29 +4699,14 @@ function getSandwichTakeoutAdvanceFailureLines(result: BidEvalResult, entered: C
 
 
 
-/// Titles of shared natural 1NT rules may contain the default 15–17 response range.
-/// Use the evaluated HCP requirement, not the opening agreement or the default title's numbers.
+/// Shared natural 1NT candidate titles use the evaluated HCP requirement.  The title itself
+/// is independent of the strength range; omit a wholly unrestricted HCP requirement.
 function candidateTitle (candidate: CandidateCallMatch): string {
   const title = candidate.rule.title;
   if (candidate.rule.auctionContext?.partnerNaturalOneNt !== true) return title;
   const hcp = minorRequirement(candidate, 'hcp');
-  if (hcp?.min === undefined) return title;
-  const range = hcp.max === undefined ? `${hcp.min}+` : `${hcp.min}-${hcp.max}`;
-  return title.replace(/with \d+(?:-\d+|\+)/, `with ${range}`);
-}
-
-/// In the sandwich context only, show the applicable range rather than the two generic ranges.
-function sandwichOneNtGuidanceRule (result: BidEvalResult, rule: BidRule): BidRule {
-  const sandwich = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
-    ?.candidates.some((item) => item.callEvidence?.sandwichPartnerOneNt !== undefined) === true;
-  if (!sandwich || rule.guidance === undefined) return rule;
-  return { ...rule, guidance: rule.guidance.map((line) => {
-    if (line.startsWith('15-17: ') && line.includes('; 16-18: ')) {
-      return `Opposite 16–18 HCP: ${line.split('; 16-18: ')[1]}`;
-    }
-    return line.replace('With 0-7 HCP over 15-17, or 0-6 over 16-18,',
-      'With 0–6 HCP opposite 16–18,');
-  }) };
+  if (hcp === undefined || (hcp.max === undefined && (hcp.min === undefined || hcp.min === 0))) return title;
+  return `${title} (${hcpRangeText(hcp)})`;
 }
 
 /// The same 1NT treatments explain opening responses and advances after a natural 1NT
@@ -5239,7 +5239,7 @@ export function getJumpAdvanceFailureLines(result: BidEvalResult): string[] {
       const points = minorRequirement(candidate, 'totalPoints');
       if (points !== undefined && !points.passed) {
         return [`${entered} under this treatment requires ` +
-          `${strengthRange(points).replace('total points', 'total points with shortage')}; ` +
+          `${strengthRange(points, 'shortage')}; ` +
           `you have ${points.actual} total points with shortage ${id}.`];
       }
       const hcp = minorRequirement(candidate, 'hcp');
@@ -5512,7 +5512,7 @@ export function getCompetitiveRaiseAdvanceFailureLines(result: BidEvalResult): s
     }
     if (strength?.kind === 'totalPoints') {
       const kind = ruleId.includes('takeout-double') ? 'length-adjusted' : 'support';
-      return [`${entered} requires ${strengthRange(strength).replace('total points', kind + ' points')}; ` +
+      return [`${entered} requires ${strengthRange(strength, kind)}; ` +
         `you have ${strength.actual} ${kind} points [${ruleId}].`];
     }
     if (length?.kind === 'suitLength') {
@@ -5665,8 +5665,7 @@ export function getCompetitiveNaturalAdvanceFailureLines(result: BidEvalResult):
     }
     if (strength?.kind === 'totalPoints') {
       const valuation = ruleId.includes('takeout-double') ? 'length-adjusted' : 'support';
-      return [`${entered} requires ${strengthRange(strength).replace('total points',
-        valuation + ' points')}; you have ${strength.actual} ${valuation} points [${ruleId}].`];
+      return [`${entered} requires ${strengthRange(strength, valuation)}; you have ${strength.actual} ${valuation} points [${ruleId}].`];
     }
     if (length?.kind === 'suitLength') {
       return [`${entered} requires at least ${length.min} ${suitPlural(entered)}; ` +
@@ -5862,8 +5861,7 @@ export function getNegativeDoubleAdvanceFailureLines(result: BidEvalResult): str
     }
     const points = minorRequirement(candidate, 'totalPoints');
     if (points !== undefined && !points.passed) {
-      return [`${entered} requires ${strengthRange(points).replace('total points',
-        'support points')}; you have ${points.actual} support points ${id}.`];
+      return [`${entered} requires ${strengthRange(points, 'support')}; you have ${points.actual} support points ${id}.`];
     }
     const length = minorRequirement(candidate, 'suitLength');
     if (length !== undefined && !length.passed) {
@@ -10357,10 +10355,12 @@ function strengthValue(check: Extract<Requirement, { kind: 'hcp' | 'totalPoints'
 }
 
 function strengthRange(check: Extract<Requirement, { kind: 'hcp' | 'totalPoints' }>,
-                       valuation: 'length' | 'shortage' | null = null): string {
+                       valuation: 'length' | 'shortage' | 'support' | 'length-adjusted' | null = null): string {
   const units = check.kind === 'hcp' ? 'HCP' :
     valuation === 'length' ? 'total points with length' :
-    valuation === 'shortage' ? 'total points with shortage' : 'total points';
+    valuation === 'shortage' ? 'total points with shortage' :
+    valuation === 'support' ? 'support points' :
+    valuation === 'length-adjusted' ? 'length-adjusted points' : 'total points';
   if (check.min !== undefined && check.max !== undefined) {
     return `${check.min}–${check.max} ${units}`;
   }

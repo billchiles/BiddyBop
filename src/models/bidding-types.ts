@@ -166,6 +166,10 @@ export type CallEvidenceBuilder = (
   system: BiddingSystem,
 ) => CallEvidence | undefined;
 
+/// Most guidance is common prose.  A shared natural 1NT treatment may instead supply
+/// different text for an opening and a natural sandwich overcall at the same line position.
+export type RuleGuidanceLine = string | { general: string; sandwichOneNt: string };
+
 export interface BidRule {
   id: string;
   kind: RuleKind;
@@ -193,7 +197,7 @@ export interface BidRule {
   appliesWhen?: HandConstraint | AppliesWhenFunction;
   callEvidenceBuilder?: CallEvidenceBuilder;
   meaning?: string; // what bidder is conveying to partner
-  guidance?: string[]; // bid explanation info as well as how to refine and choose a bid
+  guidance?: RuleGuidanceLine[]; // bid explanation info as well as how to refine and choose a bid
   // scopeBoundaryWhen qualifies a no-candidate stopping point without inventing a bid.
   // Omitted means the boundary applies whenever its auction context matches.
   scopeBoundaryWhen?: ScopeBoundaryWhenFunction;

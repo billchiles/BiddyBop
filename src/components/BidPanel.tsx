@@ -9,7 +9,7 @@ import type { RuleTestDeal, RuleTestDealBucketId } from '../models/test-deals-re
 import { type BidStage, type BiddingSystem, type Call } from '../models/bidding-types';
 import { DealCompass } from './DealCompass';
 import { getBidExplanationLines, getRecordedCallExplanationLines, getRuleExplanationLines,
-         getOutstandingForceGuidance } from '../models/explanations';
+         getOutstandingForceGuidance, formatExplanationHeading, isExplanationHeading } from '../models/explanations';
 
 ///
 //// main entry BidPanel()
@@ -103,8 +103,7 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
     ...(reportNotice === null ? [] : ['', reportNotice.text])];
   // Scroll to the last reviewed call, not a preview of the next seat's turn.
   // Before the first call, keep the New Deal heading at the top.
-  const reviewedHeadingIndex = explanationLines.findLastIndex((line) => 
-                                                                line.startsWith('------------ '));
+  const reviewedHeadingIndex = explanationLines.findLastIndex(isExplanationHeading);
   // Start a fresh auction and explanation when the board, agreements, or loaded practice deal changes.
   useEffect(() => {
     setBidText('');
@@ -176,7 +175,7 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
     const stage = status.kind === 'supported' || status.kind === 'scopeBoundary' ||
       status.kind === 'noApplicableRule' ? status.stage : null;
     const handFacts = getHandFacts(board.deal[seat]);
-    const title = `------------ ${getSeatLabel(seat)} ${call} — ${getStageLabel(stage)} ------------`;
+    const title = formatExplanationHeading(`${getSeatLabel(seat)} ${call} — ${getStageLabel(stage)}`);
     // The next-seat preview already occupies this position in the visible transcript.
     // Commit its exact lines before recording the call, so they never jump between seats.
     const explanation = getBidExplanationLines({
@@ -563,7 +562,7 @@ function getNextTurnGuidance (seat: Seat, status: BiddingTurnStatus, practiceCom
         : `continue to ${getSeatLabel(practiceStep.followingSeat)}'s ` +
           (practiceStep.followingStage === null ? 'next call' :
             getStageLabel(practiceStep.followingStage));
-      lines.push('', `------------ ${getSeatLabel(seat)} to call — practice continuation ------------`,
+      lines.push('', formatExplanationHeading(`${getSeatLabel(seat)} to call — practice continuation`),
         `The recorded ${practiceStep.recordedCall} keeps this exercise on its intended ` +
         'auction path. The app does not evaluate alternative choices at this turn.',
         `Enter ${practiceStep.recordedCall} to ${next}. If you enter a different legal ` +
@@ -584,8 +583,7 @@ function getNextTurnGuidance (seat: Seat, status: BiddingTurnStatus, practiceCom
       case 'scopeBoundary':
         // Explain why this particular bidding decision requires more judgment than the app can
         // reliably provide.
-        lines.push('', `------------ ${getSeatLabel(seat)} to call — ` +
-          `${getStageLabel(status.stage)} ------------`,
+        lines.push('', formatExplanationHeading(`${getSeatLabel(seat)} to call — ${getStageLabel(status.stage)}`),
           `The app cannot reliably evaluate ${getSeatLabel(seat)}'s decision in ` +
           'this auction. The following explanation describes why:');
         lines.push(...getRuleExplanationLines(status.rule));
@@ -594,8 +592,7 @@ function getNextTurnGuidance (seat: Seat, status: BiddingTurnStatus, practiceCom
       case 'noApplicableRule':
         // Distinguish having no qualifying bid for this hand from having no bidding treatments for
         // this auction context.
-        lines.push('', `------------ ${getSeatLabel(seat)} to call — ` +
-          `${getStageLabel(status.stage)} ------------`,
+        lines.push('', formatExplanationHeading(`${getSeatLabel(seat)} to call — ${getStageLabel(status.stage)}`),
           status.hasAuctionTreatment
             ? 'The app has no bidding rule that identifies an appropriate call for your hand. ' +
               'This is a limitation of the bidding guidance, not an indication that you should Pass.'
@@ -606,7 +603,7 @@ function getNextTurnGuidance (seat: Seat, status: BiddingTurnStatus, practiceCom
       case 'noModeledStage':
         // bidding turn is outside app's supported stages, but later turns may still have
         // applicable bidding rules.
-        lines.push('', `------------ ${getSeatLabel(seat)} to call — no bidding guidance for this turn ------------`,
+        lines.push('', formatExplanationHeading(`${getSeatLabel(seat)} to call — no bidding guidance for this turn`),
           `The app does not evaluate ${getSeatLabel(seat)}'s call at this point. ` +
           'Later turns may have bidding guidance.');
         break;
