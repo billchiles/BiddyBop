@@ -54,7 +54,8 @@ function generateProjectStats (): void {
   const meaningIds = new Set(allRules.filter((rule) => rule.meaning !== undefined &&
     rule.meaning.trim() !== '').map((rule) => rule.id));
   const guidanceIds = new Set(allRules.filter((rule) => rule.guidance?.some((line) =>
-    line.trim() !== '') === true).map((rule) => rule.id));
+    typeof line === 'string' ? line.trim() !== '' :
+      line.general.trim() !== '' || line.sandwichOneNt.trim() !== '') === true).map((rule) => rule.id));
   const allIds = new Set(allRules.map((rule) => rule.id));
   const both = [...meaningIds].filter((id) => guidanceIds.has(id)).length;
 

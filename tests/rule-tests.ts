@@ -2112,10 +2112,67 @@ function runSandwichNaturalOneNtAdvanceTests (): number {
       check(test.yes.every((call) => calls.includes(call)) && test.no.every((call) => !calls.includes(call)),
         `${range} ${test.name}: expected ${test.yes.join(', ')}; forbidden ${test.no.join(', ')}; actual ${calls.join(', ')}`);
       check(candidates.every((item) => item.callEvidence?.sandwichPartnerOneNt?.minHcp === 16), `${test.name}: fixed partner range evidence`);
+      // Verify that rendered guidance selects the overcall variant and retains common lines,
+      // regardless of the opening 1NT agreement.
+      const board = makeBoard(test.east);
+      for (const call of test.yes) {
+        const entered = evaluateUserCall(call, board, quiet, agreements);
+        for (const rule of entered.userCallMatchingRules) {
+          const lines = getMatchedCallExplanationLines(entered, rule, getHandFacts(board.deal.E), quiet.length);
+          for (const line of rule.guidance ?? []) {
+            if (typeof line === 'string') {
+              check(lines.some((text) => text.includes(line)), `${test.name}: common guidance`);
+            } else {
+              check(lines.some((text) => text.includes(line.sandwichOneNt)) &&
+                !lines.some((text) => text.includes(line.general)), `${test.name}: overcall guidance variant`);
+            }
+          }
+        }
+      }
       if (test.boundary === true) check(result.applicableRules.some((rule) =>
         rule.id === 'respond-to-1nt-boundary-game-going-long-minor'), `${test.name}: judgment boundary`);
       check(JSON.stringify(result) === JSON.stringify(evaluateCurrentContextRules(makeBoard(test.east, true), quiet, agreements)),
         `${test.name}: private earlier-hand invariance`);
+    }
+    // Both opening agreements qualify this eight-HCP balanced hand.  Check the evaluated
+    // strength in the supported-call title and the authored guidance in both contexts.
+    const advanceBoard = makeBoard(balanced8);
+    const responseBoard: Board = { ...advanceBoard, deal: { ...advanceBoard.deal,
+      E: advanceBoard.deal.S, S: advanceBoard.deal.E } };
+    for (const scenario of [
+      { board: advanceBoard, auction: quiet, seat: 'E' as const, sandwich: true, hcp: '7–8 HCP' },
+      { board: responseBoard, auction: ['1NT', 'Pass'] as Call[], seat: 'S' as const,
+        sandwich: false, hcp: range === '15-17' ? '8–9 HCP' : '7–8 HCP' },
+    ]) {
+      const result = evaluateUserCall('2NT', scenario.board, scenario.auction, system);
+      const rule = result.userCallMatchingRules.find((item) =>
+        item.id === 'respond-to-1nt-w/-2nt-8-9-invitational');
+      if (rule === undefined) {
+        check(false, 'shared invitation for explanation checks');
+        continue;
+      }
+      const handFacts = getHandFacts(scenario.board.deal[scenario.seat]);
+      const lines = getBidExplanationLines({ title: 'Review', call: '2NT', result,
+        status: getBiddingTurnStatus(scenario.board, scenario.auction, system), handFacts,
+        auctionLength: scenario.auction.length, previewLines: [], seatLabel: scenario.seat,
+        recordedUnjudged: false });
+      const variant = rule.guidance?.find((line) => typeof line !== 'string');
+      check(variant !== undefined && typeof variant !== 'string' &&
+        lines.some((text) => text.includes(scenario.sandwich ? variant.sandwichOneNt : variant.general)) &&
+        !lines.some((text) => text.includes(scenario.sandwich ? variant.general : variant.sandwichOneNt)),
+        'shared invitation displays appropriate guidance variant');
+      check(lines.some((line) => line.startsWith('- 2NT: ') && line.includes(`(${scenario.hcp})`)),
+        'shared invitation title uses evaluated strength');
+      // Arbitrary editorial wording must not change which guidance variant is selected.
+      const edited = { ...rule, guidance: [{ general: 'General example text.',
+        sandwichOneNt: 'Sandwich example text.' }, 'Common example text.'] };
+      const editedLines = getMatchedCallExplanationLines(result, edited, handFacts, scenario.auction.length);
+      check(editedLines.some((line) => line.includes(scenario.sandwich ?
+          'Sandwich example text.' : 'General example text.')) &&
+        !editedLines.some((line) => line.includes(scenario.sandwich ?
+          'General example text.' : 'Sandwich example text.')) &&
+        editedLines.some((line) => line.includes('Common example text.')),
+        'guidance selection independent of authored wording');
     }
     for (const action of ['2H', 'Double'] as Call[]) {
       const auction = [...quiet.slice(0, 4), action];

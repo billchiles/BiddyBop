@@ -194,6 +194,7 @@ only when the property itself must always exist but its value may be `undefined`
 ## User-Facing Text and Documentation
 
 - Write explanations and user documentation for the person using the program rather than the implementer.
+- Do not parse or match instructional prose in rule titles, meanings, or guidance to determine program behavior. Use structured rule metadata, evaluation evidence, or explicit context.
 - Prefer meaningful domain terminology to internal rule identifiers, state names, or algorithm descriptions in the main interface. Keep diagnostics available separately when they help investigate errors.
 - Distinguish what an application cannot determine from what it has determined to be incorrect.
 - Keep user messages concise, but do not omit important qualifications or outcomes.
