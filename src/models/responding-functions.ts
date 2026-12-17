@@ -1294,7 +1294,7 @@ export function refineResponderPreemptiveMajorGameRaise (calls: Call[], context:
 /// enforcing four-card D support or five-card C support in addition to major support.
 ///
 /// Keep minimum trump lengths and economical level coordinated with
-/// responderPassAfterJumpOvercallApplies.
+/// responderPassAfterJumpOvercallApplies().
 export function refineResponderRaiseAfterJumpOvercall (calls: Call[], context: RuleEvalContext,
                                                        level: number): CallRefinementResult {
   const auction = getJumpOvercallForResponder(context);

@@ -286,8 +286,8 @@ export function BidPanel ({ board, biddingSystem, onTelemetry, telemetryLines, t
             <button className="bidButton" type="button"
               onClick={() => helpDialogRef.current?.showModal()}>Help</button>
             <button className="bidButton" type="button"
-              title="Copy deal and explanations; Command-click to include telemetry"
-              onClick={(event) => reportState(event.metaKey)}>Report</button>
+              title="Copy deal and explanations; shift-click to include app telemetry."
+              onClick={(event) => reportState(event.shiftKey)}>Report</button>
           </form>
           <dialog ref={helpDialogRef} className="helpDialog" aria-labelledby="helpDialogTitle"
             onClose={() => {

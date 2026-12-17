@@ -952,12 +952,19 @@ export function maybeSuppressFallbackPasses (ruleDiagnostics: RuleEvalResult[]):
   return ruleDiagnostics;
 }
 
-/// maybeSuppressMinimumTakeoutAdvance prefers a qualifying sandwich single-jump invitation to
-/// the compulsory minimum suit advance.  Use evaluated candidates rather than duplicating the
-/// invitation's strength and fit requirements.  Modify and return the supplied diagnostics;
-/// both rules' auction restrictions already limit this relationship to the reviewed auctions.
+/// maybeSuppressMinimumTakeoutAdvance suppresses the minimum suit advance (coming from a rule that
+/// advances overcaller if if advancer has zero points) when the invitational jump advance
+/// qualifies.  Both rules have constraints that allow them both to qualify because the rules don't
+/// duplicate the ("opposite" of) constraints from the invitational rule in the minimum rule to have
+/// only one rule qualify.  It seemed better to not duplicate and entangle those there but to use
+/// the suppressors model to rectify between the two.
+///
+/// The rules' auctionContext declarations restrict their applicability, so this function need not
+/// examine the auction itself.  Modify and return the supplied rule diagnostics.
+///
 function maybeSuppressMinimumTakeoutAdvance (ruleDiagnostics: RuleEvalResult[]): RuleEvalResult[] {
-  const invitation = ruleDiagnostics.find(({ rule }) => rule.id === 'advance-sandwich-takeout-invitational-jump');
+  const invitation = ruleDiagnostics.find(
+    ({ rule }) => rule.id === 'advance-sandwich-takeout-invitational-jump');
   if (invitation?.candidates.some((candidate) => candidate.ruleApplies) !== true) return ruleDiagnostics;
   const minimum = ruleDiagnostics.find(({ rule }) => rule.id === 'advance-sandwich-takeout-minimum-suit');
   if (minimum === undefined || !minimum.ruleApplies) return ruleDiagnostics;
@@ -973,8 +980,9 @@ function maybeSuppressMinimumTakeoutAdvance (ruleDiagnostics: RuleEvalResult[]):
   return ruleDiagnostics;
 }
 
-/// A scope boundary is explanatory fallback, not a competing bid rule.  If any concrete modeled
-/// call applies to the hand, suppress the boundary so normal bidding guidance wins.
+/// maybeSuppressScopeBoundaryWhenBidApplies suppresses scope boundaries if actual bids qualify.  If
+/// any concrete modeled call applies to the hand, suppress the boundary so normal bidding guidance
+/// wins.
 function maybeSuppressScopeBoundaryWhenBidApplies (ruleDiagnostics: RuleEvalResult[]): RuleEvalResult[] {
   const concreteRuleApplies = ruleDiagnostics.some((result) =>
     result.rule.kind !== 'scopeBoundary' && result.ruleApplies &&
@@ -1060,14 +1068,15 @@ function maybeSuppressTransfersForStayman (ruleDiagnostics: RuleEvalResult[]):
     return ruleDiagnostics;
   }
   const staymanCandidate = staymanResult.candidates.find((candidate) => candidate.ruleApplies)!;
-
+  // We have stayman
   for (const result of ruleDiagnostics) {
-    const isJacobyTransfer =
-      result.rule.agreement?.setting === 'jacobyTransfers' && result.rule.agreement.value &&
-      result.rule.callCategory?.includes('conventional');
+    const isJacobyTransfer = result.rule.agreement?.setting === 'jacobyTransfers' && 
+                             result.rule.agreement.value &&
+                             result.rule.callCategory?.includes('conventional');
     if (! result.ruleApplies || ! isJacobyTransfer) {
       continue;
     }
+    // Found jacoby transfer rule result, so suppress it
     const suppressionLine =
       `SUPPRESSED: ${staymanCandidate.call} Stayman is preferred with 5-4 majors, ` +
       'so do not use the Jacoby transfer.';
@@ -1087,25 +1096,25 @@ function maybeSuppressTransfersForStayman (ruleDiagnostics: RuleEvalResult[]):
 /// 5+ cards in each major and the bidding sequence gives one transfer a preferred meaning for this
 /// strength.
 ///
-/// This transfer ordering is separate from ordinary natural-suit ordering.  When only natural suit
+/// This transfer ordering is distinct from ordinary natural-suit ordering.  When only natural suit
 /// bids are available by partnership agreement, bidding guidelines commonly use up-the-line choices
 /// with four-card suits and down-the-line preferences with five-card suits.  With transfers,
 /// however, the first artificial bid can instead be chosen to preserve a particular rebid level and
 /// thereby communicate strength.
 ///
-/// After 1NT, 8-9 HCP (7-8 with 16-18) starts with the heart transfer so the replying hand
-/// can bid 2S invitationally; 10+ (9+ with 16-18) starts with the spade transfer
-/// so a later 3H is game forcing.  After 2NT, 4+ HCP is already
-/// game going, so start with the heart transfer and preserve 3S to show the second major.
+/// After 1NT, 8-9 HCP (7-8 HCP with 16-18 1NT) starts with the heart transfer so the replying hand
+/// can bid 2S invitationally; 10+ (9+ with 16-18) starts with the spade transfer so a later 3H is
+/// game forcing.  After 2NT, 4+ HCP is already game going, so start with the heart transfer and
+/// preserve 3S to show the second major.
 ///
 /// Weak 5-5 hands are intentionally left unresolved.  Modern transfer methods commonly use a
 /// five-card-major response even with fewer than eight points because the major may play better
-/// than leaving the contract in 1NT.  Some bidding
-/// methods instead use garbage/crawling Stayman with suitable weak two-major shapes.  For now,
-/// don't compare the two major-suit qualities, and both weak transfer choices remain available.
+/// than leaving the contract in 1NT.  Some bidding methods instead use garbage/crawling Stayman
+/// with suitable weak two-major shapes.  For now, don't compare the two major-suit qualities, and
+/// both weak transfer choices remain available.
 ///
 function maybeSuppressOneFiveOrMoreMajorTransfer (ruleDiagnostics: RuleEvalResult[],
-                                                context: RuleEvalContext, system: BiddingSystem):
+                                                  context: RuleEvalContext, system: BiddingSystem) :
     RuleEvalResult[] {
   if (context.handFacts.lengths.H < 5 || context.handFacts.lengths.S < 5) {
     return ruleDiagnostics;
@@ -1126,7 +1135,7 @@ function maybeSuppressOneFiveOrMoreMajorTransfer (ruleDiagnostics: RuleEvalResul
   if (preferredTransfer === null) {
     return ruleDiagnostics;
   }
-  // and one is a preferred suit by bidding instructional materials
+  // we have a preferred transfer and one is a preferred suit by bidding instructional materials
   const jacobyResults = ruleDiagnostics.filter((result) =>
     result.ruleApplies && result.rule.agreement?.setting === 'jacobyTransfers' &&
     result.rule.agreement.value && result.rule.callCategory?.includes('conventional'));

@@ -105,9 +105,10 @@ export type BiddingAgreement =
   | { setting: 'texasTransfers'; value: boolean; note?: string }
   | { setting: 'dont'; value: boolean; note?: string };
 
-/// The shared natural 1NT response thresholds follow the opening agreement except after
-/// a reviewed natural sandwich 1NT overcall, whose promise is fixed at 16–18 HCP.
-/// Call only from the corresponding natural-NT treatment; do not count the opening upgrade.
+/// oneNtResponseHcpShift returns a 1 if we're sandwich advancing a 1NT overcall or the bidding
+/// system uses a 16-18 1NT opening.  Call only from the corresponding natural NT treatments.  Do
+/// not include the opening hand's optional upgrade in the adjustment.
+///
 export function oneNtResponseHcpShift (system: BiddingSystem, context: AuctionEvalContext): number {
   return context.stage === 'sandwichAdvancing' || system.oneNtOpening === '16-18' ? 1 : 0;
 }

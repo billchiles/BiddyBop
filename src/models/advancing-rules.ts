@@ -1234,7 +1234,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
-    // Keep the strength minimum coordinated with takeoutResponderRaisePassApplies.
+    // Keep the strength minimum coordinated with takeoutResponderRaisePassApplies().
     id: 'advance-takeout-double-after-responder-raise-strong-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit with a strong hand after responder raises',
@@ -1464,7 +1464,7 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
-    // Keep the strength minimum coordinated with takeoutResponderNaturalActionPassApplies.
+    // Keep the strength minimum coordinated with takeoutResponderNaturalActionPassApplies().
     id: 'advance-takeout-double-after-responder-natural-action-strong-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit with a strong hand after responder acts',

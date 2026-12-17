@@ -1859,9 +1859,11 @@ export function openerNegativeDoubleNtApplies (
 /// openerNegativeDoubleCompetitionPassApplies keeps Pass as a real minimum action only after
 /// advancer intervenes and no selected fit, six-card repeat, or natural NT description survives.
 /// Responder still has another turn; this is not a conversion of the negative Double to penalty.
-/// The selected-call helpers are shared with opener-rebid-implied-suit-after-negative-double-competition-minimum,
-/// opener-rebid-repeat-opening-suit-after-negative-double and opener-rebid-natural-nt-after-negative-double.
-/// Keep the minimum support-point range coordinated; Pass checks selected calls, not full rule qualification.
+/// The selected-call helpers are shared with
+/// opener-rebid-implied-suit-after-negative-double-competition-minimum,
+/// opener-rebid-repeat-opening-suit-after-negative-double, and
+/// opener-rebid-natural-nt-after-negative-double rules.  Keep the minimum support-point range
+/// coordinated; Pass checks selected calls, not full rule qualification.
 export function openerNegativeDoubleCompetitionPassApplies (
     _call: Call, context: RuleEvalContext, _system: BiddingSystem): AppliesWhenResult {
   const info = getOpenerNegativeDoubleInfo(context);
@@ -2315,10 +2317,10 @@ export function openerForcingResponseCompetitionScopeBoundaryApplies (
 }
 
 /// hasClearForcingResponseCompetitionContinuation mirrors only the concrete minimum continuations
-/// declared for this family.  It is intentionally narrower than general bridge judgment: support,
-/// a six-card opening suit, an unchanged economical second suit, or a natural balanced NT rebid.
+/// declared for this family.  It is intentionally narrower than general bridge judgment: support, a
+/// six-card opening suit, an unchanged economical second suit, or a natural balanced NT rebid.
 /// Keep the support, repeat, second-suit and NT checks coordinated with
-/// opener-rebid-{support,repeat,second-suit,nt}-after-forcing-response-advancer-competition.
+/// opener-rebid-{support,repeat,second-suit,nt}-after-forcing-response-advancer-competition rules.
 /// This checks clear descriptions for minimum opener rather than each rule's full strength range.
 function hasClearForcingResponseCompetitionContinuation (
     context: RuleEvalContext,
