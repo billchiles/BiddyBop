@@ -23,7 +23,7 @@ export const NaturalOneNtInterferencePartnerCallRules: BidRule[] = [
     callCategory: ['signoff'],
     appliesWhen: { hcp: { min: 0, max: 7 }, hcpRelativeToOneNtOpening: true },
     priority: { rank: 10 },
-    guidance: ['15-17: 0-7 HCP; 16-18: 0-6 HCP.',
+    guidance: ['If 1NT is 15-17 HCP: pass your 0-7 HCP; 16-18 1NT: pass 0-6 HCP.',
                'Natural interference turns off the ordinary Stayman and transfer treatments.'],
     meaning: 'No constructive action after the opponent competes over partner\'s 1NT.',
   },
@@ -40,7 +40,7 @@ export const NaturalOneNtInterferencePartnerCallRules: BidRule[] = [
     appliesWhen: (call, context, system) =>
       naturalSuitAfterOneNtInterferenceApplies(call, context, system, 8),
     priority: { rank: 70 },
-    guidance: ['15-17: normally 8+ HCP; 16-18: normally 7+ HCP.',
+    guidance: ['If 1NT is 15-17 HCP: you normally need 8+ HCP; 16-18 1NT: normally 7+ HCP.',
                'The suit must contain five or more cards with at least two of A/K/Q.',
                'This is a natural, nonforcing competitive action.'],
     meaning: 'Natural competitive suit bid after the opponent interferes over partner\'s 1NT.',
@@ -58,7 +58,7 @@ export const NaturalOneNtInterferencePartnerCallRules: BidRule[] = [
     appliesWhen: (call, context, system) =>
       naturalSuitAfterOneNtInterferenceApplies(call, context, system, 10),
     priority: { rank: 70 },
-    guidance: ['15-17: normally 10+ HCP; 16-18: normally 9+ HCP.',
+    guidance: ['If 1NT is 15-17: your hand normally 10+ HCP; 16-18 1NT: normally 9+ HCP.',
                'The suit must contain five or more cards with at least two of A/K/Q.',
                'This treatment is deliberately natural rather than an artificial relay or ' +
                'transfer method.'],
@@ -76,7 +76,7 @@ export const NaturalOneNtInterferencePartnerCallRules: BidRule[] = [
     appliesWhen: (_call, context, system) =>
       naturalNotrumpAfterOneNtInterferenceApplies(context, system, 8, 9),
     priority: { rank: 60 },
-    guidance: ['15-17: 8-9 HCP; 16-18: 7-8 HCP.',
+    guidance: ['If 1NT is 15-17: your hand 8-9 HCP; 16-18 1NT: your hand 7-8 HCP.',
                'A basic stopper in the interference suit is required.'],
     meaning: 'Natural invitation with balanced shape and a stopper in the opponent\'s suit.',
   },
@@ -92,7 +92,7 @@ export const NaturalOneNtInterferencePartnerCallRules: BidRule[] = [
     appliesWhen: (_call, context, system) =>
       naturalNotrumpAfterOneNtInterferenceApplies(context, system, 10, 15),
     priority: { rank: 60 },
-    guidance: ['15-17: 10-15 HCP; 16-18: 9-14 HCP.',
+    guidance: ['If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your handm9-14 HCP.',
                'A basic stopper in the interference suit is required.'],
     meaning: 'Natural game bid with balanced shape and a stopper in the opponent\'s suit.',
   },
@@ -107,7 +107,7 @@ export const NaturalOneNtInterferencePartnerCallRules: BidRule[] = [
     deriveCallPublicMeaning: declaredCallsPublicMeaning,
     appliesWhen: negativeDoubleAfterOneNtInterferenceApplies,
     priority: { rank: 40 },
-    guidance: ['15-17: normally 8+ HCP; 16-18: normally 7+ HCP.',
+    guidance: ['If 1NT is 15-17: your hand normally 8+ HCP; 16-18 1NT: normally 7+ HCP.',
                'This is a takeout Double, not a penalty Double.',
                'With minor-suit interference, show both available majors when both are unbid.',
                'With major-suit interference, show the available unbid major or, when no major ' +

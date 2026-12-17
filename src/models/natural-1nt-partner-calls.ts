@@ -38,7 +38,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     calls: ['Pass'],
     callCategory: ['signoff'],
     appliesWhen: { hcp: { min: 0, max: 7 }, hcpRelativeToOneNtOpening: true },
-    guidance: ['15-17: 0-7 HCP; 16-18: 0-6 HCP.',
+    guidance: ['If 1NT is 15-17: pass your 0-7 HCP; 16-18 1NT: pass your 0-6 HCP.',
                'Balanced shape is not required to Pass. With a weak five-card-or-longer major, ' +
                'a qualifying transfer or natural signoff takes precedence.'],
     meaning: 'Sign off in 1NT; partner is expected to leave the contract there ' +
@@ -58,7 +58,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     callCategory: ['natural', 'invitational'],
     deriveCallPublicMeaning: declaredCallsPublicMeaning,
     appliesWhen: oneNtTwoNtInvitationApplies, // owns only local 2NT eligibility
-    guidance: ['15-17: 8-9 HCP; 16-18: 7-8 HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 8-9 HCP; 16-18 1NT: your hand 7-8 HCP.'],
     meaning: 'Invitational raise to 2NT.',
   },
   //
@@ -73,7 +73,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     callCategory: ['natural', 'signoff'],
     appliesWhen: { hcp: { min: 10, max: 15 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
-    guidance: ['15-17: 10-15 HCP; 16-18: 9-14 HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your hand 9-14 HCP.'],
     meaning: 'Place the contract in game.',
   },
   //
@@ -88,7 +88,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     callCategory: ['natural', 'invitational'],
     appliesWhen: { hcp: { min: 16, max: 17 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
-    guidance: ['15-17: 16-17 HCP; 16-18: 15-16 HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 16-17 HCP; 16-18 1NT: your hand 15-16 HCP.'],
     meaning: 'Quantitative invitation to small slam.',
   },
   //
@@ -103,7 +103,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     callCategory: ['natural', 'signoff'],
     appliesWhen: { hcp: { min: 18, max: 19 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
-    guidance: ['15-17: 18-19 HCP; 16-18: 17-18 HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 18-19 HCP; 16-18 1NT: your hand 17-18 HCP.'],
     meaning: 'Place the contract in small slam.',
   },
   //
@@ -119,7 +119,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     callCategory: ['forcing'],
     appliesWhen: { hcp: { min: 20, max: 21 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
-    guidance: ['15-17: 20-21 HCP; 16-18: 19-20 HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 20-21 HCP; 16-18 1NT: your hand 19-20 HCP.'],
     meaning: 'Forces at least a small slam while inviting the 1NT bidder to bid grand slam ' +
              'with extra values.',
   },
@@ -135,7 +135,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     callCategory: ['natural', 'signoff'],
     appliesWhen: { hcp: { min: 22 }, hcpRelativeToOneNtOpening: true,
                    shape: { balanced: true } },
-    guidance: ['15-17: 22+ HCP; 16-18: 21+ HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 22+ HCP; 16-18 1NT: your hand 21+ HCP.'],
     meaning: 'Place the contract in grand slam.',
   },
   //
@@ -152,7 +152,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     callCategory: ['forcing', 'conventional'],
     appliesWhen: { hcp: { min: 8 }, hcpRelativeToOneNtOpening: true,
                    suitLengths: [{ suit: 'major', exact: 4 } ] },
-    guidance: ['15-17: 8+ HCP; 16-18: 7+ HCP for ordinary Stayman.',
+    guidance: ['If 1NT is 15-17: your hand 8+ HCP; 16-18 1NT: your hand 7+ HCP for ordinary Stayman.',
                'Stayman is artificial and forcing without interference; the 1NT bidder ' +
                'must respond.',
                'Stayman asks the 1NT bidder for a four-card major.',
@@ -215,7 +215,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 0, max: 7 }, hcpRelativeToOneNtOpening: true,
                    suitLengths: [{ min: 5 }] },
     meaning: 'Natural weak signoff in a five-card or longer major.',
-    guidance: ['15-17: 0-7 HCP; 16-18: 0-6 HCP.',
+    guidance: ['If 1NT is 15-17: your hand 0-7 HCP; 16-18 1NT: your hand 0-6 HCP.',
                'With a weak hand and a five-card or longer major, prefer the major-suit ' +
                'signoff to automatically passing 1NT.'],
   },
@@ -232,7 +232,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     priority: { rank: 20, note: 'Prefer the descriptive good minor to the generic 2NT invitation.' },
     deriveCallPublicMeaning: declaredCallsPublicMeaning,
     appliesWhen: oneNtNaturalMinorInvitationApplies,
-    guidance: ['15-17: 8-9 HCP; 16-18: 7-8 HCP.',
+    guidance: ['If 1NT is 15-17: your hand 8-9 HCP; 16-18 1NT: your hand 7-8 HCP.',
                'Good means six or more cards with at least two of A/K/Q.'],
     meaning: 'Invitational natural minor-suit bid asking whether the 1NT bidder has a ' +
              'fitting top honor.',
@@ -254,7 +254,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 10, max: 15 }, hcpRelativeToOneNtOpening: true,
                    suitLengths: [{ min: 6 }],
                    shape: { noFourCardOtherMajor: true } },
-    guidance: ['15-17: 10-15 HCP; 16-18: 9-14 HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your hand 9-14 HCP.'],
     meaning: 'Natural game signoff with a six-card or longer major.',
   },
   //
@@ -274,7 +274,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 10, max: 15 }, hcpRelativeToOneNtOpening: true,
                    // can't use noFourCardOtherMajor because 4D is not 4H which maps to four spades
                    suitLengths: [{ suit: 'H', min: 6 }, { suit: 'S', max: 3 }] },
-    guidance: ['15-17: 10-15 HCP; 16-18: 9-14 HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your hand 9-14 HCP.'],
     meaning: 'Texas transfer asks the 1NT bidder to bid 4H.',
   },
   //
@@ -294,7 +294,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     appliesWhen: { hcp: { min: 10, max: 15 }, hcpRelativeToOneNtOpening: true,
                    // can't use noFourCardOtherMajor because artificial 4H would check spades
                    suitLengths: [{ suit: 'S', min: 6 }, { suit: 'H', max: 3 }] },
-    guidance: ['15-17: 10-15 HCP; 16-18: 9-14 HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 10-15 HCP; 16-18 1NT: your hand 9-14 HCP.'],
     meaning: 'Texas transfer asks the 1NT bidder to bid 4S.',
   },
   //
@@ -312,7 +312,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
     callCategory: ['natural', 'gameForcing'],
     appliesWhen: { hcp: { min: 10 }, hcpRelativeToOneNtOpening: true,
                    suitLengths: [{ min: 5 }] },
-    guidance: ['15-17: 10+ HCP; 16-18: 9+ HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 10+ HCP; 16-18 1NT: your hand 9+ HCP.'],
     meaning: 'Natural game-forcing major-suit response.',
   },
   //
@@ -333,7 +333,7 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
                    suitLengths: [{ min: 6 }],
                    // important to leave open 4 card major, might be better than 6 card major
                    shape: { noFourCardOtherMajor: true } },
-    guidance: ['15-17: 16+ HCP; 16-18: 15+ HCP.'],
+    guidance: ['If 1NT is 15-17: your hand 16+ HCP; 16-18 1NT: your hand 15+ HCP.'],
     meaning: 'Natural game-forcing major-suit bid with slam interest.',
   },
   //
