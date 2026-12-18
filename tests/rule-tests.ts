@@ -137,6 +137,7 @@ function runAllRuleTests (): void {
     runTwoNtNaturalResponseEvidenceTests,
     runNotrumpExplanationRuleIdentityTests,
     runInitialOvercallExplanationRuleIdentityTests,
+    runInitialResponseExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5538,6 +5539,78 @@ function runInitialOvercallExplanationRuleIdentityTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Initial overcall explanation rule identity: ${checks} checks.\n`);
+  return failures;
+}
+
+/// Initial response explanations use actual auction contexts, call categories and evaluated evidence.
+/// Rename the rules that no longer have semantic ID dependencies and check the delivered feedback,
+/// including failures and comparisons with other qualifying treatments.
+function runInitialResponseExplanationRuleIdentityTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const independentIds = new Set([
+    'respond-to-minor-w/-new-suit-one-level-priority',
+    'respond-to-1d-w/-2c-standard',
+    'respond-to-1d-w/-2c-two-over-one',
+    'respond-to-minor-w/-1nt',
+    'respond-to-minor-w/-2nt',
+    'respond-to-minor-w/-3nt',
+    'respond-to-minor-w/-raise-to-two',
+    'respond-to-minor-w/-limit-raise',
+    'respond-to-minor-w/-13plus-start-new-suit',
+    'respond-to-minor-w/-weak-jump-shift-modern',
+    'respond-to-minor-w/-strong-jump-shift-classic',
+    'respond-to-major-w-weak-jump-shift-modern',
+    'respond-to-major-w/-strong-jump-shift-classic',
+    'respond-to-2c-w/-positive-suit',
+    'respond-to-2c-w/-2nt-positive-balanced',
+    'respond-to-weak-two-w/-pass',
+    'respond-to-weak-two-w/-raise-to-three',
+    'respond-to-weak-two-w/-raise-to-four',
+    'respond-to-weak-two-w/-2nt-inquiry',
+    'respond-to-weak-two-w/-new-suit-forcing',
+    'respond-to-three-level-preempt-w/-pass',
+    'respond-to-three-level-preempt-w/-raise-to-four',
+    'respond-to-three-level-preempt-w/-new-suit-forcing',
+    'respond-over-suit-new-suit-three-level',
+    'respond-over-jump-raise-cheapest-to-three',
+    'respond-over-jump-new-suit-two-level',
+    'respond-over-jump-negative-double',
+    'respond-over-jump-natural-notrump',
+  ]);
+  for (const { deals } of RULE_TEST_DEAL_BUCKETS) for (const deal of deals) {
+    const { board } = makeRuleTestBoard(deal);
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, recorded] of deal.practiceAuction.entries()) {
+      const auction = deal.practiceAuction.slice(0, index);
+      if (getNextBiddingRuleStage(board.dealer, auction, system) !== 'responding') continue;
+      const current = evaluateCurrentContextRules(board, auction, system);
+      const relevant = current.ruleDiagnostics.filter(({ rule }) => independentIds.has(rule.id));
+      const renames = relevant.map(({ rule }, i) => ({ id: rule.id, replacement: `renamed-initial-response-${i}` }));
+      if (renames.length === 0) continue;
+      const normalize = (lines: string[]): string[] => lines.map((line) =>
+        renames.reduce((text, { id, replacement }) => text.replaceAll(id, replacement), line));
+      const status = getBiddingTurnStatus(board, auction, system);
+      const seat = getNextSeat(board.dealer, auction);
+      const handFacts = getHandFacts(board.deal[seat]);
+      const calls = new Set([recorded, ...current.ruleDiagnostics.flatMap(({ rule }) => rule.calls ?? [])]);
+      for (const call of calls) {
+        if (!isLegalCall(call, auction)) continue;
+        const result = evaluateUserCall(call, board, auction, system);
+        const renamed = renames.reduce((value, { id, replacement }) =>
+          renameExplanationTestRule(value, id, replacement), result);
+        const request = { title: 'Initial response', call, status, result, handFacts,
+          auctionLength: auction.length, previewLines: [], seatLabel: seat, recordedUnjudged: false };
+        checks++;
+        if (JSON.stringify(normalize(getBidExplanationLines(request))) !==
+            JSON.stringify(getBidExplanationLines({ ...request, result: renamed }))) {
+          failures++;
+          console.error(`FAIL initial response explanation depends on rule ID: ${deal.description}, ${auction.join(' ')}, ${call}.`);
+        }
+      }
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Initial response explanation rule identity: ${checks} checks.\n`);
   return failures;
 }
 
