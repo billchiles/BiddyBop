@@ -634,6 +634,8 @@ function appendMatchedCallEvidence(lines: string[], result: BidEvalResult, rule:
 
 /// Add the actual hand valuation only where it explains a light one-level opening.  The
 /// rule still qualifies on total points; this advice does not make Pass a modeled candidate.
+/// The exact IDs select the two ordinary suit openings, not the separate Guideline of 20.
+/// Coordinate this guidance and its 12-point threshold with those rules in opening-rules.ts.
 function appendRuleExplanation (lines: string[], rule: BidRule, handFacts?: HandFacts,
                                 auctionLength?: number, includeRuleId = true,
                                 callEvidence?: CallEvidence): void {
@@ -689,16 +691,10 @@ function findCallDiagnostic (result: BidEvalResult, ruleId: string,
 //// Opening bid explanations
 ///
 
-const NATURAL_NT_AND_STRONG_TWO_CLUB_IDS = [
-  'open-1nt-balanced-15-17', 'open-1nt-balanced-16-18',
-  'open-1nt-five-card-length-upgrade', 'open-2nt-balanced-20-21',
-  'open-2c-strong-artificial',
-];
-
 /// Return a short hand-specific line only for a qualifying rule that supplied evidence.
 /// Rule meaning, guidance, and ID remain in the existing explanation builder.
 export function getOpeningRequirementSupportLine(result: BidEvalResult, rule: BidRule): string | null {
-  if (!NATURAL_NT_AND_STRONG_TWO_CLUB_IDS.includes(rule.id)) return null;
+  if (!isNaturalNtOrStrongTwoClubOpening(rule)) return null;
   const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return null;
   const checks = openingChecks(candidate);
@@ -723,7 +719,7 @@ export function getOpeningRequirementFailureLines(result: BidEvalResult): string
   if (call !== '1NT' && call !== '2NT' && call !== '2C') return [];
   const lines: string[] = [];
   for (const { rule } of result.ruleDiagnostics) {
-    if (!NATURAL_NT_AND_STRONG_TWO_CLUB_IDS.includes(rule.id)) continue;
+    if (!isNaturalNtOrStrongTwoClubOpening(rule)) continue;
     const { candidate } = findCallDiagnostic(result, rule.id);
     if (candidate === undefined || candidate.ruleApplies) continue;
     const checks = openingChecks(candidate);
@@ -752,6 +748,8 @@ export function getOpeningRequirementFailureLines(result: BidEvalResult): string
 
 /// Opening selection and natural-notrump precedence are decisions, not failed hand tests.
 /// Show the relevant decision only for the student's call, or for a competing opening.
+/// The exact ordinary suit-opening IDs exclude the Guideline of 20, which shares selection
+/// evidence.  The convenient-minor ID identifies the specific treatment suppressed by natural NT.
 export function getOpeningSelectionSupportLines(result: BidEvalResult, rule: BidRule): string[] {
   if (rule.id === 'open-five-card-major' || rule.id === 'open-convenient-minor') {
     const diagnostic = result.ruleDiagnostics.find(({ rule: item }) => item.id === rule.id);
@@ -759,14 +757,13 @@ export function getOpeningSelectionSupportLines(result: BidEvalResult, rule: Bid
     if (selection === undefined || selection.call !== result.normalizedCall) return [];
     return [openingSelectionText(selection) + ` [${rule.id}]`];
   }
-  if (rule.id === 'open-1nt-balanced-15-17' || rule.id === 'open-1nt-balanced-16-18' ||
-      rule.id === 'open-1nt-five-card-length-upgrade' || rule.id === 'open-2nt-balanced-20-21') {
+  if (isNaturalNtOpening(rule)) {
     const minor = result.ruleDiagnostics.find(({ rule: item }) => item.id === 'open-convenient-minor');
     if (minor?.callEvidence?.suppressedBy !== result.normalizedCall ||
         minor.callEvidence.openingSelection === undefined) return [];
     return [
       `A convenient-minor opening was also possible: ` +
-        `${openingSelectionText(minor.callEvidence.openingSelection)} [open-convenient-minor]`,
+        `${openingSelectionText(minor.callEvidence.openingSelection)} [${minor.rule.id}]`,
       `${result.normalizedCall} takes precedence because it describes both strength and ` +
         'balanced distribution more precisely.',
     ];
@@ -776,6 +773,8 @@ export function getOpeningSelectionSupportLines(result: BidEvalResult, rule: Bid
 
 /// Only explain selection or qualifications when actual evaluated opening candidates establish
 /// the alternative. An absent candidate alone is not evidence that the student's call is wrong.
+/// The exact IDs select the ordinary suit-opening alternatives in major-before-minor order.
+/// Coordinate the convenient-minor strength messages with convenientMinorOpeningValuesApply().
 export function getOpeningSelectionFailureLines(result: BidEvalResult): string[] {
   if (result.userCallMatchingRules.length > 0) return [];
   const entered = result.normalizedCall;
@@ -821,17 +820,26 @@ export function getOpeningSelectionFailureLines(result: BidEvalResult): string[]
 
 
 
-const PREEMPT_OPENING_IDS = [
-  'open-weak-two', 'open-weak-three', 'open-four-level-preempt',
-  'open-five-level-minor-preempt',
-];
+/// Recognize the opening treatments from their declared calls and public categories.
+/// The actual strength and shape requirements come from the evaluated candidate.
+function isNaturalNtOrStrongTwoClubOpening(rule: BidRule): boolean {
+  return isNaturalNtOpening(rule) || (rule.kind === 'openingBid' &&
+    rule.calls?.includes('2C') === true && rule.callCategory?.includes('conventional') === true &&
+    rule.callCategory.includes('forcing'));
+}
+
+function isNaturalNtOpening(rule: BidRule): boolean {
+  return rule.kind === 'openingBid' && rule.callCategory?.includes('natural') === true &&
+    (rule.calls?.includes('1NT') === true || rule.calls?.includes('2NT') === true);
+}
+
 const PREEMPT_SUIT_QUALITY = 'at least two of A/K/Q or three of A/K/Q/J/10';
 type Requirement = NonNullable<CallEvidence['requirements']>[number];
 
 /// Explain one supported preempt from its evaluated strength, length, and suit-quality checks.
 /// Other supported openings remain visible in the existing supported-calls list.
 export function getPreemptOpeningSupportLine(result: BidEvalResult, rule: BidRule): string | null {
-  if (!PREEMPT_OPENING_IDS.includes(rule.id)) return null;
+  if (rule.kind !== 'openingBid') return null;
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true || result.normalizedCall === null) return null;
   const quality = diagnostic?.callEvidence?.preemptSuitQuality?.find(
@@ -843,6 +851,7 @@ export function getPreemptOpeningSupportLine(result: BidEvalResult, rule: BidRul
       strength === undefined || (strength.kind !== 'hcp' && strength.kind !== 'totalPoints')) {
     return null;
   }
+  const valuation = strength.kind === 'totalPoints' ? strength.valuation ?? 'length' : null;
   const honors = quality.honors.map((rank) => rank === 'T' ? '10' : rank).join('-');
   const topThree = quality.honors.filter((rank) =>
     rank === 'A' || rank === 'K' || rank === 'Q').length;
@@ -850,8 +859,8 @@ export function getPreemptOpeningSupportLine(result: BidEvalResult, rule: BidRul
     'at least three of A/K/Q/J/10';
   return `Your ${length.actual} ${suitPlural(result.normalizedCall)} contain ${honors}, ` +
     `meeting the preempt suit-quality requirement (${standard}). With ` +
-    `${strengthValue(strength, 'length')}, your hand meets the ` +
-    `${strengthRange(strength, 'length')} requirement [${rule.id}].`;
+    `${strengthValue(strength, valuation)}, your hand meets the ` +
+    `${strengthRange(strength, valuation)} requirement [${rule.id}].`;
 }
 
 /// Explain only the student's attempted preempt and only failures the evaluator actually checked.
@@ -861,8 +870,7 @@ export function getPreemptOpeningFailureLines(result: BidEvalResult): string[] {
   const entered = result.normalizedCall;
   const lines: string[] = [];
   for (const diagnostic of result.ruleDiagnostics) {
-    if (!PREEMPT_OPENING_IDS.includes(diagnostic.rule.id) ||
-        diagnostic.rule.calls?.includes(entered) !== true) continue;
+    if (diagnostic.rule.kind !== 'openingBid' || diagnostic.rule.calls?.includes(entered) !== true) continue;
     const quality = diagnostic.callEvidence?.preemptSuitQuality?.find(
       ({ call }) => call === entered);
     if (quality === undefined) continue;
@@ -884,8 +892,11 @@ export function getPreemptOpeningFailureLines(result: BidEvalResult): string[] {
             `your hand has ${check.actual} [${diagnostic.rule.id}].`);
         }
       } else if (check.kind === 'hcp' || check.kind === 'totalPoints') {
-        lines.push(`A ${entered} preempt requires ${strengthRange(check, 'length')}; ` +
-          `your hand has ${strengthValue(check, 'length')} [${diagnostic.rule.id}].`);
+        const valuation = check.kind === 'totalPoints' ? check.valuation ?? 'length' : null;
+        lines.push(`A ${entered} preempt requires ${strengthRange(check, valuation)}; ` +
+          `your hand has ${strengthValue(check, valuation)} [${diagnostic.rule.id}].`);
+        // The exact weak-three ID selects the special comparison with a qualifying one-level
+        // opening in the same suit.  Coordinate this with that rule's total-point ceiling.
         if (check.kind === 'totalPoints' && diagnostic.rule.id === 'open-weak-three' &&
             getApplicableCandidateCalls(result).some(({ call }) =>
               call === `1${entered[1]}`)) {
