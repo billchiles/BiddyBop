@@ -88,6 +88,9 @@ export const OpeningBidRules: BidRule[] = [
   {
     id: 'open-five-card-major',
     // Basic 5-card majors, opening points.
+    // appendRuleExplanation() uses this exact ID for ordinary light-opening valuation guidance.
+    // getOpeningSelectionSupportLines() and getOpeningSelectionFailureLines() use it for the
+    // ordinary major choice, excluding the separate Guideline of 20 treatment.
     kind: 'openingBid',
     title: 'Open a five-card major',
     auctionContext: { stage: 'opening', auction: [] },
@@ -104,7 +107,11 @@ export const OpeningBidRules: BidRule[] = [
   },
   //
   {
-    // maybeSuppressConvenientMinor prefers a qualifying natural 1NT or 2NT opening.
+    // maybeSuppressConvenientMinor() uses this exact ID to suppress the convenient-minor treatment
+    // when a natural 1NT or 2NT qualifies.  getOpeningSelectionSupportLines() and
+    // getOpeningSelectionFailureLines() use it to explain that selection and its strength limits.
+    // appendRuleExplanation() uses it for ordinary light-opening valuation guidance.  Coordinate
+    // those strength messages with convenientMinorOpeningValuesApply().
     id: 'open-convenient-minor',
     // Basic convenient minors for no 1NT and no 5-card major with opening points.
     kind: 'openingBid',
@@ -201,6 +208,8 @@ export const OpeningBidRules: BidRule[] = [
   {
     id: 'open-weak-three',
     // Three-level preempt with a seven-card suit and less than normal one-level opening strength.
+    // getPreemptOpeningFailureLines() uses this exact ID to compare its total-point ceiling
+    // with a qualifying one-level opening in the same suit.
     kind: 'openingBid',
     title: 'Open at the three level with a preemptive hand',
     auctionContext: { stage: 'opening', auction: [] },
