@@ -283,6 +283,10 @@ export const ResponseBidRules: BidRule[] = [
   // explicitly uncontested and are replaced by competitive meanings after interference.
   //
   {
+    // getMajorSupportLines() and getMajorSupportFailureLines() use this exact ID to distinguish the
+    // ordinary support/weak Pass route and its failure order.
+    // buildEvaluatedExplanationLines() uses this exact ID for weak-Pass judgment
+    // when no qualifying alternative remains.
     id: 'respond-to-major-w/-support-pass-0-5',
     // Pass a major opening when responder has support but no more than five total points.
     kind: 'responseBid',
@@ -295,6 +299,10 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getMajorSupportLines() and getMajorSupportFailureLines() use this exact ID to distinguish the
+    // ordinary support/weak Pass route and its failure order.
+    // buildEvaluatedExplanationLines() uses this exact ID for weak-Pass judgment
+    // when no qualifying alternative remains.
     id: 'respond-to-major-w/-pass-0-5',
     // General pass option after a major opening when responder has only 0-5 HCP.
     kind: 'responseBid',
@@ -307,6 +315,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // buildEvaluatedExplanationLines() uses this exact ID for weak-Pass judgment
+    // when no qualifying alternative remains.
     id: 'respond-to-minor-w/-pass-0-5',
     // Pass a minor opening when responder has only 0-5 HCP.
     kind: 'responseBid',
@@ -321,6 +331,10 @@ export const ResponseBidRules: BidRule[] = [
   //
   //
   {
+    // getMajorSupportLines() and getMajorSupportFailureLines() use this exact ID to distinguish the
+    // ordinary support/weak Pass route and its failure order.
+    // getStage6BCompetitiveAlternativeLines() uses this exact treatment ID in a specific competitive
+    // alternative comparison.
     id: 'respond-to-major-w/-support-simple-raise',
     // Min hand with 3-card support, raise partner's major one level with 6-10 total points.
     kind: 'responseBid',
@@ -336,6 +350,10 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getMajorSupportLines() and getMajorSupportFailureLines() use this exact ID to distinguish the
+    // ordinary support/weak Pass route and its failure order.
+    // strongMajorSupportFailureLines() uses this exact ID to explain when the 13-point
+    // long-fit fallback is unavailable and an ordinary limit raise understates the hand.
     id: 'respond-to-major-w/-support-limit-raise-four-card',
     // Jump raise partner's major to the three level with 11-12 support points and 4+-card support.
     kind: 'responseBid',
@@ -352,6 +370,11 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // strongMajorSupportLines(), strongMajorSupportFailureLines(),
+    // majorOpeningForResponse(), and getMajorSupportLines() use this exact ID in the specialized
+    // major-support family; coordinate treatment identity and failure routing.
+    // getMajorSupportFailureLines() also identifies this exceptional invitation when suppressing
+    // redundant ordinary limit-raise feedback.
     id: 'respond-to-major-w/-support-long-fit-13-limit-raise-fallback',
     // With unusually long support and exactly 13 shortage-adjusted points, a nonforcing
     // invitation is a judgment choice only when the agreed forcing new-suit route is unavailable.
@@ -374,6 +397,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getMajorSupportLines() and getMajorSupportFailureLines() use this exact ID to distinguish the
+    // ordinary support/weak Pass route and its failure order.
     id: 'respond-to-major-w/-support-limit-raise-three-card',
     // Exactly three-card support and 11-12 support points.  With forcing 1NT, use 1NT unless a
     // one-level new suit is available first; later make the invitational raise.
@@ -393,6 +418,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getMajorSupportLines() and getMajorSupportFailureLines() use this exact ID to distinguish the
+    // ordinary support/weak Pass route and its failure order.
     id: 'respond-to-major-w/-support-limit-raise-three-card-nonforcing-1nt-fallback',
     // Under the non-forcing/semi-forcing treatment, 1NT remains the catch-all when no one-level new
     // suit can start the three-card limit raise.  Opener may occasionally pass a flat minimum.
@@ -411,6 +438,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getMajorSupportLines() and getMajorSupportFailureLines() use this exact ID to distinguish the
+    // ordinary support/weak Pass route and its failure order.
     id: 'respond-to-major-w/-support-limit-raise-three-card-new-suit-first',
     // Exactly three-card support and 11-12 support points: if a one-level new suit is available,
     // show it before making the invitational raise regardless of the partnership's 1NT treatment.
@@ -428,6 +457,11 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // strongMajorSupportLines(), strongMajorSupportFailureLines(),
+    // majorOpeningForResponse(), and getMajorSupportLines() use this exact ID in the specialized
+    // major-support family; coordinate treatment identity and failure routing.
+    // getMajorDirectThreeNtLines() uses this ID to compare the qualifying three-card game-force
+    // new-suit route.
     id: 'respond-to-major-w/-three-card-support-13plus-bid-new-suit-then-raise',
     // Exactly three-card support and 13+ total points, bid a new suit and later raise to game.
     kind: 'responseBid',
@@ -448,6 +482,9 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // strongMajorSupportLines(), strongMajorSupportFailureLines(),
+    // majorOpeningForResponse(), and getMajorSupportLines() use this exact ID in the specialized
+    // major-support family; coordinate treatment identity and failure routing.
     id: 'respond-to-major-w/-four-card-support-13plus-bid-new-suit-then-raise',
     // By agreement, show 4+ major support and 13+ support points by forcing in a new suit first.
     kind: 'responseBid',
@@ -469,6 +506,11 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // strongMajorSupportLines(), strongMajorSupportFailureLines(),
+    // majorOpeningForResponse(), and getMajorSupportLines() use this exact ID in the specialized
+    // major-support family; coordinate treatment identity and failure routing.
+    // getMajorDirectThreeNtFailureLines() uses this ID for the qualifying Jacoby alternative to
+    // direct 3NT.
     id: 'respond-to-major-w/-support-jacoby-2nt-agreement',
     // Jacoby 2NT agreement: 2NT shows game-forcing values with 4+ support for opener's major.
     kind: 'responseBid',
@@ -484,6 +526,9 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // strongMajorSupportLines(), strongMajorSupportFailureLines(),
+    // majorOpeningForResponse(), and getMajorSupportLines() use this exact ID in the specialized
+    // major-support family; coordinate treatment identity and failure routing.
     id: 'respond-to-major-w/-support-splinter',
     // splinter: double-jump in short new suit to show 4+ support, game-forcing, and shortness.
     kind: 'responseBid',
@@ -507,6 +552,9 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // strongMajorSupportLines(), strongMajorSupportFailureLines(),
+    // majorOpeningForResponse(), and getMajorSupportLines() use this exact ID in the specialized
+    // major-support family; coordinate treatment identity and failure routing.
     id: 'respond-to-major-w/-support-preemptive-game-raise',
     // With 5+ card support and fewer than 10 total points, jump to game as a preemptive raise.
     kind: 'responseBid',
@@ -523,6 +571,8 @@ export const ResponseBidRules: BidRule[] = [
   //// Major openings -- New suits and natural notrump without support
   {
     // maybeSuppress1NTForOneLevelNewSuit prefers the qualifying one-level new suit to 1NT.
+    // getMajorNoSupportLines() and getMajorNoSupportFailureLines() use this exact ID for the
+    // ordinary no-fit family and its failure order, excluding jump shifts.
     id: 'respond-to-major-w/o-support-new-suit-one-level',
     // Without support for opener's major, bid an available 4+ card new suit at the one
     // level.
@@ -539,6 +589,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getMajorNoSupportLines() and getMajorNoSupportFailureLines() use this exact ID for the
+    // ordinary no-fit family and its failure order, excluding jump shifts.
     id: 'respond-to-major-w/o-support-new-suit-two-level-standard',
     // Natural non-jump new-suit response at the two level after a major opening.
     kind: 'responseBid',
@@ -559,6 +611,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getMajorNoSupportLines() and getMajorNoSupportFailureLines() use this exact ID for the
+    // ordinary no-fit family and its failure order, excluding jump shifts.
     id: 'respond-to-major-w/o-support-new-suit-two-level-two-over-one',
     // 2/1 treatment for a non-jump two-level new-suit response: natural and game forcing.
     kind: 'responseBid',
@@ -580,6 +634,8 @@ export const ResponseBidRules: BidRule[] = [
   //
   {
     // maybeSuppress1NTForOneLevelNewSuit prefers the qualifying one-level new suit to 1NT.
+    // getMajorNoSupportLines() and getMajorNoSupportFailureLines() use this exact ID for the
+    // ordinary no-fit family and its failure order, excluding jump shifts.
     id: 'respond-to-major-w/o-support-1nt-twooverone',
     // Forcing/semi-forcing 1NT response to a major when responder lacks support and has new-suit.
     kind: 'responseBid',
@@ -614,6 +670,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getMajorNoSupportLines() and getMajorNoSupportFailureLines() use this exact ID for the
+    // ordinary no-fit family and its failure order, excluding jump shifts.
     id: 'respond-to-major-w/o-support-1nt-passed-hand',
     kind: 'responseBid',
     title: 'Natural nonforcing 1NT after a previous Pass',
@@ -645,6 +703,8 @@ export const ResponseBidRules: BidRule[] = [
   //
   {
     // maybeSuppress1NTForOneLevelNewSuit prefers the qualifying one-level new suit to 1NT.
+    // getMajorNoSupportLines() and getMajorNoSupportFailureLines() use this exact ID for the
+    // ordinary no-fit family and its failure order, excluding jump shifts.
     id: 'respond-to-major-w/o-support-1nt-standard',
     // Standard shows 6-10 HCP; with 2/1 selected the non-forcing setting is semi-forcing
     // and shows 6-12. Opener may Pass in either case.
@@ -676,6 +736,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getMajorDirectThreeNtLines() and getMajorDirectThreeNtFailureLines() identify this exact
+    // flat-hand game treatment.
     id: 'respond-to-major-w/-3nt-flat-13-15',
     // Partnership treatment: direct 3NT shows a very flat 13-15 HCP hand, normally 4-3-3-3 with
     // exactly three-card support and no four-card other major.
@@ -1220,6 +1282,10 @@ export const ResponseBidRules: BidRule[] = [
   // meaning survives the modeled competition.
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-over-suit-negative-double',
     kind: 'responseBid',
     title: 'Negative double with values and unbid-major holdings',
@@ -1237,6 +1303,10 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
+    // getStage6BCompetitiveAlternativeLines() uses this exact treatment ID in a specific competitive
+    // alternative comparison.
     id: 'respond-over-suit-new-suit-one-level',
     kind: 'responseBid',
     title: 'Natural forcing one-level new suit after an overcall',
@@ -1253,6 +1323,10 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-over-suit-new-suit-two-level',
     kind: 'responseBid',
     title: 'Natural forcing two-level new suit after a suit overcall',
@@ -1284,6 +1358,10 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-over-suit-preemptive-jump-raise',
     kind: 'responseBid',
     title: 'Preemptively jump-raise partner suit after interference',
@@ -1300,6 +1378,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getStage6BCompetitiveAlternativeLines() uses this exact treatment ID in a specific competitive
+    // alternative comparison.
     id: 'respond-over-suit-support-cuebid',
     kind: 'responseBid',
     title: 'Cuebid opponent suit to show invitational-or-better support',
@@ -1315,6 +1395,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-over-suit-natural-notrump',
     kind: 'responseBid',
     title: 'Natural balanced notrump response with stopper in opponent suit',
@@ -1342,6 +1424,8 @@ export const ResponseBidRules: BidRule[] = [
   // action.  Shared weak Pass/simple raises can also retain their ordinary competitive meaning.
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
     id: 'respond-after-double-redouble-values',
     kind: 'responseBid',
     title: 'Redouble to show 10+ HCP after an opponent takeout double',
@@ -1361,6 +1445,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getStage6BCompetitiveAlternativeLines() uses this exact treatment ID in a specific competitive
+    // alternative comparison.
     id: 'respond-after-double-jordan-2nt-support',
     kind: 'responseBid',
     title: 'Jordan 2NT: limit raise or better after a takeout double',
@@ -1381,6 +1467,12 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
+    // getStage6BCompetitiveAlternativeLines() uses this exact treatment ID in a specific competitive
+    // alternative comparison.
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-after-double-new-suit-one-level',
     kind: 'responseBid',
     title: 'Natural forcing new suit at one level after a takeout double',
@@ -1397,6 +1489,10 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-after-double-new-suit-two-level',
     kind: 'responseBid',
     title: 'Natural nonforcing two-level new suit after a takeout double',
@@ -1413,6 +1509,10 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-after-double-weak-jump-shift',
     kind: 'responseBid',
     title: 'Weak jump shift after a takeout double',
@@ -1429,6 +1529,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-after-double-weak-jump-raise',
     kind: 'responseBid',
     title: 'Weak preemptive jump raise after a takeout double',
@@ -1444,6 +1546,12 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
+    // getStage6BCompetitiveAlternativeLines() uses this exact treatment ID in a specific competitive
+    // alternative comparison.
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-after-double-natural-1nt',
     kind: 'responseBid',
     title: 'Natural 1NT response after a takeout double',
@@ -1497,6 +1605,8 @@ export const ResponseBidRules: BidRule[] = [
   // retain their shared meanings. Double and an unagreed 2NT response remain omitted.
   //
   {
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-over-1nt-new-suit-two-level',
     kind: 'responseBid',
     title: 'Natural nonforcing new suit after opponent overcalls 1NT',
@@ -1514,6 +1624,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseFailureLines() uses this exact ID for specialized competitive failure
+    // routing and attribution.
     id: 'respond-over-1nt-preemptive-jump-raise',
     kind: 'responseBid',
     title: 'Preemptively jump-raise partner after opponent overcalls 1NT',
@@ -1582,6 +1694,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
     id: 'respond-over-jump-new-suit-three-level',
     kind: 'responseBid',
     title: 'Bid a natural game-forcing three-level suit after a jump overcall',
@@ -1615,6 +1729,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
     id: 'respond-over-jump-support-cuebid-major',
     kind: 'responseBid',
     title: 'Cuebid a two-level jump overcall to show game-going major support',
@@ -1647,6 +1763,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getCompetitiveResponseAlternativeLines() uses this exact treatment ID in comparisons of
+    // genuinely qualifying competitive alternatives.
     id: 'respond-over-jump-major-game-constructive',
     kind: 'responseBid',
     title: 'Bid game in opener major with constructive support after a jump overcall',
