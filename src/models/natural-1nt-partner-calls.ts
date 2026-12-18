@@ -359,6 +359,8 @@ export const NaturalOneNtPartnerCallRules: BidRule[] = [
   },
   //
   {
+    // getNotrumpPartnerResponseLines() recognizes the -4c-gerber suffix to explain
+    // this specific ace inquiry; preserve the suffix or update that recognition.
     id: 'respond-to-1nt-w/-4c-gerber',
     // Use 4C as Gerber after 1NT to ask the 1NT bidder for aces with slam-going values.
     kind: 'responseBid',

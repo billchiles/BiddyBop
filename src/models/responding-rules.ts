@@ -893,6 +893,8 @@ export const ResponseBidRules: BidRule[] = [
   },
   //
   {
+    // getNotrumpPartnerResponseLines() recognizes the -4c-gerber suffix to explain
+    // this specific ace inquiry; preserve the suffix or update that recognition.
     id: 'respond-to-2nt-w/-4c-gerber',
     // Use 4C as Gerber after 2NT to ask opener for aces with 13+ HCP.
     kind: 'responseBid',
@@ -1024,6 +1026,8 @@ export const ResponseBidRules: BidRule[] = [
   // are intentionally uncontested-only; competitive responses to strong 2C are outside scope.
   //
   {
+    // getConventionalForcingPassFailureLines() uses this exact ID to explain the
+    // available waiting response instead of Pass; coordinate ID changes there.
     id: 'respond-to-2c-w/-2d-waiting',
     kind: 'responseBid',
     title: 'Respond 2D as the artificial waiting bid after strong 2C',
