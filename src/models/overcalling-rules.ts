@@ -261,6 +261,8 @@ export const OvercallRules: BidRule[] = [
   // Limit the ordinary treatment to 17 HCP; strong hands without a modeled defense remain
   // unjudged rather than being presented with an automatic Pass.
   {
+    // getCompetitiveOvercallPassExplanationLines() uses this exact ID for suppressed shared
+    // direct Pass; natural DONT-off defense has separate feedback.
     id: 'overcall-pass-no-qualifying-action',
     kind: 'overcall',
     title: 'Pass without a suitable overcall or takeout Double',
@@ -573,6 +575,9 @@ export const OvercallRules: BidRule[] = [
   // Ordinary takeout doubles promise a tolerable fit in each unbid suit; a high-card-strength
   // exception permits doubling first with any distribution and showing the hand on the next turn.
   {
+    // getTakeoutDoubleSupportLine() and getTakeoutDoubleFailureLines() identify this ordinary
+    // direct Double by ID; getNaturalOvercallSupportLine() compares it with a natural suit
+    // overcall.
     id: 'overcall-takeout-double-with-unbid-suit-support',
     kind: 'overcall',
     title: 'Make a takeout double with support for the unbid suits',
@@ -590,6 +595,9 @@ export const OvercallRules: BidRule[] = [
   },
   //
   {
+    // getTakeoutDoubleSupportLine() and getTakeoutDoubleFailureLines() identify this shape-
+    // breaking strong Double by ID; getNaturalOvercallSupportLine() uses the ordinary/strong
+    // family for NT comparisons.
     id: 'overcall-takeout-double-strong-hand',
     kind: 'overcall',
     title: 'Begin with a takeout double on a very strong hand',
@@ -636,6 +644,9 @@ export const OvercallRules: BidRule[] = [
   },
   //
   {
+    // getTakeoutDoubleSupportLine() and getTakeoutDoubleFailureLines() identify this ordinary
+    // direct Double by ID; getNaturalOvercallSupportLine() uses the ordinary/strong family for
+    // NT comparisons.
     id: 'overcall-weak-two-takeout-double-with-unbid-suit-support',
     kind: 'overcall',
     title: 'Make a takeout double of a weak two with support for the unbid suits',
@@ -652,6 +663,9 @@ export const OvercallRules: BidRule[] = [
   },
   //
   {
+    // getTakeoutDoubleSupportLine() and getTakeoutDoubleFailureLines() identify this shape-
+    // breaking strong Double by ID; getNaturalOvercallSupportLine() uses the ordinary/strong
+    // family for NT comparisons.
     id: 'overcall-weak-two-takeout-double-strong-hand',
     kind: 'overcall',
     title: 'Begin with a takeout double of a weak two on a very strong hand',
@@ -2297,6 +2311,8 @@ export const OvercallRules: BidRule[] = [
   },
   //
   {
+    // getBalancingDoubleSupportLine() and getBalancingDoubleFailureLines() identify this
+    // ordinary balancing Double by ID, distinct from the strong treatment.
     id: 'balance-takeout-double',
     kind: 'overcall',
     title: 'Make a balancing takeout Double with support for unbid suits',
@@ -2314,6 +2330,8 @@ export const OvercallRules: BidRule[] = [
   },
   //
   {
+    // getBalancingDoubleSupportLine() and getBalancingDoubleFailureLines() identify this strong
+    // balancing Double by ID, distinct from the ordinary treatment.
     id: 'balance-strong-double',
     kind: 'overcall',
     title: 'Start with Double on a strong balancing hand',
