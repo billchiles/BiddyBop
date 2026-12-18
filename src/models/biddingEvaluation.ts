@@ -1004,6 +1004,8 @@ function maybeSuppressScopeBoundaryWhenBidApplies (ruleDiagnostics: RuleEvalResu
 /// maybeSuppressConvenientMinor suppresses a qualifying convenient-minor opening when a natural
 /// 1NT or 2NT opening qualifies for opener's hand.  Modify and return the supplied diagnostics,
 /// preserving the suppressed candidates and recording the suppression in evidence and telemetry.
+/// The exact open-convenient-minor ID selects the treatment in opening-rules.ts; other suit
+/// openings, including the Guideline of 20, are not subject to this suppression.
 ///
 function maybeSuppressConvenientMinor (ruleDiagnostics: RuleEvalResult[]): RuleEvalResult[] {
   const convenientMinorResult = ruleDiagnostics.find((result) =>
