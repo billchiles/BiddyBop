@@ -278,6 +278,8 @@ export const OpenerRebidRules: BidRule[] = [
   // These immediate, uncontested rebids apply to natural 1NT and 2NT alike.
   // Stayman shows hearts first with both four-card majors.
   {
+    // getConventionalForcingPassFailureLines() uses this exact ID for the initial
+    // conventional reply required instead of Pass; coordinate ID changes there.
     id: 'opener-rebid-deny-major-after-nt-stayman',
     kind: 'openerRebid',
     title: 'Deny a four-card major after Stayman',
@@ -291,6 +293,8 @@ export const OpenerRebidRules: BidRule[] = [
     meaning: 'No four-card major; responder can now describe their hand.',
   },
   {
+    // getConventionalForcingPassFailureLines() uses this exact ID for the initial
+    // conventional reply required instead of Pass; coordinate ID changes there.
     id: 'opener-rebid-show-hearts-after-nt-stayman',
     kind: 'openerRebid',
     title: 'Show four or more hearts after Stayman',
@@ -304,6 +308,8 @@ export const OpenerRebidRules: BidRule[] = [
     meaning: 'Show hearts first when opener has both four-card majors.',
   },
   {
+    // getConventionalForcingPassFailureLines() uses this exact ID for the initial
+    // conventional reply required instead of Pass; coordinate ID changes there.
     id: 'opener-rebid-show-spades-after-nt-stayman',
     kind: 'openerRebid',
     title: 'Show four or more spades without four hearts after Stayman',
@@ -317,6 +323,8 @@ export const OpenerRebidRules: BidRule[] = [
     meaning: 'Show a four-card spade suit when no four-card heart suit is available.',
   },
   {
+    // getConventionalForcingPassFailureLines() uses this exact ID for the initial
+    // conventional reply required instead of Pass; coordinate ID changes there.
     id: 'opener-rebid-complete-jacoby-after-nt',
     kind: 'openerRebid',
     title: 'Complete a Jacoby transfer after 1NT or 2NT',
@@ -330,6 +338,8 @@ export const OpenerRebidRules: BidRule[] = [
     guidance: ['The app teaches ordinary transfer completions, not superaccepts.'],
   },
   {
+    // getConventionalForcingPassFailureLines() uses this exact ID for the initial
+    // conventional reply required instead of Pass; coordinate ID changes there.
     id: 'opener-rebid-complete-texas-after-nt',
     kind: 'openerRebid',
     title: 'Complete a Texas transfer after 1NT or 2NT',
