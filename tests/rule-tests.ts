@@ -24,7 +24,7 @@ import { getBidExplanationLines, getMatchedCallExplanationLines, getRecordedCall
          getCompetitiveNaturalAdvanceLines, getJumpAdvanceLines, getJumpAdvanceFailureLines,
          getJumpAdvanceAlternativeLines, getWeakTwoTwoNtAdvanceAlternativeLines,
          getOpeningRequirementFailureLines, getOpeningRequirementSupportLine,
-         getPreemptOpeningSupportLine,
+         getPreemptOpeningSupportLine, getPreemptOpeningFailureLines,
          getNotrumpPartnerResponseLines, getNotrumpPartnerResponseFailureLines,
          getResponseSelectionFailureLines, getResponseSelectionSupportLines,
          getConventionalForcingPassFailureLines,
@@ -2889,6 +2889,14 @@ function runPreemptOpeningHonorEvidenceTests (): number {
       status: getBiddingTurnStatus(board, [], system), result, handFacts,
       auctionLength: 0, previewLines: [], seatLabel: 'North', recordedUnjudged: false,
     });
+    const renamed = renameExplanationTestRule(result, example.ruleId, 'renamed-opening-treatment');
+    const renamedRule = renamed.userCallMatchingRules.find((item) => item.id === 'renamed-opening-treatment');
+    const renamedLine = renamedRule === undefined ? null : getPreemptOpeningSupportLine(renamed, renamedRule);
+    checks++;
+    if (line === null || renamedLine !== line.replace(`[${example.ruleId}]`, '[renamed-opening-treatment]')) {
+      failures++;
+      console.error(`FAIL preempt explanation depends on rule ID: ${example.ruleId}.`);
+    }
     if (rule === undefined || quality?.passed !== true ||
         quality.honors.join(',') !== honors.join(',') ||
         standard !== example.standard || line === null ||
@@ -2896,6 +2904,22 @@ function runPreemptOpeningHonorEvidenceTests (): number {
       failures++;
       console.error(`FAIL preempt honor evidence/delivery: ${example.call} ${example.bucketId}.`);
     }
+  }
+  // A poor suit is removed by the refiner before a candidate is evaluated.  Preserve its
+  // failure explanation even when the rule has a different ID.
+  const poorSuit = makeRuleTestBoard({ description: 'Poor preempt suit',
+    north: { S: 'AKQ', H: '987654', D: 'A2', C: '32' },
+    south: { S: 'T53', H: 'AK2', D: 'T86', C: 'T854' },
+    practiceAuction: [] }).board;
+  const rejected = evaluateUserCall('2H', poorSuit, [], defaultBiddingSystem);
+  const failureLines = getPreemptOpeningFailureLines(rejected);
+  const renamedFailureLines = getPreemptOpeningFailureLines(renameExplanationTestRule(
+    rejected, 'open-weak-two', 'renamed-opening-treatment'));
+  checks++;
+  if (failureLines.length === 0 || JSON.stringify(renamedFailureLines) !==
+      JSON.stringify(failureLines.map((line) => line.replace('[open-weak-two]', '[renamed-opening-treatment]')))) {
+    failures++;
+    console.error('FAIL preempt refinement failure depends on rule ID or is missing.');
   }
   console.log(`${failures} ***FAILURES***. Preempt opening honor evidence: ${checks} checks.\n`);
   return failures;
@@ -2930,6 +2954,14 @@ function runBasicOpeningExplanationTests (): number {
     const result = evaluateUserCall(test.call, test.board, [], test.system);
     const rule = result.userCallMatchingRules.find(({ id }) => id === test.expectedRule);
     const text = rule === undefined ? null : getOpeningRequirementSupportLine(result, rule);
+    const renamed = renameExplanationTestRule(result, test.expectedRule, 'renamed-opening-treatment');
+    const renamedRule = renamed.userCallMatchingRules.find((item) => item.id === 'renamed-opening-treatment');
+    checks++;
+    if (text === null || renamedRule === undefined ||
+        getOpeningRequirementSupportLine(renamed, renamedRule) !== text) {
+      failures++;
+      console.error(`FAIL basic opening explanation depends on rule ID: ${test.expectedRule}.`);
+    }
     checks += 1;
     if (text === null || !text.includes(test.expectedText) ||
         getOpeningRequirementFailureLines(result).length !== 0) {
@@ -2989,6 +3021,14 @@ function runBasicOpeningExplanationTests (): number {
     failures += 1;
     console.error(`FAIL strong 2C opening explanation: ${strong2CText}`);
   }
+  const renamedStrong2C = renameExplanationTestRule(strong2CResult,
+    'open-2c-strong-artificial', 'renamed-opening-treatment');
+  checks++;
+  if (getOpeningRequirementFailureLines(renamedStrong2C).join(' ') !==
+      strong2CText.replace('[open-2c-strong-artificial]', '[renamed-opening-treatment]')) {
+    failures++;
+    console.error('FAIL strong 2C opening failure explanation depends on rule ID.');
+  }
   const overcall = evaluateUserCall('1NT', balanced16, ['1D'], defaultBiddingSystem);
   checks += 1;
   if (getOpeningRequirementFailureLines(overcall).length !== 0) {
@@ -2998,6 +3038,18 @@ function runBasicOpeningExplanationTests (): number {
   console.log(`${failures} ***FAILURES***. Basic opening evidence: ${checks} checks.\n`);
   return failures;
 }
+/// Rename a rule consistently in an isolated evaluation fixture to verify that its explanation
+/// depends on the evaluated treatment rather than on the spelling of its ID.
+function renameExplanationTestRule (result: ReturnType<typeof evaluateUserCall>, id: string,
+    newId: string): ReturnType<typeof evaluateUserCall> {
+  const rename = (rule: BidRule): BidRule => rule.id === id ? { ...rule, id: newId } : rule;
+  return { ...result, applicableRules: result.applicableRules.map(rename),
+    userCallMatchingRules: result.userCallMatchingRules.map(rename),
+    ruleDiagnostics: result.ruleDiagnostics.map((diagnostic) => ({ ...diagnostic,
+      rule: rename(diagnostic.rule), candidates: diagnostic.candidates.map((candidate) =>
+        ({ ...candidate, rule: rename(candidate.rule) })) })) };
+}
+
 /// Regression: an optional 2D waiting response must not strand a strong 4-4-4-1 opener.
 /// A similar hand with a five-card suit must retain the existing natural suit rebid instead.
 function runStrongTwoCFourFourFourOneBoundaryTests (): number {
