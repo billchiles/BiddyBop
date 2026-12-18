@@ -135,6 +135,7 @@ function runAllRuleTests (): void {
     runAuctionHelperTests,
     runResponderNtConventionTests,
     runTwoNtNaturalResponseEvidenceTests,
+    runNotrumpExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5421,6 +5422,69 @@ function runTwoNtNaturalResponseEvidenceTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Natural 2NT-response explanation evidence: ${checks} checks.\n`);
+  return failures;
+}
+
+/// Rename the participating rules in isolated fixtures, leaving only the deliberate Gerber
+/// naming dependency intact.  Comparisons must still identify the same qualifying alternatives.
+function runNotrumpExplanationRuleIdentityTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const buckets = RULE_TEST_DEAL_BUCKETS.filter(({ id }) =>
+    ['response-1nt-opening', 'response-2nt-opening', 'overcall-1nt', 'overcall-weak-two-2nt'].includes(id));
+  for (const { deals } of buckets) for (const deal of deals) {
+    const { board } = makeRuleTestBoard(deal);
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, recorded] of deal.practiceAuction.entries()) {
+      if (index === 0) continue;
+      const auction = deal.practiceAuction.slice(0, index);
+      const current = evaluateCurrentContextRules(board, auction, system);
+      const relevant = current.ruleDiagnostics.filter(({ rule }) =>
+        rule.auctionContext?.partnerNaturalOneNt === true ||
+        rule.auctionContext?.partnerNaturalOneNtAfterSuitInterference === true ||
+        rule.auctionContext?.partnerNaturalTwoNtOverWeakTwo === true ||
+        (rule.kind === 'responseBid' && rule.auctionContext?.auction?.length === 1 &&
+          rule.auctionContext.auction[0] === '2NT'));
+      if (relevant.length === 0) continue;
+      const renames = relevant.filter(({ rule }) => !rule.id.endsWith('-4c-gerber'))
+        .map(({ rule }, i) => ({ id: rule.id, replacement: `renamed-notrump-treatment-${i}` }));
+      const normalize = (lines: string[]): string[] => lines.map((line) =>
+        renames.reduce((text, { id, replacement }) => text.replaceAll(id, replacement), line));
+      const calls = new Set([recorded, ...relevant.flatMap(({ candidates }) =>
+        candidates.map(({ call }) => call))]);
+      for (const call of calls) {
+        const result = evaluateUserCall(call, board, auction, system);
+        const renamed = renames.reduce((value, { id, replacement }) =>
+          renameExplanationTestRule(value, id, replacement), result);
+        const failureLines = getNotrumpPartnerResponseFailureLines(result);
+        if (failureLines.length > 0) {
+          checks++;
+          if (JSON.stringify(normalize(failureLines)) !==
+              JSON.stringify(getNotrumpPartnerResponseFailureLines(renamed))) {
+            failures++;
+            console.error(`FAIL notrump failure depends on rule ID: ${deal.description}, ${call}.`);
+          }
+        }
+        for (const rule of result.userCallMatchingRules) {
+          const replacement = renames.find(({ id }) => id === rule.id)?.replacement;
+          if (replacement === undefined) continue;
+          const renamedRule = renamed.userCallMatchingRules.find(({ id }) => id === replacement);
+          const lines = getNotrumpPartnerResponseLines(result, rule);
+          const alternatives = getWeakTwoTwoNtAdvanceAlternativeLines(result, rule);
+          if (lines.length === 0 && alternatives.length === 0) continue;
+          checks++;
+          if (renamedRule === undefined || JSON.stringify(normalize(lines)) !==
+              JSON.stringify(getNotrumpPartnerResponseLines(renamed, renamedRule)) ||
+              JSON.stringify(normalize(alternatives)) !==
+              JSON.stringify(getWeakTwoTwoNtAdvanceAlternativeLines(renamed, renamedRule))) {
+            failures++;
+            console.error(`FAIL notrump explanation depends on rule ID: ${rule.id}, ${call}.`);
+          }
+        }
+      }
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Notrump explanation rule identity: ${checks} checks.\n`);
   return failures;
 }
 
