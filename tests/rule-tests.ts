@@ -136,6 +136,7 @@ function runAllRuleTests (): void {
     runResponderNtConventionTests,
     runTwoNtNaturalResponseEvidenceTests,
     runNotrumpExplanationRuleIdentityTests,
+    runInitialOvercallExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5485,6 +5486,58 @@ function runNotrumpExplanationRuleIdentityTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Notrump explanation rule identity: ${checks} checks.\n`);
+  return failures;
+}
+
+/// Initial overcall explanations use actual auction context, candidate calls and evaluated evidence.
+/// Rename the rules whose identities are not part of the deliberate takeout or shared Pass
+/// relationships, and compare delivered feedback for qualifying and rejected calls.
+function runInitialOvercallExplanationRuleIdentityTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const retainedIds = new Set([
+    'overcall-takeout-double-with-unbid-suit-support', 'overcall-takeout-double-strong-hand',
+    'overcall-weak-two-takeout-double-with-unbid-suit-support', 'overcall-weak-two-takeout-double-strong-hand',
+    'balance-takeout-double', 'balance-strong-double', 'overcall-pass-no-qualifying-action',
+  ]);
+  for (const { group, deals } of RULE_TEST_DEAL_BUCKETS) for (const deal of deals) {
+    const { board } = makeRuleTestBoard(deal);
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, recorded] of deal.practiceAuction.entries()) {
+      if (index === 0) continue;
+      const auction = deal.practiceAuction.slice(0, index);
+      const stage = getNextBiddingRuleStage(board.dealer, auction, system);
+      if (stage !== 'sandwichOvercalling' &&
+          (group !== 'Overcalling' || (stage !== 'overcalling' && stage !== 'balancing'))) continue;
+      const current = evaluateCurrentContextRules(board, auction, system);
+      const relevant = current.ruleDiagnostics.filter(({ rule }) => rule.kind === 'overcall');
+      const renames = relevant.filter(({ rule }) => !retainedIds.has(rule.id))
+        .map(({ rule }, i) => ({ id: rule.id, replacement: `renamed-initial-competition-${i}` }));
+      if (renames.length === 0) continue;
+      const normalize = (lines: string[]): string[] => lines.map((line) =>
+        renames.reduce((text, { id, replacement }) => text.replaceAll(id, replacement), line));
+      const status = getBiddingTurnStatus(board, auction, system);
+      const seat = getNextSeat(board.dealer, auction);
+      const handFacts = getHandFacts(board.deal[seat]);
+      const calls = new Set([recorded, ...relevant.flatMap(({ rule }) => rule.calls ?? [])]);
+      for (const call of calls) {
+        if (!isLegalCall(call, auction)) continue;
+        const result = evaluateUserCall(call, board, auction, system);
+        const renamed = renames.reduce((value, { id, replacement }) =>
+          renameExplanationTestRule(value, id, replacement), result);
+        const request = { title: 'Initial competition', call, status, result, handFacts,
+          auctionLength: auction.length, previewLines: [], seatLabel: seat, recordedUnjudged: false };
+        const lines = getBidExplanationLines(request);
+        const renamedLines = getBidExplanationLines({ ...request, result: renamed });
+        checks++;
+        if (JSON.stringify(normalize(lines)) !== JSON.stringify(renamedLines)) {
+          failures++;
+          console.error(`FAIL initial overcall explanation depends on rule ID: ${deal.description}, ${auction.join(' ')}, ${call}.`);
+        }
+      }
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Initial overcall explanation rule identity: ${checks} checks.\n`);
   return failures;
 }
 
