@@ -965,25 +965,18 @@ function openingSelectionText(selection: NonNullable<CallEvidence['openingSelect
 //// Takeout Double explanations
 ///
 
-const SANDWICH_DOUBLE_ID = 'sandwich-overcall-takeout-double-two-unbid-suits';
-const SANDWICH_DOUBLE_IDS = [SANDWICH_DOUBLE_ID, 'sandwich-overcall-takeout-double-after-natural-1nt',
-  'sandwich-overcall-takeout-double-after-simple-raise'];
-const ORDINARY_IDS = [
-  'overcall-takeout-double-with-unbid-suit-support',
+/// These IDs distinguish the ordinary and shape-breaking strong direct takeout treatments,
+/// which share the same call and public category.  Coordinate getTakeoutDoubleSupportLine(),
+/// getTakeoutDoubleFailureLines(), and the natural overcall comparisons with these declarations.
+const DIRECT_ORDINARY_DOUBLE_ID = 'overcall-takeout-double-with-unbid-suit-support';
+const ORDINARY_TAKEOUT_DOUBLE_IDS = [
+  DIRECT_ORDINARY_DOUBLE_ID,
   'overcall-weak-two-takeout-double-with-unbid-suit-support',
 ];
-const STRONG_IDS = [
+const STRONG_TAKEOUT_DOUBLE_IDS = [
   'overcall-takeout-double-strong-hand',
   'overcall-weak-two-takeout-double-strong-hand',
 ];
-
-/// Find an actually qualifying alternative from the specified rule families.
-function qualifyingOvercallAlternative(result: BidEvalResult, ruleIds: string[],
-                                     excluded: Call): Call | null {
-  const candidate = getApplicableCandidateCalls(result).find((item) =>
-    ruleIds.includes(item.rule.id) && item.call !== excluded);
-  return candidate?.call ?? null;
-}
 
 /// Give actual hand evidence for the qualifying treatment, without reporting failures of
 /// another takeout-Double rule when this one succeeds.
@@ -992,7 +985,7 @@ export function getTakeoutDoubleSupportLine(result: BidEvalResult, rule: BidRule
   const { candidate } = findCallDiagnostic(result, rule.id, 'Double');
   if (candidate?.ruleApplies !== true) return null;
   const requirements = candidate.callEvidence?.requirements ?? [];
-  if (SANDWICH_DOUBLE_IDS.includes(rule.id)) {
+  if (isSandwichTakeoutDouble(rule)) {
     const hcp = requirements.find((item) => item.kind === 'hcp');
     const support = requirements.find((item) => item.kind === 'unbidSuitSupport');
     if (hcp?.kind !== 'hcp' || support?.kind !== 'unbidSuitSupport' ||
@@ -1001,7 +994,8 @@ export function getTakeoutDoubleSupportLine(result: BidEvalResult, rule: BidRule
     const lengths = testedLengths.map(({ suit, actual }) =>
       `${actual} ${suitPlural(`1${suit}` as Call)}`).join(' and ');
     const alternatives = getApplicableCandidateCalls(result).filter((item) =>
-      SANDWICH_SUIT_OVERCALL_IDS.includes(item.rule.id));
+      item.rule.auctionContext?.stage === 'sandwichOvercalling' &&
+      item.callEvidence?.naturalOvercallStrength !== undefined);
     const comparisons = alternatives.map(({ call }) => {
       const isMajor = call.endsWith('H') || call.endsWith('S');
       const otherMajor = testedLengths.some(({ suit }) =>
@@ -1009,22 +1003,22 @@ export function getTakeoutDoubleSupportLine(result: BidEvalResult, rule: BidRule
       return `${call} also qualifies and shows your own ${suitPlural(call)}. ` +
         (isMajor ? 'Showing a good long major economically can be especially descriptive.' :
           otherMajor ? 'Double is attractive because partner can show a fit in the unbid major.' :
-            rule.id === SANDWICH_DOUBLE_ID ? 'Double lets partner choose either unbid suit.' :
+            rule.auctionContext?.sandwichResponseKind === 'naturalOneLevelNewSuit' ? 'Double lets partner choose either unbid suit.' :
               'Double lets partner choose an unbid suit.');
     });
-    const nt = qualifyingOvercallAlternative(result, [SANDWICH_NT_OVERCALL_ID], 'Double');
-    if (nt !== null) comparisons.push('1NT also qualifies and describes the balanced hand with two stoppers.');
+    const nt = findNaturalNtOvercallCandidate(result, 'sandwichOvercalling', '1NT');
+    if (nt?.ruleApplies === true) comparisons.push('1NT also qualifies and describes the balanced hand with two stoppers.');
     const shortness = requirements.find((item) => item.kind === 'openerSuitLength');
     const extra = shortness?.kind === 'openerSuitLength' ?
       `You have ${shortness.actual} cards in opener's suit, at least three in all unbid suits, and four in an unbid major. ` : '';
-    const cost = rule.id.endsWith('simple-raise') ?
+    const cost = rule.auctionContext?.sandwichResponseKind === 'naturalSimpleRaise' ?
       (!testedLengths.some(({ suit }) => suit === 'S') ? ' Every takeout suit costs at least the three level.' :
         !testedLengths.some(({ suit }) => suit === 'C') ? ' Every unbid suit remains available at the two level.' :
           ' Some unbid suits require partner to bid at the three level.') : '';
     return `Your ${hcp.actual} HCP meet the ${hcp.min}-HCP minimum, and you have ${lengths}. ` +
       extra + `Double asks partner to choose an unbid suit.${cost}${comparisons.length === 0 ? '' : ' ' + comparisons.join(' ')} [${rule.id}]`;
   }
-  if (ORDINARY_IDS.includes(rule.id)) {
+  if (ORDINARY_TAKEOUT_DOUBLE_IDS.includes(rule.id)) {
     const points = requirements.find((item) => item.kind === 'totalPoints');
     const hcp = requirements.find((item) => item.kind === 'hcp');
     const support = requirements.find((item) => item.kind === 'unbidSuitSupport');
@@ -1034,32 +1028,32 @@ export function getTakeoutDoubleSupportLine(result: BidEvalResult, rule: BidRule
     const valuation = `Your ${hcp.actual} HCP` +
       (shortage > 0 ? ` plus ${shortage} shortage point${shortage === 1 ? '' : 's'}` : '') +
       ` give ${points.actual} total points with shortage`;
-    const notrump = qualifyingOvercallAlternative(result,
-      [NATURAL_ONE_NT_OVERCALL_ID, WEAK_TWO_NT_ID], 'Double');
-    const suit = qualifyingOvercallAlternative(result,
-      [...NATURAL_SUIT_OVERCALL_IDS, ...WEAK_TWO_SUIT_IDS], 'Double');
+    const notrump = getApplicableCandidateCalls(result).find(({ rule, call }) =>
+      (call === '1NT' || call === '2NT') && isNaturalNtOvercall(rule, 'overcalling', call))?.call ?? null;
+    const suit = getApplicableCandidateCalls(result).find(({ rule, call }) =>
+      isEconomicalDirectSuitOvercall(rule, call))?.call ?? null;
     const comparison = notrump !== null
       ? ` ${notrump} also qualifies and directly describes your balanced hand and ` +
         `stopper; Double asks partner to choose an unbid suit instead.`
       : suit !== null
         ? ` ${suit} also qualifies and shows your own ${suitPlural(suit)}; ` +
           `Double instead lets partner choose among the unbid suits.` : '';
-    return `${valuation}, meeting the 13-point minimum. You have at least ` +
+    return `${valuation}, meeting the ${points.min}-point minimum. You have at least ` +
       `three cards in each unbid suit.${comparison} [${rule.id}]`;
   }
-  if (STRONG_IDS.includes(rule.id)) {
+  if (STRONG_TAKEOUT_DOUBLE_IDS.includes(rule.id)) {
     const hcp = requirements.find((item) => item.kind === 'hcp');
     if (hcp?.kind !== 'hcp' || !hcp.passed) return null;
-    const notrump = qualifyingOvercallAlternative(result,
-      [NATURAL_ONE_NT_OVERCALL_ID, WEAK_TWO_NT_ID], 'Double');
+    const notrump = getApplicableCandidateCalls(result).find(({ rule, call }) =>
+      (call === '1NT' || call === '2NT') && isNaturalNtOvercall(rule, 'overcalling', call))?.call ?? null;
     const comparison = notrump !== null
       ? `${notrump} also qualifies and directly describes your balanced hand and stopper. ` +
         `Double instead begins a strong-hand sequence. `
-      : rule.id === 'overcall-takeout-double-strong-hand'
+      : rule.auctionContext?.openerLevel === 1
         ? 'A direct suit overcall would understate your strength, while a jump overcall ' +
           'would promise a weak preemptive hand. '
         : 'A natural suit overcall would understate your strength. ';
-    return `With ${hcp.actual} HCP, your hand meets the 18+ HCP strong-hand takeout ` +
+    return `With ${hcp.actual} HCP, your hand meets the ${hcp.min}+ HCP strong-hand takeout ` +
       `Double requirement. This treatment does not require support for every unbid suit. ` +
       comparison + `Double first, then describe your hand on a later turn [${rule.id}].`;
   }
@@ -1070,33 +1064,31 @@ export function getTakeoutDoubleSupportLine(result: BidEvalResult, rule: BidRule
 /// in the current auction. An unsupported Double in some other context is not this treatment.
 export function getTakeoutDoubleFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall !== 'Double' || result.userCallMatchingRules.length !== 0) return [];
-  const sandwichId = SANDWICH_DOUBLE_IDS.find((id) =>
-    findCallDiagnostic(result, id, 'Double').candidate !== undefined);
-  const sandwich = sandwichId === undefined ? undefined :
-    findCallDiagnostic(result, sandwichId, 'Double').candidate;
+  const sandwich = result.ruleDiagnostics.filter(({ rule }) => isSandwichTakeoutDouble(rule))
+    .flatMap(({ candidates }) => candidates).find(({ call }) => call === 'Double');
   if (sandwich !== undefined) {
     const checks = sandwich.callEvidence?.requirements ?? [];
     const hcp = checks.find((item) => item.kind === 'hcp');
     const support = checks.find((item) => item.kind === 'unbidSuitSupport');
     const lines: string[] = [];
     if (hcp?.kind === 'hcp' && !hcp.passed) lines.push(`BiddyBop uses ${hcp.min} HCP as the minimum for this sandwich takeout Double; ` +
-      `you have ${hcp.actual} HCP [${sandwichId}].`);
+      `you have ${hcp.actual} HCP [${sandwich.rule.id}].`);
     if (support?.kind === 'unbidSuitSupport' && !support.passed) lines.push(`This sandwich takeout ` +
       `Double treatment requires ${support.min === 4 ? 'four cards in both' : 'three cards in all three'} unbid suits; you are short in ${suitNames(support.shortSuits)} ` +
-      `[${sandwichId}].`);
+      `[${sandwich.rule.id}].`);
     const shortness = checks.find((item) => item.kind === 'openerSuitLength');
     if (shortness?.kind === 'openerSuitLength' && !shortness.passed) lines.push(
       `This sandwich takeout Double treatment requires at most two cards in opener's suit; you have ${shortness.actual}. ` +
       (shortness.actual === 3 ? 'Experienced players sometimes Double with three, depending on strength and remaining distribution. ' : '') +
-      `[${sandwichId}].`);
+      `[${sandwich.rule.id}].`);
     const major = checks.find((item) => item.kind === 'suitLength');
     if (major?.kind === 'suitLength' && !major.passed) lines.push(
-      `This treatment requires four cards in at least one unbid major [${sandwichId}].`);
+      `This treatment requires four cards in at least one unbid major [${sandwich.rule.id}].`);
     return lines;
   }
-  const ordinary = ORDINARY_IDS.map((id) => findCallDiagnostic(result, id, 'Double').candidate)
+  const ordinary = ORDINARY_TAKEOUT_DOUBLE_IDS.map((id) => findCallDiagnostic(result, id, 'Double').candidate)
     .find((candidate) => candidate !== undefined);
-  const strong = STRONG_IDS.map((id) => findCallDiagnostic(result, id, 'Double').candidate)
+  const strong = STRONG_TAKEOUT_DOUBLE_IDS.map((id) => findCallDiagnostic(result, id, 'Double').candidate)
     .find((candidate) => candidate !== undefined);
   if (ordinary === undefined || strong === undefined ||
       ordinary.ruleApplies || strong.ruleApplies) return [];
@@ -1108,7 +1100,7 @@ export function getTakeoutDoubleFailureLines(result: BidEvalResult): string[] {
       strongHcp?.kind !== 'hcp') return [];
   const lines: string[] = [];
   if (!points.passed) {
-    lines.push(`BiddyBop uses at least 13 total points with shortage for an ordinary takeout Double; ` +
+    lines.push(`BiddyBop uses at least ${points.min} total points with shortage for an ordinary takeout Double; ` +
       `you have ${points.actual} [${ordinary.rule.id}].`);
   }
   if (!support.passed) {
@@ -1116,10 +1108,23 @@ export function getTakeoutDoubleFailureLines(result: BidEvalResult): string[] {
       `your hand is short in ${suitNames(support.shortSuits)} [${ordinary.rule.id}].`);
     if (points.passed && !strongHcp.passed) {
       lines.push(`The strong-hand exception does not require this distribution, but needs ` +
-        `at least 18 HCP; your hand has ${strongHcp.actual} [${strong.rule.id}].`);
+        `at least ${strongHcp.min} HCP; your hand has ${strongHcp.actual} [${strong.rule.id}].`);
     }
   }
   return lines;
+}
+
+/// Find an actually qualifying alternative from the specified rule families.
+function qualifyingOvercallAlternative(result: BidEvalResult, ruleIds: string[],
+                                     excluded: Call): Call | null {
+  const candidate = getApplicableCandidateCalls(result).find((item) =>
+    ruleIds.includes(item.rule.id) && item.call !== excluded);
+  return candidate?.call ?? null;
+}
+
+function isSandwichTakeoutDouble (rule: BidRule): boolean {
+  return rule.kind === 'overcall' && rule.auctionContext?.stage === 'sandwichOvercalling' &&
+    rule.calls?.includes('Double') === true;
 }
 
 function suitNames(suits: Extract<Requirement, { kind: 'unbidSuitSupport' }>['shortSuits']): string {
@@ -1140,6 +1145,9 @@ function suitNames(suits: Extract<Requirement, { kind: 'unbidSuitSupport' }>['sh
 //// Balancing Double explanations
 ///
 
+/// getBalancingDoubleSupportLine() and getBalancingDoubleFailureLines() use these exact IDs
+/// to distinguish the two balancing Double treatments.  Both propose the same call and
+/// have the same public category.
 const BALANCING_ORDINARY_ID = 'balance-takeout-double';
 const BALANCING_STRONG_ID = 'balance-strong-double';
 
@@ -1163,13 +1171,13 @@ export function getBalancingDoubleSupportLine(result: BidEvalResult, rule: BidRu
     const valuation = `Your ${hcp.actual} HCP` +
       (shortage > 0 ? ` plus ${shortage} shortage point${shortage === 1 ? '' : 's'}` : '') +
       ` give ${points.actual} total points with shortage`;
-    return `${valuation}, meeting the 10-point minimum; your HCP also fall in the ` +
-      `8–15 range. You have at most two cards in opener's suit ` +
+    return `${valuation}, meeting the ${points.min}-point minimum; your HCP also fall in the ` +
+      `${hcp.min}–${hcp.max} range. You have at most two cards in opener's suit ` +
       `and at least three cards in each unbid suit. Compared with a Double in the seat ` +
       `immediately after opener, the balancing seat can act with less strength [${rule.id}].`;
   }
   if (rule.id === BALANCING_STRONG_ID) {
-    return `Your ${hcp.actual} HCP meet the 16+ HCP requirement for a strong balancing ` +
+    return `Your ${hcp.actual} HCP meet the ${hcp.min}+ HCP requirement for a strong balancing ` +
       `Double, and you have at most three cards in opener's suit. This treatment does ` +
       `not require support for every unbid suit [${rule.id}].`;
   }
@@ -1189,14 +1197,15 @@ export function getBalancingDoubleFailureLines(result: BidEvalResult): string[] 
   const points = checks.find((item) => item.kind === 'totalPoints');
   const opener = checks.find((item) => item.kind === 'openerSuitLength');
   const support = checks.find((item) => item.kind === 'unbidSuitSupport');
-  const strongOpener = strong.callEvidence?.requirements?.find(
-    (item) => item.kind === 'openerSuitLength');
+  const strongChecks = strong.callEvidence?.requirements ?? [];
+  const strongOpener = strongChecks.find((item) => item.kind === 'openerSuitLength');
+  const strongHcp = strongChecks.find((item) => item.kind === 'hcp');
   if (hcp?.kind !== 'hcp' || points?.kind !== 'totalPoints' ||
       opener?.kind !== 'openerSuitLength' || support?.kind !== 'unbidSuitSupport' ||
       strongOpener?.kind !== 'openerSuitLength') return [];
   const lines: string[] = [];
   if (!hcp.passed || !points.passed) {
-    lines.push(`BiddyBop uses 8–15 HCP and at least 10 total ` +
+    lines.push(`BiddyBop uses ${strengthRange(hcp)} and at least ${points.min} total ` +
       `points with shortage for an ordinary balancing Double; your hand has ${hcp.actual} HCP and ${points.actual} total points ` +
       `[${ordinary.rule.id}].`);
   }
@@ -1211,7 +1220,7 @@ export function getBalancingDoubleFailureLines(result: BidEvalResult): string[] 
   }
   // When ordinary strength suffices, a separate reminder about the 16-HCP exception
   // adds little. Mention the strong treatment only when the hand is actually strong.
-  if (hcp.actual >= 16 && !strongOpener.passed) {
+  if (strongHcp?.passed === true && !strongOpener.passed) {
     lines.push(`This strong balancing Double treatment requires no more than three cards in opener's ` +
       `suit; your hand has ${strongOpener.actual} [${strong.rule.id}].`);
   }
@@ -1222,17 +1231,13 @@ export function getBalancingDoubleFailureLines(result: BidEvalResult): string[] 
 //// Balancing natural suit, 1NT, and Pass explanations
 ///
 
-const BALANCING_SUIT_IDS = ['balance-natural-one-level-suit', 'balance-natural-two-level-suit'];
-const BALANCING_NT_ID = 'balance-natural-1nt';
-const BALANCING_PASS_ID = 'balance-pass-defend';
-
 /// The refiner records each considered natural suit call, including those it removed.
 /// Qualification strength is checked separately on surviving calls.
 /// Give the hand-specific justification for the matched balancing treatment.
 export function getBalancingCallSupportLine(result: BidEvalResult, rule: BidRule): string | null {
-  if (BALANCING_SUIT_IDS.includes(rule.id)) {
-    const { check, candidate, hcp } = balancingSuitEvidence(result, rule.id);
-    if (check === undefined || candidate?.ruleApplies !== true || hcp === undefined) return null;
+  const { check, candidate, hcp } = balancingSuitEvidence(result, rule.id);
+  if (check !== undefined) {
+    if (candidate?.ruleApplies !== true || hcp === undefined) return null;
     const suit = result.normalizedCall;
     if (check.level === 1) {
       const honors = overcallHonorText(check);
@@ -1248,32 +1253,32 @@ export function getBalancingCallSupportLine(result: BidEvalResult, rule: BidRule
     const honors = overcallHonorText(check);
     if (honors === null) return null;
     return `Your ${hcp.actual} HCP and ${check.length} ${suitPlural(suit ?? check.call)} qualify for ${suit}; ` +
-      `${honors}. A two-level balancing suit bid requires at least 8 HCP and a good suit of five or ` +
+      `${honors}. A two-level balancing suit bid requires at least ${hcp.min} HCP and a good suit of five or ` +
       `more cards [${rule.id}].`;
   }
-  if (rule.id === BALANCING_NT_ID) {
-    const { candidate, hcp, balanced, stopper } = balancingNtEvidence(result);
+  if (isNaturalNtOvercall(rule, 'balancing', '1NT')) {
+    const { candidate, hcp, balanced, stopper } = naturalNtOvercallEvidence(
+      findCallDiagnostic(result, rule.id, '1NT').candidate);
     if (candidate?.ruleApplies !== true || hcp === undefined ||
         balanced?.passed !== true || stopper?.passed !== true) return null;
-    const defensivePass = qualifyingOvercallAlternative(result, [BALANCING_PASS_ID], '1NT');
-    const comparison = defensivePass === 'Pass'
+    const defensivePass = getApplicableCandidateCalls(result).some(({ call, callEvidence }) =>
+      call === 'Pass' && callEvidence?.balancingPass !== undefined);
+    const comparison = defensivePass
       ? ' Pass is also a supported defensive choice; 1NT keeps your partnership in the ' +
         'auction rather than defending the opening suit.' : '';
     return `Your ${hcp.actual} HCP and balanced distribution qualify for natural balancing 1NT. ` +
       `You have a stopper in ${namedStopperSuit(stopper)}. Balancing 1NT ` +
-      `shows 12–15 HCP, less than a natural 1NT overcall in the seat immediately ` +
+      `shows ${strengthRange(hcp)}, less than a natural 1NT overcall in the seat immediately ` +
       `after opener.${comparison} [${rule.id}]`;
   }
-  if (rule.id === BALANCING_PASS_ID) {
-    const { candidate } = findCallDiagnostic(result, rule.id, 'Pass');
-    const pass = candidate?.callEvidence?.balancingPass;
-    if (candidate?.ruleApplies !== true || pass === undefined || pass.reason === null) return null;
+  const pass = candidate?.callEvidence?.balancingPass;
+  if (candidate?.ruleApplies === true && pass !== undefined && pass.reason !== null) {
     if (pass.reason === 'weak') {
       return `With ${pass.hcp} HCP, Pass is supported rather than reopening the auction ` +
         `[${rule.id}].`;
     }
-    const notrump = qualifyingOvercallAlternative(result, [BALANCING_NT_ID], 'Pass');
-    const comparison = notrump === '1NT'
+    const notrump = findNaturalNtOvercallCandidate(result, 'balancing', '1NT');
+    const comparison = notrump?.ruleApplies === true
       ? ' Natural 1NT also qualifies, with a balanced hand and opener-suit stopper, ' +
         'but it competes rather than defending the existing contract.' : '';
     return `With ${pass.hcp} HCP and ${pass.openerSuitLength} cards in opener's suit, ` +
@@ -1289,23 +1294,24 @@ export function getBalancingCallFailureLines(result: BidEvalResult): string[] {
   if (result.userCallMatchingRules.length > 0 || result.normalizedCall === null) return [];
   const entered = result.normalizedCall;
   if (entered === '1NT') {
-    const { candidate, hcp, balanced, stopper } = balancingNtEvidence(result);
+    const { candidate, hcp, balanced, stopper } = naturalNtOvercallEvidence(
+      findNaturalNtOvercallCandidate(result, 'balancing', '1NT'));
     if (candidate === undefined || candidate.ruleApplies || hcp === undefined ||
         balanced === undefined || stopper === undefined) return [];
     const lines: string[] = [];
-    if (!hcp.passed) lines.push(`Balancing 1NT requires 12–15 HCP; you have ${hcp.actual} ` +
-      `[${BALANCING_NT_ID}].`);
+    if (!hcp.passed) lines.push(`Balancing 1NT requires ${strengthRange(hcp)}; you have ${hcp.actual} ` +
+      `[${candidate.rule.id}].`);
     if (!balanced.passed) lines.push(`Balancing 1NT requires a balanced hand ` +
-      `[${BALANCING_NT_ID}].`);
+      `[${candidate.rule.id}].`);
     if (!stopper.passed) lines.push(`Balancing 1NT requires a stopper in ` +
       `${namedStopperSuit(stopper)}; your hand lacks one ` +
-      `[${BALANCING_NT_ID}].`);
+      `[${candidate.rule.id}].`);
     return lines;
   }
   if (entered === 'Pass') return [];
-  for (const ruleId of BALANCING_SUIT_IDS) {
-    const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
-    if (diagnostic === undefined || !diagnostic.rule.calls?.includes(entered)) continue;
+  for (const { rule, callEvidence } of result.ruleDiagnostics) {
+    if (callEvidence?.balancingSuit === undefined || rule.calls?.includes(entered) !== true) continue;
+    const ruleId = rule.id;
     const { check, candidate, hcp } = balancingSuitEvidence(result, ruleId);
     if (check === undefined) continue;
     const lines: string[] = [];
@@ -1321,8 +1327,7 @@ export function getBalancingCallFailureLines(result: BidEvalResult): string[] {
       }
     }
     if (candidate?.ruleApplies === false && hcp !== undefined && !hcp.passed) {
-      lines.push(`BiddyBop uses ${check.level === 1 ?
-        '6–14' : '8–14'} HCP for a ${check.level}-level balancing suit bid; you have ${hcp.actual} HCP. ` +
+      lines.push(`BiddyBop uses ${strengthRange(hcp)} for a ${check.level}-level balancing suit bid; you have ${hcp.actual} HCP. ` +
         `Borderline balancing decisions depend on the auction and playing strength [${ruleId}].`);
     }
     return lines;
@@ -1338,44 +1343,34 @@ function balancingSuitEvidence(result: BidEvalResult, ruleId: string) {
   return { check, candidate, hcp: hcp?.kind === 'hcp' ? hcp : undefined };
 }
 
-function balancingNtEvidence(result: BidEvalResult) {
-  const { candidate } = findCallDiagnostic(result, BALANCING_NT_ID, '1NT');
-  const checks = candidate?.callEvidence?.requirements;
-  const hcp = checks?.find((item) => item.kind === 'hcp');
-  const balanced = checks?.find((item) => item.kind === 'balanced');
-  const stopper = checks?.find((item) => item.kind === 'stopper');
-  return {
-    candidate,
-    hcp: hcp?.kind === 'hcp' ? hcp : undefined,
-    balanced: balanced?.kind === 'balanced' ? balanced : undefined,
-    stopper: stopper?.kind === 'stopper' ? stopper : undefined,
-  };
-}
 
 ///
 //// Direct overcall Pass explanation
 ///
 
+/// getCompetitiveOvercallPassExplanationLines() uses the shared direct Pass ID only when
+/// its fallback was suppressed.  DONT-off natural defense has separate Pass feedback.
 const DIRECT_OVERCALL_PASS_ID = 'overcall-pass-no-qualifying-action';
-const SANDWICH_PASS_ID = 'sandwich-overcall-pass-after-one-level-new-suit';
-const SANDWICH_PASS_IDS = [SANDWICH_PASS_ID, 'sandwich-overcall-pass-after-natural-1nt',
-  'sandwich-overcall-pass-after-simple-raise', 'sandwich-overcall-pass-after-two-level-new-suit',
-  'sandwich-overcall-pass-after-higher-response'];
-const NATURAL_ONE_NT_DEFENSE_PASS_ID = 'overcall-pass-natural-vs-1nt';
-const NATURAL_ONE_NT_DEFENSE_SUIT_ID = 'overcall-natural-suit-vs-1nt';
+/// Natural suit defense of 1NT is the DONT-off overcall treatment, not a DONT continuation.
+function isNaturalOneNtDefenseSuit (rule: BidRule): boolean {
+  return rule.kind === 'overcall' && rule.auctionContext?.stage === 'overcalling' &&
+    rule.agreement?.setting === 'dont' && rule.agreement.value === false &&
+    rule.callCategory?.includes('natural') === true;
+}
 
 /// A direct Pass is a fallback when no evaluated competitive action qualifies.
 /// Strength alone is not sufficient reason to bid or sufficient evidence of weakness.
 export function getDirectOvercallPassSupportLine(result: BidEvalResult, rule: BidRule): string | null {
-  if ((rule.id !== DIRECT_OVERCALL_PASS_ID &&
-       rule.id !== NATURAL_ONE_NT_DEFENSE_PASS_ID && !SANDWICH_PASS_IDS.includes(rule.id)) ||
+  const stage = rule.auctionContext?.stage;
+  if (rule.kind !== 'overcall' || rule.fallbackPass === undefined ||
+      (stage !== 'overcalling' && stage !== 'sandwichOvercalling') ||
       result.normalizedCall !== 'Pass') return null;
   const { candidate } = findCallDiagnostic(result, rule.id, 'Pass');
   if (candidate?.ruleApplies !== true || getApplicableCandidateCalls(result).some(
       (item) => item.call !== 'Pass')) return null;
   const hcp = candidate.callEvidence?.requirements?.find((item) => item.kind === 'hcp');
   if (hcp?.kind !== 'hcp' || !hcp.passed) {
-    if (!SANDWICH_PASS_IDS.includes(rule.id)) return null;
+    if (stage !== 'sandwichOvercalling') return null;
     return `Your hand has no suitable competitive action in this treatment. ` +
       `Pass is supported; partner has not bid, so you are not obliged to compete [${rule.id}].`;
   }
@@ -1389,7 +1384,7 @@ export function getDirectOvercallPassSupportLine(result: BidEvalResult, rule: Bi
 export function getNaturalOneNtDefensePassFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall !== 'Pass' || result.userCallMatchingRules.length > 0) return [];
   const natural = getApplicableCandidateCalls(result).find((item) =>
-    item.rule.id === NATURAL_ONE_NT_DEFENSE_SUIT_ID);
+    isNaturalOneNtDefenseSuit(item.rule));
   if (natural === undefined) return [];
   return [`Your hand qualifies for natural ${natural.call} over the opposing strong 1NT. ` +
     `A cautious Pass can be reasonable with vulnerability or defensive considerations ` +
@@ -1402,18 +1397,19 @@ function getCompetitiveOvercallPassExplanationLines(result: BidEvalResult): stri
   if (result.normalizedCall !== 'Pass' || result.userCallMatchingRules.length > 0) return [];
   // Direct-seat feedback requires an actually suppressed fallback Pass; sandwich feedback
   // also covers hands that exceed the fallback Pass rule's strength limit.
-  const passId = [...SANDWICH_PASS_IDS, DIRECT_OVERCALL_PASS_ID].find((id) =>
-    result.ruleDiagnostics.some(({ rule, candidates }) => rule.id === id &&
-      (id !== DIRECT_OVERCALL_PASS_ID || candidates.some((candidate) => candidate.call === 'Pass' &&
+  const pass = result.ruleDiagnostics.find(({ rule, candidates }) =>
+    rule.kind === 'overcall' && rule.fallbackPass !== undefined &&
+    (rule.auctionContext?.stage === 'sandwichOvercalling' ||
+      (rule.id === DIRECT_OVERCALL_PASS_ID && candidates.some((candidate) => candidate.call === 'Pass' &&
         candidate.callEvidence?.fallbackPassSuppression === 'constructiveCall'))));
-  if (passId === undefined) return [];
+  if (pass === undefined) return [];
   const alternatives = [...new Set(getApplicableCandidateCalls(result).map(({ call }) => call)
     .filter((call) => call !== 'Pass'))];
   if (alternatives.length === 0) return [];
   return [`Your hand qualifies for ${alternatives.join(' or ')} ` +
-    `${passId === DIRECT_OVERCALL_PASS_ID ? 'over the opening bid' : 'in the sandwich seat'}. ` +
+    `${pass.rule.auctionContext?.stage === 'overcalling' ? 'over the opening bid' : 'in the sandwich seat'}. ` +
     `Experienced players may still choose a cautious Pass based on vulnerability and other ` +
-    `aspects of competitive judgment beyond the app’s guidance [${passId}].`];
+    `aspects of competitive judgment beyond the app’s guidance [${pass.rule.id}].`];
 }
 
 //// DONT-off natural defense comparisons
@@ -1423,8 +1419,6 @@ function getCompetitiveOvercallPassExplanationLines(result: BidEvalResult): stri
 /// and it differs from the selected natural-defense call. This is explanatory, not an offer.
 export function getNaturalOneNtDefenseDontComparisonLine(result: BidEvalResult, rule: BidRule):
     string | null {
-  if (rule.id !== NATURAL_ONE_NT_DEFENSE_PASS_ID &&
-      rule.id !== NATURAL_ONE_NT_DEFENSE_SUIT_ID) return null;
   const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return null;
   const comparison = candidate.callEvidence?.dontComparison;
@@ -1440,19 +1434,14 @@ export function getNaturalOneNtDefenseDontComparisonLine(result: BidEvalResult, 
 //// Natural suit and 1NT overcall explanations
 ///
 
-const NATURAL_SUIT_OVERCALL_IDS = [
-  'overcall-simple-suit-at-one-level', 'overcall-simple-suit-at-two-level',
-  NATURAL_ONE_NT_DEFENSE_SUIT_ID,
-];
-const NATURAL_ONE_NT_OVERCALL_ID = 'overcall-natural-1nt-with-stopper';
-const SANDWICH_NT_OVERCALL_ID = 'sandwich-overcall-natural-1nt-with-stoppers';
-const SANDWICH_SUIT_OVERCALL_IDS = [
-  'sandwich-overcall-simple-suit-at-one-level', 'sandwich-overcall-simple-suit-at-two-level',
-  'sandwich-overcall-suit-after-natural-1nt', 'sandwich-overcall-suit-at-two-after-simple-raise',
-  'sandwich-overcall-suit-at-three-after-simple-raise',
-  'sandwich-overcall-suit-at-two-after-two-level-new-suit', 'sandwich-overcall-suit-at-three-after-two-level-new-suit',
-  'sandwich-overcall-suit-after-natural-invitation', 'sandwich-overcall-suit-after-weak-jump-shift',
-];
+/// An economical direct suit overcall (including weak-two defense) is natural but not
+/// a preemptive signoff.  Restrict the comparison to a suit call in the direct seat.
+function isEconomicalDirectSuitOvercall (rule: BidRule, call: Call): boolean {
+  return rule.kind === 'overcall' && rule.auctionContext?.stage === 'overcalling' &&
+    rule.callCategory?.includes('natural') === true && !rule.callCategory.includes('signoff') &&
+    !(rule.agreement?.setting === 'dont' && rule.agreement.value === true) && /^[1-7][CDHS]$/.test(call);
+}
+
 const SIMPLE_OVERCALL_SUIT_QUALITY = 'two of A/K/Q or three of A/K/Q/J/10';
 
 /// Show honors actually recorded by a qualifying suit-quality check.
@@ -1468,7 +1457,8 @@ function overcallHonorText(evidence: { honors: ('A' | 'K' | 'Q' | 'J' | 'T')[];
 
 /// Explain only the matching natural-overcall rule, never a different meaning of the same call.
 export function getNaturalOvercallSupportLine(result: BidEvalResult, rule: BidRule): string | null {
-  if (SANDWICH_SUIT_OVERCALL_IDS.includes(rule.id)) {
+  if (rule.auctionContext?.stage === 'sandwichOvercalling' && rule.callCategory?.includes('natural') === true &&
+      result.normalizedCall !== '1NT') {
     const { check, candidate, strength } = naturalSuitOvercallEvidence(result, rule.id);
     if (check === undefined || candidate?.ruleApplies !== true || strength === undefined) return null;
     const honors = overcallHonorText(check);
@@ -1476,8 +1466,8 @@ export function getNaturalOvercallSupportLine(result: BidEvalResult, rule: BidRu
       check.level === 2 && check.length === 5
       ? `${check.honors.join(', ')} meet the exceptional-five standard (three of A/K/Q/J, including two of A/K/Q)`
       : honors ?? 'the suit meets the good-honor standard';
-    const double = SANDWICH_DOUBLE_IDS.map((id) => findCallDiagnostic(result, id, 'Double').candidate)
-      .find((item) => item?.ruleApplies === true);
+    const double = getApplicableCandidateCalls(result).find(({ rule, call }) =>
+      isSandwichTakeoutDouble(rule) && call === 'Double');
     const support = double?.callEvidence?.requirements?.find((item) => item.kind === 'unbidSuitSupport');
     const otherMajor = support?.kind === 'unbidSuitSupport' && support.testedLengths?.some(({ suit }) =>
       (suit === 'H' || suit === 'S') && !check.call.endsWith(suit)) === true;
@@ -1491,32 +1481,36 @@ export function getNaturalOvercallSupportLine(result: BidEvalResult, rule: BidRu
       (candidate.callEvidence?.requirements?.some((item) => item.kind === 'openerSuitLength') ?
         ` Your shortness in opener's suit also meets the requirement.` : '') + `${comparison} [${rule.id}]`;
   }
-  if (rule.id === SANDWICH_NT_OVERCALL_ID) {
-    const { candidate, hcp, balanced, stoppers } = naturalOneNtOvercallEvidence(result, rule.id);
+  if (isNaturalNtOvercall(rule, 'sandwichOvercalling', '1NT')) {
+    const { candidate, hcp, balanced, stoppers } = naturalNtOvercallEvidence(
+      findCallDiagnostic(result, rule.id, '1NT').candidate);
     if (candidate?.ruleApplies !== true || hcp === undefined || balanced?.passed !== true ||
         stoppers.length !== 2 || !stoppers.every((stopper) => stopper.passed)) return null;
-    const double = qualifyingOvercallAlternative(result, [SANDWICH_DOUBLE_ID], '1NT');
+    const double = getApplicableCandidateCalls(result).find(({ rule, call }) =>
+      isSandwichTakeoutDouble(rule) && call === 'Double')?.call;
     const comparison = double === 'Double' ? ' Double also qualifies, asking partner to choose ' +
       'an unbid suit instead of describing your balanced hand and both stoppers.' : '';
-    return `Your ${hcp.actual} HCP and balanced distribution meet the 16–18 HCP requirement. ` +
+    return `Your ${hcp.actual} HCP and balanced distribution meet the ${strengthRange(hcp)} requirement. ` +
       `You have basic stoppers in ${stoppers.map(namedStopperSuit).join(' and ')}. ` +
       `This natural 1NT overcall uses a fixed range.${comparison} [${rule.id}]`;
   }
-  if (NATURAL_SUIT_OVERCALL_IDS.includes(rule.id)) {
+  if (result.normalizedCall !== null && isEconomicalDirectSuitOvercall(rule, result.normalizedCall)) {
     const { check, candidate, strength } = naturalSuitOvercallEvidence(result, rule.id);
     if (check === undefined || candidate?.ruleApplies !== true) return null;
-    if (rule.id === NATURAL_ONE_NT_DEFENSE_SUIT_ID && strength?.passed === true) {
+    if (isNaturalOneNtDefenseSuit(rule) && strength?.passed === true) {
       const honors = overcallHonorText(check);
       if (honors === null) return null;
-      return `Your ${strength.hcp} HCP meet the 7-HCP minimum. Your ${check.length}-card ` +
+      return `Your ${strength.hcp} HCP meet the ${strength.min}-HCP minimum. Your ${check.length}-card ` +
         `${suitName(result.normalizedCall ?? check.call)} suit has the required length; ${honors}. ` +
         `This natural two-level overcall offers the named suit as trumps; it does not ` +
         `promise another suit [${rule.id}].`;
     }
-    const double = qualifyingOvercallAlternative(result, [ORDINARY_IDS[0]],
+    // Compare only the ordinary direct takeout Double, not the shape-breaking strong treatment.
+    const double = qualifyingOvercallAlternative(result, [DIRECT_ORDINARY_DOUBLE_ID],
       result.normalizedCall ?? check.call);
     const jump = getApplicableCandidateCalls(result).find((item) =>
-      JUMP_OVERCALL_IDS.includes(item.rule.id) &&
+      findCallDiagnostic(result, item.rule.id, item.call).diagnostic?.callEvidence?.jumpOvercallSuit?.some(
+        ({ call, passed }) => call === item.call && passed) === true &&
       item.call[1] === check.call[1] && item.call !== check.call);
     const comparison = double === 'Double'
       ? ` A takeout Double also qualifies, inviting partner to choose among unbid ` +
@@ -1549,16 +1543,17 @@ export function getNaturalOvercallSupportLine(result: BidEvalResult, rule: BidRu
     }
     return null;
   }
-  if (rule.id === NATURAL_ONE_NT_OVERCALL_ID) {
-    const { candidate, hcp, balanced, stopper } = naturalOneNtOvercallEvidence(result);
+  if (isNaturalNtOvercall(rule, 'overcalling', '1NT')) {
+    const { candidate, hcp, balanced, stopper } = naturalNtOvercallEvidence(
+      findCallDiagnostic(result, rule.id, '1NT').candidate);
     if (candidate?.ruleApplies !== true || hcp === undefined ||
         balanced?.passed !== true || stopper?.passed !== true) return null;
     const double = qualifyingOvercallAlternative(result,
-      [...ORDINARY_IDS, ...STRONG_IDS], '1NT');
+      [...ORDINARY_TAKEOUT_DOUBLE_IDS, ...STRONG_TAKEOUT_DOUBLE_IDS], '1NT');
     const comparison = double === 'Double'
       ? ' Takeout Double also qualifies, but asks partner to choose an unbid suit ' +
         'rather than describing your balanced hand and stopper directly.' : '';
-    return `Your ${hcp.actual} HCP and balanced distribution meet the 15–18 HCP ` +
+    return `Your ${hcp.actual} HCP and balanced distribution meet the ${strengthRange(hcp)} ` +
       `requirement for a natural 1NT overcall. You have a stopper in ` +
       `${namedStopperSuit(stopper)}.${comparison} [${rule.id}]`;
   }
@@ -1571,40 +1566,43 @@ export function getNaturalOvercallFailureLines(result: BidEvalResult): string[] 
   if (result.userCallMatchingRules.length > 0 || result.normalizedCall === null) return [];
   const entered = result.normalizedCall;
   if (entered === '1NT') {
-    const sandwich = naturalOneNtOvercallEvidence(result, SANDWICH_NT_OVERCALL_ID);
-    if (sandwich.candidate !== undefined) {
+    const sandwich = findNaturalNtOvercallCandidate(result, 'sandwichOvercalling', '1NT');
+    if (sandwich !== undefined) {
       const lines: string[] = [];
-      const { hcp, balanced, stoppers } = sandwich;
-      if (hcp?.passed === false) lines.push(`Natural sandwich 1NT requires 16–18 HCP; ` +
-        `you have ${hcp.actual} [${SANDWICH_NT_OVERCALL_ID}].`);
+      const { hcp, balanced, stoppers } = naturalNtOvercallEvidence(sandwich);
+      if (hcp?.passed === false) lines.push(`Natural sandwich 1NT requires ${strengthRange(hcp)}; ` +
+        `you have ${hcp.actual} [${sandwich.rule.id}].`);
       if (balanced?.passed === false) lines.push(`Natural sandwich 1NT requires balanced distribution ` +
-        `[${SANDWICH_NT_OVERCALL_ID}].`);
+        `[${sandwich.rule.id}].`);
       for (const stopper of stoppers.filter((item) => !item.passed)) {
         lines.push(`Natural sandwich 1NT requires a stopper in both opposing suits; ` +
-          `you lack one in ${namedStopperSuit(stopper)} [${SANDWICH_NT_OVERCALL_ID}].`);
+          `you lack one in ${namedStopperSuit(stopper)} [${sandwich.rule.id}].`);
       }
       return lines;
     }
-    const { candidate, hcp, balanced, stopper } = naturalOneNtOvercallEvidence(result);
+    const { candidate, hcp, balanced, stopper } = naturalNtOvercallEvidence(
+      findNaturalNtOvercallCandidate(result, 'overcalling', '1NT'));
     if (candidate === undefined || candidate.ruleApplies || hcp === undefined ||
         balanced === undefined || stopper === undefined) return [];
     const lines: string[] = [];
-    if (!hcp.passed) lines.push(`A natural 1NT overcall requires 15–18 HCP; your hand has ` +
-      `${hcp.actual} [${NATURAL_ONE_NT_OVERCALL_ID}].`);
+    if (!hcp.passed) lines.push(`A natural 1NT overcall requires ${strengthRange(hcp)}; your hand has ` +
+      `${hcp.actual} [${candidate.rule.id}].`);
     if (!balanced.passed) lines.push(`A natural 1NT overcall requires balanced distribution ` +
-      `[${NATURAL_ONE_NT_OVERCALL_ID}].`);
+      `[${candidate.rule.id}].`);
     if (!stopper.passed) lines.push(`A natural 1NT overcall requires a stopper in ` +
       `${namedStopperSuit(stopper)}; your hand lacks one ` +
-      `[${NATURAL_ONE_NT_OVERCALL_ID}].`);
+      `[${candidate.rule.id}].`);
     return lines;
   }
-  for (const ruleId of SANDWICH_SUIT_OVERCALL_IDS) {
+  for (const { rule } of result.ruleDiagnostics) {
+    if (rule.auctionContext?.stage !== 'sandwichOvercalling') continue;
+    const ruleId = rule.id;
     const { check, candidate, strength } = naturalSuitOvercallEvidence(result, ruleId);
     if (check === undefined) continue;
     const lines: string[] = [];
     if (!check.passed) {
       const standard = check.sixCardsRequired === true ? 'a good six-card or longer suit' :
-        ruleId.endsWith('simple-raise') ?
+        rule.auctionContext?.sandwichResponseKind === 'naturalSimpleRaise' ?
         (check.level === 3 ? 'a good six-card or longer suit' :
           'a good six-card or longer suit, or a good five-card suit including an ace or king') :
         check.level === 1 ? `a good five-card or longer suit (${SIMPLE_OVERCALL_SUIT_QUALITY})` :
@@ -1621,13 +1619,13 @@ export function getNaturalOvercallFailureLines(result: BidEvalResult): string[] 
       `This selected overcall treatment requires at most two cards in opener's suit; you have ${shortness.actual} [${ruleId}].`);
     return lines;
   }
-  for (const ruleId of NATURAL_SUIT_OVERCALL_IDS) {
-    const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
-    if (diagnostic?.rule.calls?.includes(entered) !== true) continue;
+  for (const { rule } of result.ruleDiagnostics) {
+    if (!isEconomicalDirectSuitOvercall(rule, entered) || rule.calls?.includes(entered) !== true) continue;
+    const ruleId = rule.id;
     const { check, candidate, strength } = naturalSuitOvercallEvidence(result, ruleId);
     if (check === undefined) continue;
     const lines: string[] = [];
-    if (ruleId === NATURAL_ONE_NT_DEFENSE_SUIT_ID) {
+    if (isNaturalOneNtDefenseSuit(rule)) {
       if (check.length < 6) {
         lines.push(`This natural defense of strong 1NT uses a six-card minimum for ${entered}; you have ` +
           `${check.length} cards [${ruleId}].`);
@@ -1637,7 +1635,7 @@ export function getNaturalOvercallFailureLines(result: BidEvalResult): string[] 
           `(${SIMPLE_OVERCALL_SUIT_QUALITY}) [${ruleId}].`);
       }
       if (strength?.passed === false) {
-        lines.push(`BiddyBop uses at least 7 HCP for this natural defense; you have ` +
+        lines.push(`BiddyBop uses at least ${strength.min} HCP for this natural defense; you have ` +
           `${strength.hcp} [${ruleId}].`);
       }
       return lines;
@@ -1671,10 +1669,6 @@ export function getNaturalOvercallFailureLines(result: BidEvalResult): string[] 
   return [];
 }
 
-
-
-
-
 function naturalSuitOvercallEvidence(result: BidEvalResult, ruleId: string) {
   const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
   const check = diagnostic?.callEvidence?.naturalOvercallSuit?.find(
@@ -1684,8 +1678,23 @@ function naturalSuitOvercallEvidence(result: BidEvalResult, ruleId: string) {
   return { check, candidate, strength: candidate?.callEvidence?.naturalOvercallStrength };
 }
 
-function naturalOneNtOvercallEvidence(result: BidEvalResult, ruleId = NATURAL_ONE_NT_OVERCALL_ID) {
-  const { candidate } = findCallDiagnostic(result, ruleId, '1NT');
+/// Locate the actual evaluated natural notrump call in the specified initial overcall stage.
+/// The same printed call has different strength and stopper requirements in different stages.
+function findNaturalNtOvercallCandidate (result: BidEvalResult,
+    stage: 'overcalling' | 'sandwichOvercalling' | 'balancing', call: '1NT' | '2NT'):
+    CandidateCallMatch | undefined {
+  return result.ruleDiagnostics.filter(({ rule }) => isNaturalNtOvercall(rule, stage, call))
+    .flatMap(({ candidates }) => candidates).find((candidate) => candidate.call === call);
+}
+
+function isNaturalNtOvercall (rule: BidRule, stage: 'overcalling' | 'sandwichOvercalling' | 'balancing',
+    call: '1NT' | '2NT'): boolean {
+  return rule.kind === 'overcall' && rule.auctionContext?.stage === stage &&
+    rule.callCategory?.includes('natural') === true && rule.calls?.includes(call) === true;
+}
+
+/// Preserve all evaluated stoppers: sandwich 1NT checks two opposing suits rather than one.
+function naturalNtOvercallEvidence (candidate: CandidateCallMatch | undefined) {
   const checks = candidate?.callEvidence?.requirements;
   const hcp = checks?.find((item) => item.kind === 'hcp');
   const balanced = checks?.find((item) => item.kind === 'balanced');
@@ -1704,28 +1713,19 @@ function naturalOneNtOvercallEvidence(result: BidEvalResult, ruleId = NATURAL_ON
 //// Natural defenses against opposing weak-two openings
 ///
 
-const WEAK_TWO_SUIT_IDS = [
-  'overcall-weak-two-natural-suit-at-two-level',
-  'overcall-weak-two-natural-suit-at-three-level',
-];
-const WEAK_TWO_NT_ID = 'overcall-weak-two-natural-2nt-with-stopper';
 const WEAK_TWO_HONORS = '2 of top 3 honors or 3 of top 5 honors';
-
-
-
-
 
 /// Use only rule/refiner decisions and point checks that were actually evaluated.
 export function getWeakTwoOvercallSupportLine(result: BidEvalResult, rule: BidRule): string | null {
-  if (WEAK_TWO_SUIT_IDS.includes(rule.id)) {
-    const { choice, candidate, hcp, points } = weakTwoSuitEvidence(result, rule.id);
-    if (choice?.passed !== true || candidate?.ruleApplies !== true ||
+  const { choice, candidate, hcp, points } = weakTwoSuitEvidence(result, rule.id);
+  if (choice !== undefined) {
+    if (choice.passed !== true || candidate?.ruleApplies !== true ||
         hcp?.passed !== true || points?.passed !== true) return null;
     const lengthPoints = points.actual - hcp.actual;
     const lengthText = `${lengthPoints} length point${lengthPoints === 1 ? '' : 's'}`;
-    const economical = choice.requiredLength === 6
+    const economical = choice.call.startsWith('3')
       ? `${choice.call} is the cheapest available ${suitName(choice.call)} bid. ` : '';
-    const level = choice.requiredLength === 5 ? 'two' : 'three';
+    const level = choice.call.startsWith('2') ? 'two' : 'three';
     const honors = overcallHonorText(choice);
     if (honors === null) return null;
     return `Your ${choice.length}-card ${suitName(choice.call)} suit qualifies because ${honors}. ` +
@@ -1734,15 +1734,16 @@ export function getWeakTwoOvercallSupportLine(result: BidEvalResult, rule: BidRu
       `That meets the ${points.min}-point and ${choice.requiredLength}-card requirements ` +
       `for a natural ${level}-level overcall [${rule.id}].`;
   }
-  if (rule.id === WEAK_TWO_NT_ID) {
-    const { candidate, hcp, balanced, stopper } = weakTwoNtEvidence(result);
+  if (isNaturalNtOvercall(rule, 'overcalling', '2NT')) {
+    const { candidate, hcp, balanced, stopper } = naturalNtOvercallEvidence(
+      findCallDiagnostic(result, rule.id, '2NT').candidate);
     if (candidate?.ruleApplies !== true || hcp?.passed !== true ||
         balanced?.passed !== true || stopper?.passed !== true) return null;
     const doubleAlsoFits = result.ruleDiagnostics.some(({ rule: other, candidates }) =>
       other.kind === 'overcall' &&
       candidates.some(({ call, ruleApplies }) => call === 'Double' && ruleApplies));
     return `Your balanced hand has ${hcp.actual} HCP and a stopper in ` +
-      `${namedStopperSuit(stopper)}, meeting the 15–18 HCP requirements for a natural ` +
+      `${namedStopperSuit(stopper)}, meeting the ${strengthRange(hcp)} requirements for a natural ` +
       '2NT overcall. ' + (doubleAlsoFits
         ? 'Although a takeout Double also qualifies, 2NT directly describes your ' +
           'balanced hand and stopper. ' : '') + `[${rule.id}]`;
@@ -1756,19 +1757,21 @@ export function getWeakTwoOvercallFailureLines(result: BidEvalResult): string[] 
   if (result.normalizedCall === null || result.userCallMatchingRules.length !== 0) return [];
   const entered = result.normalizedCall;
   if (entered === '2NT') {
-    const { candidate, hcp, balanced, stopper } = weakTwoNtEvidence(result);
+    const { candidate, hcp, balanced, stopper } = naturalNtOvercallEvidence(
+      findNaturalNtOvercallCandidate(result, 'overcalling', '2NT'));
     if (candidate === undefined || candidate.ruleApplies ||
         hcp === undefined || balanced === undefined || stopper === undefined) return [];
     const lines: string[] = [];
-    if (!hcp.passed) lines.push(`Natural 2NT over a weak two requires 15–18 HCP; ` +
-      `your hand has ${hcp.actual} [${WEAK_TWO_NT_ID}].`);
+    if (!hcp.passed) lines.push(`Natural 2NT over a weak two requires ${strengthRange(hcp)}; ` +
+      `your hand has ${hcp.actual} [${candidate.rule.id}].`);
     if (!balanced.passed) lines.push(`Natural 2NT over a weak two requires balanced ` +
-      `distribution [${WEAK_TWO_NT_ID}].`);
+      `distribution [${candidate.rule.id}].`);
     if (!stopper.passed) lines.push(`Natural 2NT over a weak two requires a ` +
-      `stopper in ${namedStopperSuit(stopper)}; your hand lacks one [${WEAK_TWO_NT_ID}].`);
+      `stopper in ${namedStopperSuit(stopper)}; your hand lacks one [${candidate.rule.id}].`);
     return lines;
   }
-  for (const id of WEAK_TWO_SUIT_IDS) {
+  for (const { rule: { id }, callEvidence } of result.ruleDiagnostics) {
+    if (callEvidence?.weakTwoSuit === undefined) continue;
     const { choice, candidate, hcp, points } = weakTwoSuitEvidence(result, id);
     if (choice === undefined) continue;
     if (!choice.isCheapest) {
@@ -1819,40 +1822,17 @@ function weakTwoSuitEvidence(result: BidEvalResult, id: string) {
     points: points?.kind === 'totalPoints' ? points : undefined };
 }
 
-function weakTwoNtEvidence(result: BidEvalResult) {
-  const { candidate } = findCallDiagnostic(result, WEAK_TWO_NT_ID, '2NT');
-  const checks = candidate?.callEvidence?.requirements;
-  const hcp = checks?.find((item) => item.kind === 'hcp');
-  const balanced = checks?.find((item) => item.kind === 'balanced');
-  const stopper = checks?.find((item) => item.kind === 'stopper');
-  return { candidate,
-    hcp: hcp?.kind === 'hcp' ? hcp : undefined,
-    balanced: balanced?.kind === 'balanced' ? balanced : undefined,
-    stopper: stopper?.kind === 'stopper' ? stopper : undefined };
-}
 
 ///
 //// Initial DONT overcalls, distinct from partner's DONT advances
 ///
 
-const DONT_INITIAL_IDS = [
-  'overcall-dont-single-suit-double', 'overcall-dont-clubs-plus-higher',
-  'overcall-dont-diamonds-plus-major', 'overcall-dont-majors',
-  'overcall-dont-natural-spades',
-];
 const DONT_HONORS = '2 of top 3 honors or 3 of top 5 honors';
 const DONT_NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
                       'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'];
 
-
-
-
-
-
-
 /// Use the shape and honor observations captured by the actual applicability function.
 export function getDontInitialSupportLine(result: BidEvalResult, rule: BidRule): string | null {
-  if (!DONT_INITIAL_IDS.includes(rule.id)) return null;
   const { candidate } = findCallDiagnostic(result, rule.id);
   const info = candidate?.callEvidence?.dontInitial;
   if (candidate?.ruleApplies !== true || info === undefined) return null;
@@ -1863,11 +1843,11 @@ export function getDontInitialSupportLine(result: BidEvalResult, rule: BidRule):
     if (honors === null) return null;
     const evidence = `Your ${dontNumber(info.lengths[suit])} ${dontSuit(suit)} qualify because ` +
       `${honors}. You have ${info.hcp} HCP. `;
-    if (rule.id === 'overcall-dont-single-suit-double') {
+    if (candidate.call === 'Double') {
       return evidence + 'With one long non-spade suit and no second four-card suit, Double ' +
         `describes this hand. It is artificial, not a penalty Double [${rule.id}].`;
     }
-    if (rule.id === 'overcall-dont-natural-spades') {
+    if (candidate.call === '2S') {
       return evidence + 'With one long spade suit and no second four-card suit, natural ' +
         `2S describes this hand rather than the artificial Double [${rule.id}].`;
     }
@@ -1879,9 +1859,9 @@ export function getDontInitialSupportLine(result: BidEvalResult, rule: BidRule):
     const qualityHonors = info.qualityHonors.find((item) => item.suit === quality);
     const honors = qualityHonors === undefined ? null : overcallHonorText(qualityHonors);
     if (honors === null) return null;
-    const meaning = rule.id === 'overcall-dont-clubs-plus-higher'
+    const meaning = candidate.call === '2C'
       ? 'Bid 2C to show clubs and an unspecified higher suit.'
-      : rule.id === 'overcall-dont-diamonds-plus-major'
+      : candidate.call === '2D'
       ? 'Bid 2D to show diamonds and an unspecified major.'
       : 'Bid 2H to show both majors.';
     return `Your ${dontNumber(info.lengths[lower])} ${dontSuit(lower)} and ` +
@@ -1898,8 +1878,8 @@ export function getDontInitialSupportLine(result: BidEvalResult, rule: BidRule):
 export function getDontInitialFailureLines(result: BidEvalResult): string[] {
   if (result.userCallMatchingRules.length !== 0 || result.normalizedCall === null) return [];
   const entered = result.normalizedCall;
-  const diagnostic = result.ruleDiagnostics.find(({ rule }) =>
-    DONT_INITIAL_IDS.includes(rule.id) && rule.calls?.includes(entered) === true);
+  const diagnostic = result.ruleDiagnostics.find(({ candidates }) => candidates.some(({ call, callEvidence }) =>
+    call === entered && callEvidence?.dontInitial !== undefined));
   const candidate = diagnostic?.candidates.find(({ call }) => call === entered);
   const info = candidate?.callEvidence?.dontInitial;
   if (candidate === undefined || candidate.ruleApplies || info === undefined ||
@@ -1965,12 +1945,10 @@ export function getDontInitialFailureLines(result: BidEvalResult): string[] {
         `(${DONT_HONORS}) [${diagnostic.rule.id}].`);
     }
   }
-  const alternative = result.ruleDiagnostics.find(({ rule, candidates }) =>
-    DONT_INITIAL_IDS.includes(rule.id) && rule.id !== diagnostic.rule.id &&
-    candidates.some(({ call, ruleApplies }) => ruleApplies && call !== entered));
-  const otherCall = alternative?.candidates.find(({ call, ruleApplies }) =>
-    ruleApplies && call !== entered)?.call;
-  if (alternative !== undefined && otherCall !== undefined) {
+  const alternative = getApplicableCandidateCalls(result).find(({ rule, call, callEvidence }) =>
+    rule.id !== diagnostic.rule.id && call !== entered && callEvidence?.dontInitial !== undefined);
+  if (alternative !== undefined) {
+    const otherCall = alternative.call;
     const name = otherCall === 'Double' ? 'the one-suited DONT Double' :
       otherCall === '2S' ? 'natural DONT 2S' : `the ${otherCall} treatment`;
     lines.push(`Your hand instead qualifies for ${name} [${alternative.rule.id}].`);
@@ -1990,24 +1968,19 @@ function dontSuit(suit: 'C' | 'D' | 'H' | 'S'): string {
 //// Preemptive jump-overcall explanations
 ///
 
-const JUMP_OVERCALL_IDS = [
-  'overcall-preemptive-jump-at-two-level',
-  'overcall-preemptive-jump-at-three-level',
-  'overcall-preemptive-jump-at-four-level',
-];
 const JUMP_OVERCALL_HONORS = 'at least two of the top three honors (A/K/Q) or ' +
   'three of the top five (A/K/Q/J/10)';
 
 /// Explain an actual qualifying jump, not an economical natural overcall at the same level.
 export function getJumpOvercallSupportLine(result: BidEvalResult, rule: BidRule): string | null {
-  if (!JUMP_OVERCALL_IDS.includes(rule.id) || result.normalizedCall === null) return null;
+  if (result.normalizedCall === null) return null;
   const { check, candidate, hcp } = jumpOvercallEvidence(result, rule.id);
   if (check?.passed !== true || candidate?.ruleApplies !== true || hcp?.passed !== true) {
     return null;
   }
   const range = strengthRange(hcp);
   const economical = getApplicableCandidateCalls(result).find((item) =>
-    NATURAL_SUIT_OVERCALL_IDS.includes(item.rule.id) &&
+    isEconomicalDirectSuitOvercall(item.rule, item.call) &&
     item.call[1] === result.normalizedCall?.[1] &&
     item.call !== result.normalizedCall);
   const comparison = economical === undefined ? '' :
@@ -2027,9 +2000,9 @@ export function getJumpOvercallSupportLine(result: BidEvalResult, rule: BidRule)
 export function getJumpOvercallFailureLines(result: BidEvalResult): string[] {
   if (result.userCallMatchingRules.length > 0 || result.normalizedCall === null) return [];
   const entered = result.normalizedCall;
-  for (const ruleId of JUMP_OVERCALL_IDS) {
-    const diagnostic = result.ruleDiagnostics.find(({ rule }) => rule.id === ruleId);
-    if (diagnostic?.rule.calls?.includes(entered) !== true) continue;
+  for (const { rule, callEvidence } of result.ruleDiagnostics) {
+    if (callEvidence?.jumpOvercallSuit === undefined || rule.calls?.includes(entered) !== true) continue;
+    const ruleId = rule.id;
     const { check, candidate, hcp } = jumpOvercallEvidence(result, ruleId);
     // A non-jump never reaches the jump-specific suitability checks.
     if (check === undefined) continue;
