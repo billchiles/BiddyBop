@@ -7165,7 +7165,7 @@ function isOpenerOneNtRebidRule (rule: BidRule): boolean {
 /// Describe why this particular rebid fits the hand, distinguishing normal descriptions,
 /// stronger invitations, and game-forcing treatments. Do not choose among other valid calls.
 export function getOpenerOneLevelNewSuitRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (! isOpenerOneLevelNewSuitRule(rule)) return [];
+  if (!isOpenerOneLevelNewSuitRule(rule)) return [];
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const facts = candidate.callEvidence?.openerOneLevelNewSuitRebid;
@@ -7178,10 +7178,15 @@ export function getOpenerOneLevelNewSuitRebidLines(result: BidEvalResult, rule: 
   const other = rebidSuit === null ? '' : suitPlural(`1${rebidSuit}` as Call);
   const id = rule.id;
   const call = candidate.call;
+  const categories = rule.callCategory ?? [];
+  const raise = rebidSuit === responseSuit;
+  const repeat = rebidSuit === openingSuit;
+  const secondSuit = rebidSuit !== null && !raise && !repeat;
+  const fallback = diagnostic?.callEvidence?.openerFiveCardMinorFallback;
   const points = candidate.callEvidence?.requirements?.find((item) =>
     item.kind === 'totalPoints');
   const valuation = points?.kind === 'totalPoints' ?
-    (rule.id.includes('-raise-') || rule.id.includes('-splinter-') ?
+    (points.valuation === 'shortage' ?
       `${points.actual} total points with shortage (${hcp} HCP + ${shortagePoints} ` +
       `shortage point${shortagePoints === 1 ? '' : 's'})` :
       `${points.actual} total points with length (${hcp} HCP + ${lengthPoints} ` +
@@ -7189,70 +7194,70 @@ export function getOpenerOneLevelNewSuitRebidLines(result: BidEvalResult, rule: 
     `${hcp} HCP`;
   const forcing = `Responder's one-level new suit is forcing for one round, so opener must bid again.`;
   let explanation: string;
-  if (id.includes('-five-card-minor-fallback-')) {
-    if (diagnostic?.callEvidence?.openerFiveCardMinorFallback !== 'eligible') return [];
+  if (fallback !== undefined) {
+    if (fallback !== 'eligible') return [];
     explanation = `This is the rare five-card minor fallback: your ${openingLength} ${own} would ` +
       `normally be too short for a simple repeat, which promises six. The one-round force ` +
       `cannot be Passed, and you have no suitable four-card support, economical second ` +
       `suit, or suitable natural 1NT rebid. Responder needs three ${own} to guarantee an ` +
       `eight-card fit here. The app includes this unusual fallback for educational value; ` +
       `real-life judgment remains important.`;
-  } else if (id.includes('-1nt-after-')) {
+  } else if (call === '1NT') {
     explanation = `Your balanced ${hcp}-HCP hand qualifies for natural 1NT (12–14 HCP). ` +
       `With only ${responseSupport} ${partner}, you lack the usual four-card raise. ` +
-      (id.includes('-minor-') ?
+      (openingSuit === 'C' || openingSuit === 'D' ?
         `You also have no four-card second suit available at the one level; ` +
         `such a suit should normally be shown before 1NT.` :
         `This describes your minimum without suggesting four-card spade support.`);
-  } else if (id.includes('-2nt-after-')) {
+  } else if (call === '2NT') {
     explanation = `Your ${hcp} HCP and balanced shape meet the 18–19 HCP natural 2NT rebid. ` +
       `You have ${responseSupport} ${partner}, fewer than the four needed for the normal ` +
       `raise. Unlike a six-card jump repeat or support raise, this rebid is judged by HCP, ` +
       `not length or shortage points. It invites game rather than promising a fit.`;
-  } else if (id.includes('-simple-raise-')) {
+  } else if (raise && call[0] === '2') {
     explanation = `Your ${responseSupport} ${partner} provide four-card or longer support, ` +
       `and ${valuation} meet the 12–16 total points with shortage required for a simple raise to ${call}. ` +
       `With 17–18 total points with shortage, opener could make the invitational jump raise; ` +
       `19–21 qualifies for the selected direct game raise.`;
-  } else if (id.includes('-jump-raise-')) {
+  } else if (raise && categories.includes('invitational')) {
     explanation = `With ${responseSupport} ${partner} and ${valuation}, you meet the ` +
       `four-card support and 17–18 total points with shortage required for the invitational ${call}. ` +
       `A simple raise shows only 12–16; direct game requires 19–21 under these rules.`;
-  } else if (id.includes('-game-raise-')) {
+  } else if (raise && categories.includes('signoff')) {
     explanation = `You have ${responseSupport} ${partner} and ${valuation}, satisfying ` +
       `the four-card support and 19–21 total points with shortage required to bid ${call} directly. ` +
       `This places the partnership in game rather than making the weaker invitational jump raise.`;
-  } else if (id.includes('-jump-repeat-')) {
+  } else if (repeat && categories.includes('invitational')) {
     explanation = `Your ${openingLength} ${own} and ${valuation} meet the six-card ` +
       `and 17–18 total-point requirements for a jump repeat to ${call}. ` +
       `An economical repeat shows only 12–16 points; this jump invites game rather ` +
       `than establishing a game force.`;
-  } else if (id.includes('-repeat-minor-') || id.includes('-repeat-major-')) {
+  } else if (repeat && call[0] === '2') {
     explanation = `Your ${openingLength} ${own} and ${valuation} meet the six-card ` +
       `and 12–16 total-point requirements for the economical ${call} repeat. ` +
       `That describes your longer opening suit while fulfilling the one-round force. ` +
       `A jump repeat would require 17–18 total points.`;
-  } else if (id.includes('-reverse-')) {
+  } else if (secondSuit && categories.includes('natural') && categories.includes('forcing')) {
     explanation = `Your ${openingLength} ${own}, ${rebidLength} ${other}, and ${valuation} ` +
       `meet the five-card opening suit, four-card second suit, and 17–21 total-point ` +
       `requirements. This reverse (the second-suit bid forces responder to the three ` +
       `level to return to ${own}) shows extra strength and is forcing.`;
-  } else if (id.includes('-second-suit-')) {
+  } else if (secondSuit && categories.includes('natural') && !categories.includes('gameForcing')) {
     explanation = `Your ${openingLength} ${own}, ${rebidLength} ${other}, and ` +
       `${valuation} support ` +
       `the cheapest natural ${call} rebid. This is not a reverse: responder can ` +
       `return to ${own} at the two level. Unlike a reverse, it does not promise ` +
       `17 or more total points.`;
-  } else if (id.includes('-jump-shift-')) {
+  } else if (secondSuit && categories.includes('natural') && categories.includes('gameForcing')) {
     explanation = `Your ${rebidLength} ${other} and ${valuation} meet this ` +
       `maximum-strength, 19–21 total-point natural jump shift to ${call}. ` +
       `A cheaper non-reverse bid in the same suit would show it without promising ` +
       `these maximum values. This jump establishes a game force.`;
-  } else if (id.includes('-game-in-minor-') || id.includes('-game-same-major-')) {
+  } else if (repeat && categories.includes('signoff')) {
     explanation = `Your ${openingLength} ${own} and ${valuation} meet the ` +
       `seven-card and 19–21 total-point requirements for game in opener's long suit. ` +
       `The direct ${call} does more than invite with a three-level jump repeat.`;
-  } else if (id.includes('-splinter-')) {
+  } else if (secondSuit && categories.includes('conventional') && categories.includes('gameForcing')) {
     explanation = `Your ${responseSupport} ${partner} and ${valuation} support ` +
       `a game-forcing splinter. The ${rebidLength === 0 ? 'void' : 'singleton'} in ` +
       `${other} is shown by artificial ${call}; it does not promise a second suit. ` +
@@ -7550,7 +7555,7 @@ export function getOpenerOneLevelNewSuitRebidFailureLines(result: BidEvalResult)
     if (explanation !== null) return [`${explanation} [${diagnostic.rule.id}]`];
   }
   const fallback = family.find((item) =>
-    item.rule.id === 'opener-rebid-five-card-minor-fallback-after-minor-one-level-new-suit');
+    item.callEvidence?.openerFiveCardMinorFallback !== undefined);
   const reason = fallback?.callEvidence?.openerFiveCardMinorFallback;
   if ((result.normalizedCall === '2C' || result.normalizedCall === '2D') &&
       (reason === 'support-or-notrump' || reason === 'economical-second-suit')) {
@@ -7566,11 +7571,17 @@ export function getOpenerOneLevelNewSuitRebidFailureLines(result: BidEvalResult)
 
 
 
+/// Include ordinary executable rebids and the dedicated sandwich family, including its
+/// scope boundary.  The exceptional quiet strong-minor boundary does not belong to this
+/// explanation family; it has its own judgment guidance.
 function isOpenerOneLevelNewSuitRule(rule: BidRule): boolean {
-  return rule.id.endsWith('-after-minor-one-level-new-suit') ||
-    rule.id.endsWith('-after-major-one-level-new-suit') ||
-    (rule.auctionContext?.stage === 'openerRebid' &&
-     rule.auctionContext.sandwichResponseKind === 'naturalOneLevelNewSuit');
+  const context = rule.auctionContext;
+  return context?.stage === 'openerRebid' &&
+    (context.sandwichResponseKind === 'naturalOneLevelNewSuit' ||
+     (rule.kind === 'openerRebid' && context.openerLevel === 1 &&
+      (context.openerStrain === 'minor' || context.openerStrain === 'major') &&
+      context.responderCall?.kind === 'newSuit' && context.responderCall.level === 1 &&
+      context.responderCall.jump === 0 && context.sandwichResponseKind === undefined));
 }
 
 ///
