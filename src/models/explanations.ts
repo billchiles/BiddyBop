@@ -1,7 +1,7 @@
 /// Student-facing call explanations grounded in evidence produced by the bidding rules.
 /// The qualification and selection decisions remain in their existing rule functions.
 
-import type { CallEvidence, BidRule, BidStage, Call } from './bidding-types';
+import { STRAIN_ORDER, type CallEvidence, type BidRule, type BidStage, type Call } from './bidding-types';
 import { getApplicableCandidateCalls, type BidEvalResult, type BiddingTurnStatus,
          type CandidateCallMatch, type OutstandingForce, type RuleEvalResult } from './biddingEvaluation';
 import type { HandFacts, Seat } from './cards';
@@ -6844,6 +6844,7 @@ export function getNaturalSuitOvercallerRebidFailureLines(result: BidEvalResult)
 /// Explain the selected hand description, and important nearby choices, from evaluated facts.
 /// A second qualifying rebid is still a legitimate description, not a mistake in the exercise.
 export function getOpenerOneNtRebidLines(result: BidEvalResult, rule: BidRule): string[] {
+  if (!isOpenerOneNtRebidRule(rule)) return [];
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const facts = candidate.callEvidence?.openerOneNtRebid;
@@ -6854,6 +6855,9 @@ export function getOpenerOneNtRebidLines(result: BidEvalResult, rule: BidRule): 
   const own = suitPlural(`1${openingSuit}` as Call);
   const second = rebidSuit === null ? '' : suitPlural(`1${rebidSuit}` as Call);
   const selected = candidate.call;
+  const sameSuit = rebidSuit === openingSuit;
+  const secondSuit = rebidSuit !== null && !sameSuit;
+  const fallback = diagnostic?.callEvidence?.openerOneNtFallback;
   const id = `[${rule.id}]`;
   const requirements = candidate.callEvidence?.requirements ?? [];
   const hcpCheck = requirements.find((item) => item.kind === 'hcp');
@@ -6870,52 +6874,33 @@ export function getOpenerOneNtRebidLines(result: BidEvalResult, rule: BidRule): 
     'the jump to three needs 17–18 points and six.';
   const supportedOthers = result.ruleDiagnostics.flatMap((item) => item.candidates)
     .filter((other) => other.ruleApplies && other.call !== selected &&
-      (other.rule.id.includes('-after-minor-1nt') ||
-       other.rule.id.includes('-after-major-1nt')));
+      isOpenerOneNtRebidRule(other.rule));
   const otherDescription = supportedOthers.length === 0 ? '' :
     ` Other qualifying descriptions include ${[...new Set(supportedOthers.map((item) => item.call))]
       .slice(0, 3).join(', ')}; the app does not treat this as the only sound rebid.`;
 
-  if (rule.id === 'opener-rebid-pass-after-minor-1nt') {
+  if (selected === 'Pass' && (openingSuit === 'C' || openingSuit === 'D')) {
     return [`Responder's 1NT over a minor is nonforcing. With ${pointsExplanation} and ` +
       `${balanced ? 'balanced' : 'semi-balanced'} shape, you meet ${totalRequirement} ` +
       `for leaving partner in 1NT. A stronger 18–19 HCP balanced hand can invite ` +
       `with 2NT; a six-card minor may be rebid rather than passed.${otherDescription} ${id}`];
   }
-  if (rule.id === 'opener-rebid-pass-after-major-1nt-passed-hand' ||
-      rule.id === 'opener-rebid-pass-after-major-1nt-nonforcing') {
+  if (selected === 'Pass') {
     return [`${previouslyPassed ? 'Responder previously Passed, so 1NT is nonforcing even ' +
       'under the forcing-1NT agreement.' : 'The selected 1NT response is nonforcing.'} ` +
       `Your ${hcp} HCP and balanced minimum shape satisfy the conservative 12–13 HCP ` +
       `Pass treatment. With a six-card major you could describe your long suit; ` +
       `under an unpassed forcing-1NT agreement Pass would not be permitted.${otherDescription} ${id}`];
   }
-  if ((rule.id.includes('-repeat-minor-after-minor-1nt') ||
-       rule.id.includes('-repeat-major-after-major-1nt')) &&
-      !rule.id.includes('-jump-repeat-')) {
+  if (sameSuit && selected[0] === '2') {
     return [`Your ${openingLength} ${own} and ${pointsExplanation} meet the six-card ` +
       `requirement and ${totalRequirement} for an economical ${selected} rebid. ` +
       `You are describing extra suit length without the strength promised by a jump rebid. ` +
       `${forcingOneNt ? 'This also satisfies responder’s one-round forcing 1NT.' :
         'Responder may Pass this nonforcing rebid.'}${otherDescription} ${id}`];
   }
-  if (rule.id.includes('-lower-second-suit-after-')) {
-    return [`With ${openingLength} ${own}, ${rebidLength} ${second}, and ${pointsExplanation}, ` +
-      `you meet ${totalRequirement} to show an economical second suit. ` +
-      `Because ${selected} is lower-ranking than your opening suit, partner can return ` +
-      `to ${own} at the two level; this is not a reverse.${otherDescription} ${id}`];
-  }
-  if (rule.id.includes('-reverse-after-')) {
-    return [`Your ${openingLength} ${own} and ${rebidLength} ${second} satisfy the ` +
-      `five-card opening-suit and four-card new-suit requirements. With ${pointsExplanation}, ` +
-      `you meet ${totalRequirement} for a reverse. ` +
-      `After ${selected}, responder must bid at the three level to give a simple ` +
-      `preference back to ${own}; the rebid therefore promises extra strength and ` +
-      `forces another call.${otherDescription} ${id}`];
-  }
-  if (rule.id === 'opener-rebid-minor-fallback-after-major-1nt-forcing') {
-    const fallback = diagnostic?.callEvidence?.openerOneNtFallback;
-    if (fallback === undefined) return [];
+  // A manufactured minor is not an ordinary lower-ranking second suit.
+  if (fallback !== undefined) {
     return [`Responder's unpassed 1NT over a major is forcing under the selected agreement, ` +
       `so you cannot Pass. With ${hcp} HCP and ${openingLength} ${own}, no ordinary ` +
       `six-card repeat, economical four-card second suit, strength-qualified reverse, ` +
@@ -6926,33 +6911,47 @@ export function getOpenerOneNtRebidLines(result: BidEvalResult, rule: BidRule): 
       `It fulfills the force but does not promise a normal four-card minor or a known fit; ` +
       `responder must account for this possibility.${otherDescription} ${id}`];
   }
-  if (rule.id.includes('-jump-repeat-minor-after-') ||
-      rule.id.includes('-jump-repeat-major-after-')) {
+  if (secondSuit && selected[0] === '2' &&
+      STRAIN_ORDER.indexOf(rebidSuit) < STRAIN_ORDER.indexOf(openingSuit)) {
+    return [`With ${openingLength} ${own}, ${rebidLength} ${second}, and ${pointsExplanation}, ` +
+      `you meet ${totalRequirement} to show an economical second suit. ` +
+      `Because ${selected} is lower-ranking than your opening suit, partner can return ` +
+      `to ${own} at the two level; this is not a reverse.${otherDescription} ${id}`];
+  }
+  if (secondSuit && selected[0] === '2' &&
+      STRAIN_ORDER.indexOf(rebidSuit) > STRAIN_ORDER.indexOf(openingSuit)) {
+    return [`Your ${openingLength} ${own} and ${rebidLength} ${second} satisfy the ` +
+      `five-card opening-suit and four-card new-suit requirements. With ${pointsExplanation}, ` +
+      `you meet ${totalRequirement} for a reverse. ` +
+      `After ${selected}, responder must bid at the three level to give a simple ` +
+      `preference back to ${own}; the rebid therefore promises extra strength and ` +
+      `forces another call.${otherDescription} ${id}`];
+  }
+  if (sameSuit && selected[0] === '3') {
     return [`With ${openingLength} ${own} and ${pointsExplanation}, ${selected} is the ` +
       `${totalRange === null ? 'medium-strength' : `${totalRange}-point`} invitational jump repeat. ` +
       `${levelComparison} ` +
       `It describes a stronger long-suit hand, not a natural notrump rebid, which uses ` +
       `HCP and balanced shape.${otherDescription} ${id}`];
   }
-  if (rule.id.includes('-2nt-after-minor-1nt') || rule.id.includes('-2nt-after-major-1nt')) {
+  if (selected === '2NT') {
     return [`Your ${hcp} HCP meet the ${hcpCheck?.kind === 'hcp' ?
       `${hcpCheck.min}–${hcpCheck.max}` : '18–19'} HCP natural 2NT invitation. ` +
       `Your hand is ${balanced ? 'balanced' : 'semi-balanced'}; unlike a jump repeat ` +
       `of ${own}, this rebid uses HCP, not length points. Partner may Pass or bid game ` +
       `according to their strength. This invitation does not establish protection in every suit.${otherDescription} ${id}`];
   }
-  if (rule.id === 'opener-rebid-jump-shift-lower-suit-after-minor-1nt' ||
-      rule.id === 'opener-rebid-jump-shift-lower-suit-after-major-1nt') {
+  if (secondSuit && selected[0] === '3' &&
+      STRAIN_ORDER.indexOf(rebidSuit) < STRAIN_ORDER.indexOf(openingSuit)) {
     return [`You have ${openingLength} ${own}, ${rebidLength} ${second}, and ` +
       `${pointsExplanation}. The jump shift ${selected} requires ${totalRequirement} ` +
       `and at least four cards in the second suit. It goes beyond an ` +
       `economical description and establishes a forcing continuation.${otherDescription} ${id}`];
   }
-  if (rule.id === 'opener-rebid-3nt-after-minor-1nt') {
+  if (selected === '3NT') {
     return getOpenerNaturalOneNtGameLines(candidate);
   }
-  if (rule.id.includes('-game-minor-after-minor-1nt') ||
-      rule.id.includes('-game-same-major-after-major-1nt')) {
+  if (sameSuit && rule.callCategory?.includes('signoff') === true) {
     return [`Your ${openingLength} ${own} and ${pointsExplanation} meet the ` +
       `seven-card requirement and ${totalRequirement} for ${selected}. This bids game ` +
       `directly on the long opening suit instead of merely inviting with a ` +
@@ -7087,8 +7086,7 @@ export function getOpenerOneNtRebidFailureLines(result: BidEvalResult): string[]
     }
   }
   for (const diagnostic of result.ruleDiagnostics) {
-    if (! (diagnostic.rule.id.includes('-after-minor-1nt') ||
-           diagnostic.rule.id.includes('-after-major-1nt'))) continue;
+    if (!isOpenerOneNtRebidRule(diagnostic.rule)) continue;
     const candidate = diagnostic.candidates.find((item) => item.call === result.normalizedCall);
     if (candidate === undefined || candidate.ruleApplies) continue;
     const facts = candidate.callEvidence?.openerOneNtRebid;
@@ -7144,6 +7142,19 @@ export function getOpenerOneNtRebidFailureLines(result: BidEvalResult): string[]
     return [`${text} [${diagnostic.rule.id}]`];
   }
   return [];
+}
+
+
+/// Recognize ordinary one-level suit opener rebids after responder's natural 1NT.  Some of
+/// these rules also apply after sandwich interference.  The distinct competitive treatments
+/// share openerOneNtRebid evidence but declare sandwichResponseKind instead of this response
+/// context; they have their own explanations and must not enter the ordinary comparison list.
+function isOpenerOneNtRebidRule (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return rule.kind === 'openerRebid' && context?.stage === 'openerRebid' &&
+    context.openerLevel === 1 && (context.openerStrain === 'minor' || context.openerStrain === 'major') &&
+    context.responderCall?.kind === 'notrump' && context.responderCall.level === 1 &&
+    context.sandwichResponseKind === undefined;
 }
 
 
@@ -7367,7 +7378,7 @@ function getOpenerSandwichContinuationLines (candidate: CandidateCallMatch): str
     description = `Your ${value}, ${shapeText} distribution and basic stopper in ${stoppers} qualify for natural ${call}. ` +
       (categories.includes('invitational') ? 'This is an invitation to game.' :
         categories.includes('signoff') ? 'This places the partnership in game.' : 'This describes the minimum balanced range.');
-    if (candidate.rule.id === 'opener-rebid-2nt-after-sandwich-1nt')
+    if (response === '1NT' && call === '2NT' && categories.includes('invitational'))
       description += ' The invitation does not establish protection in every suit.';
   } else {
     const suit = call.slice(-1) as keyof typeof lengths;
