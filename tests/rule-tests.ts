@@ -139,6 +139,7 @@ function runAllRuleTests (): void {
     runInitialOvercallExplanationRuleIdentityTests,
     runInitialResponseExplanationRuleIdentityTests,
     runInitialAdvanceExplanationRuleIdentityTests,
+    runCompetitiveAdvanceExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5665,6 +5666,51 @@ function runInitialAdvanceExplanationRuleIdentityTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Initial advance explanation rule identity: ${checks} checks.\n`);
+  return failures;
+}
+
+/// Preserve the family prefix but rename each treatment suffix.  The competitive
+/// advance explanations use the actual call and requirements within each family.
+/// The redoubled escape needs no ID recognition at all.
+function runCompetitiveAdvanceExplanationRuleIdentityTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const familyPrefix = /^advance-(?:suit-overcall|one-level-suit-overcall|two-level-suit-overcall|takeout-double)-after-(?:responder-raise|responder-natural-action|negative-double)-/;
+  for (const { deals } of RULE_TEST_DEAL_BUCKETS) for (const deal of deals) {
+    const { board } = makeRuleTestBoard(deal);
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, recorded] of deal.practiceAuction.entries()) {
+      const auction = deal.practiceAuction.slice(0, index);
+      if (getNextBiddingRuleStage(board.dealer, auction, system) !== 'advancing') continue;
+      const current = evaluateCurrentContextRules(board, auction, system);
+      const relevant = current.ruleDiagnostics.filter(({ rule }) => familyPrefix.test(rule.id) ||
+        rule.id === 'advance-takeout-double-after-responder-redouble-weak-suit-escape');
+      const renames = relevant.map(({ rule }, i) => ({ id: rule.id,
+        replacement: `${rule.id.match(familyPrefix)?.[0] ?? ''}renamed-treatment-${i}` }));
+      if (renames.length === 0) continue;
+      const normalize = (lines: string[]): string[] => lines.map((line) =>
+        renames.reduce((text, { id, replacement }) => text.replaceAll(id, replacement), line));
+      const status = getBiddingTurnStatus(board, auction, system);
+      const seat = getNextSeat(board.dealer, auction);
+      const handFacts = getHandFacts(board.deal[seat]);
+      const calls = new Set([recorded, 'Pass' as Call, ...relevant.flatMap(({ rule }) => rule.calls ?? [])]);
+      for (const call of calls) {
+        if (!isLegalCall(call, auction)) continue;
+        const result = evaluateUserCall(call, board, auction, system);
+        const renamed = renames.reduce((value, { id, replacement }) =>
+          renameExplanationTestRule(value, id, replacement), result);
+        const request = { title: 'Competitive advance', call, status, result, handFacts,
+          auctionLength: auction.length, previewLines: [], seatLabel: seat, recordedUnjudged: false };
+        checks++;
+        if (JSON.stringify(normalize(getBidExplanationLines(request))) !==
+            JSON.stringify(getBidExplanationLines({ ...request, result: renamed }))) {
+          failures++;
+          console.error(`FAIL competitive advance explanation depends on treatment suffix: ${deal.description}, ${auction.join(' ')}, ${call}.`);
+        }
+      }
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Competitive advance explanation treatment identity: ${checks} checks.\n`);
   return failures;
 }
 
