@@ -141,6 +141,7 @@ function runAllRuleTests (): void {
     runInitialAdvanceExplanationRuleIdentityTests,
     runCompetitiveAdvanceExplanationRuleIdentityTests,
     runOvercallerRebidExplanationRuleIdentityTests,
+    runOpenerOneNtRebidExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5756,6 +5757,51 @@ function runOvercallerRebidExplanationRuleIdentityTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Overcaller rebid explanation rule identity: ${checks} checks.\n`);
+  return failures;
+}
+
+/// Ordinary and sandwich-specific opener rebids after responder's 1NT must both retain
+/// their own explanations when executable rule IDs are replaced.
+function runOpenerOneNtRebidExplanationRuleIdentityTests (): number {
+  let failures = 0;
+  let checks = 0;
+  for (const { deals } of RULE_TEST_DEAL_BUCKETS) for (const deal of deals) {
+    const { board } = makeRuleTestBoard(deal);
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, recorded] of deal.practiceAuction.entries()) {
+      const auction = deal.practiceAuction.slice(0, index);
+      const stage = getNextBiddingRuleStage(board.dealer, auction, system);
+      if (stage !== 'openerRebid') continue;
+      const current = evaluateCurrentContextRules(board, auction, system);
+      const relevant = current.ruleDiagnostics.filter(({ rule, candidates }) =>
+        rule.kind === 'openerRebid' && candidates.some((candidate) =>
+          candidate.callEvidence?.openerOneNtRebid !== undefined));
+      const renames = relevant.map(({ rule }, i) => ({ id: rule.id,
+        replacement: `renamed-opener-one-nt-rebid-${i}` }));
+      if (renames.length === 0) continue;
+      const normalize = (lines: string[]): string[] => lines.map((line) =>
+        renames.reduce((text, { id, replacement }) => text.replaceAll(id, replacement), line));
+      const status = getBiddingTurnStatus(board, auction, system);
+      const seat = getNextSeat(board.dealer, auction);
+      const handFacts = getHandFacts(board.deal[seat]);
+      const calls = new Set([recorded, 'Pass' as Call, ...relevant.flatMap(({ rule }) => rule.calls ?? [])]);
+      for (const call of calls) {
+        if (!isLegalCall(call, auction)) continue;
+        const result = evaluateUserCall(call, board, auction, system);
+        const renamed = renames.reduce((value, { id, replacement }) =>
+          renameExplanationTestRule(value, id, replacement), result);
+        const request = { title: 'Opener rebid after 1NT', call, status, result, handFacts,
+          auctionLength: auction.length, previewLines: [], seatLabel: seat, recordedUnjudged: false };
+        checks++;
+        if (JSON.stringify(normalize(getBidExplanationLines(request))) !==
+            JSON.stringify(getBidExplanationLines({ ...request, result: renamed }))) {
+          failures++;
+          console.error(`FAIL opener rebid after 1NT explanation depends on rule ID: ${deal.description}, ${auction.join(' ')}, ${call}.`);
+        }
+      }
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Opener rebid after 1NT explanation rule identity: ${checks} checks.\n`);
   return failures;
 }
 
