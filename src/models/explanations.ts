@@ -8696,107 +8696,85 @@ function getMinorRaisePlacementFailureLines (result: BidEvalResult): string[] {
   return [];
 }
 
-const OPENER_RAISE_RULE_IDS = [
-  'opener-rebid-pass-after-minor-simple-raise',
-  'opener-rebid-raise-to-three-after-minor-simple-raise',
-  'opener-rebid-3nt-after-minor-simple-raise',
-  'opener-rebid-game-minor-after-minor-simple-raise',
-  'opener-rebid-pass-after-minor-limit-raise',
-  'opener-rebid-3nt-after-minor-limit-raise',
-  'opener-rebid-game-minor-after-minor-limit-raise',
-  'opener-rebid-pass-after-major-limit-raise',
-  'opener-rebid-game-raise-after-major-limit-raise',
-  'opener-rebid-pass-after-major-simple-raise',
-  'opener-rebid-invite-three-after-major-simple-raise',
-  'opener-rebid-competitive-three-after-major-simple-raise',
-  'opener-rebid-competitive-three-after-major-simple-raise-double',
-  'opener-rebid-help-suit-game-try-after-major-simple-raise',
-  'opener-rebid-2nt-game-try-after-major-simple-raise',
-  'opener-rebid-game-raise-after-major-simple-raise',
-  'opener-rebid-splinter-after-major-simple-raise',
-];
-
+/// Natural simple and limit raises, including their ordinary rules reused in competition.
+function isOpenerRaiseRule (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return rule.kind === 'openerRebid' && context?.stage === 'openerRebid' &&
+    context.openerLevel === 1 && (context.openerStrain === 'minor' || context.openerStrain === 'major') &&
+    context.responderCall?.kind === 'raise' &&
+    ((context.responderCall.level === 2 && context.responderCall.jump === 0) ||
+     (context.responderCall.level === 3 && context.responderCall.jump === 1));
+}
 
 
 /// A matched rule supplies the meaning; these actual hand facts explain its qualification.
 export function getOpenerRaiseRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!OPENER_RAISE_RULE_IDS.includes(rule.id)) return [];
+  if (!isOpenerRaiseRule(rule)) return [];
   const candidate = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
   if (candidate === undefined) return [];
   const id = rule.id;
   const call = candidate.call;
   const suitLength = facts.lengths[call.slice(-1) as keyof HandFacts['lengths']];
-  const valuation = openerRaiseValue(id, facts);
+  const valuation = openerRaiseValue(rule, facts);
+  const major = rule.auctionContext?.openerStrain === 'major';
+  const limit = rule.auctionContext?.responderCall?.level === 3;
+  const categories = rule.callCategory ?? [];
   let reason: string;
-  switch (id) {
-    case 'opener-rebid-pass-after-minor-simple-raise':
-      reason = 'Responder’s natural raise to two of the minor is nonforcing. ' +
-        'With 12–16 length-adjusted points, stopping in the partscore is reasonable.';
-      break;
-    case 'opener-rebid-raise-to-three-after-minor-simple-raise':
-      reason = 'With 17–18 length-adjusted points, raising the agreed minor to three ' +
-        'invites game. Responder can decline; 3NT is normally the more attractive minor-fit game.';
-      break;
-    case 'opener-rebid-pass-after-minor-limit-raise':
-      reason = 'Responder’s natural jump raise to three of the minor invites game. ' +
-        'A 12–13-point minimum can decline and stop at the three level.';
-      break;
-    case 'opener-rebid-pass-after-major-limit-raise':
-      reason = 'Responder’s jump raise invites game with approximately 11–12 support points. ' +
-        'At 12–13 support points, declining is legitimate; at exactly 13 the game ' +
-        'raise also qualifies, so working honors and trump texture matter.';
-      break;
-    case 'opener-rebid-game-raise-after-major-limit-raise':
-      reason = 'Responder has invited major-suit game. At 14 or more support points ' +
-        'the app accepts; exactly 13 is a judgment boundary where Pass also qualifies. ' +
-        'Shortage is relevant because the major fit is established.';
-      break;
-    case 'opener-rebid-pass-after-major-simple-raise':
-      reason = 'Responder’s simple raise shows limited support and is not forcing. ' +
-        'With 12–16 support points, opener need not continue toward game.';
-      break;
-    case 'opener-rebid-invite-three-after-major-simple-raise':
-      reason = `With ${suitLength} trumps and 17–18 support points, voluntary ${call} ` +
-        'after two opponent Passes invites game. Responder may Pass or bid four; ' +
-        'this is not the obstructive competitive treatment.';
-      break;
-    case 'opener-rebid-competitive-three-after-major-simple-raise':
-    case 'opener-rebid-competitive-three-after-major-simple-raise-double':
-      reason = `With ${suitLength} trumps and 12–16 support points, ${call} ` +
-        'after the opponent’s intervention is competitive or obstructive, not ' +
-        'a game invitation. With no opponent intervention, the app instead ' +
-        'requires 17–18 support points for a voluntary invitational 3-major.';
-      break;
-    case 'opener-rebid-help-suit-game-try-after-major-simple-raise':
-      reason = `Your ${suitLength}-card ${suitPlural(call)} meets the three-card ` +
-        'minimum for a natural help-suit game try, with 17–18 support points. ' +
-        'Responder should look for working honors or useful shortness there before ' +
-        'deciding on game. The app does not determine that this is the best help suit.';
-      break;
-    case 'opener-rebid-2nt-game-try-after-major-simple-raise':
-      reason = 'The balanced 17–18 HCP hand qualifies for a natural 2NT game try. ' +
-        'This treatment uses HCP, not shortage points; responder may decline or accept ' +
-        'the invitation, with the agreed major still a possible final contract.';
-      break;
-    case 'opener-rebid-game-raise-after-major-simple-raise':
-      reason = 'With 19+ shortage-adjusted support points and the major fit known, ' +
-        'the app bids game directly rather than inviting. Very strong hands may ' +
-        'still have slam ambitions requiring additional bidding judgment.';
-      break;
-    case 'opener-rebid-splinter-after-major-simple-raise':
-      reason = `Your ${suitLength === 0 ? 'void' : 'singleton'} in ${suitPlural(call)}, ` +
-        'five or more trumps and 19+ support points permit an artificial game-forcing ' +
-        'splinter. This names shortness, not a natural second suit; further slam ' +
-        'exploration needs additional partnership judgment.';
-      break;
-    default:
-      return [];
+  if (!major && !limit && call === 'Pass') {
+    reason = 'Responder’s natural raise to two of the minor is nonforcing. ' +
+      'With 12–16 length-adjusted points, stopping in the partscore is reasonable.';
+  } else if (!major && !limit && categories.includes('invitational')) {
+    reason = 'With 17–18 length-adjusted points, raising the agreed minor to three ' +
+      'invites game. Responder can decline; 3NT is normally the more attractive minor-fit game.';
+  } else if (!major && limit && call === 'Pass') {
+    reason = 'Responder’s natural jump raise to three of the minor invites game. ' +
+      'A 12–13-point minimum can decline and stop at the three level.';
+  } else if (major && limit && call === 'Pass') {
+    reason = 'Responder’s jump raise invites game with approximately 11–12 support points. ' +
+      'At 12–13 support points, declining is legitimate; at exactly 13 the game ' +
+      'raise also qualifies, so working honors and trump texture matter.';
+  } else if (major && limit && categories.includes('signoff')) {
+    reason = 'Responder has invited major-suit game. At 14 or more support points ' +
+      'the app accepts; exactly 13 is a judgment boundary where Pass also qualifies. ' +
+      'Shortage is relevant because the major fit is established.';
+  } else if (major && !limit && call === 'Pass') {
+    reason = 'Responder’s simple raise shows limited support and is not forcing. ' +
+      'With 12–16 support points, opener need not continue toward game.';
+  } else if (isOpenerVoluntaryThreeMajorRaise(rule)) {
+    reason = `With ${suitLength} trumps and 17–18 support points, voluntary ${call} ` +
+      'after two opponent Passes invites game. Responder may Pass or bid four; ' +
+      'this is not the obstructive competitive treatment.';
+  } else if (major && !limit && categories.includes('natural') && !categories.includes('invitational') && !categories.includes('signoff')) {
+    reason = `With ${suitLength} trumps and 12–16 support points, ${call} ` +
+      'after the opponent’s intervention is competitive or obstructive, not ' +
+      'a game invitation. With no opponent intervention, the app instead ' +
+      'requires 17–18 support points for a voluntary invitational 3-major.';
+  } else if (major && !limit && call !== '2NT' && categories.includes('invitational') && categories.includes('forcing')) {
+    reason = `Your ${suitLength}-card ${suitPlural(call)} meets the three-card ` +
+      'minimum for a natural help-suit game try, with 17–18 support points. ' +
+      'Responder should look for working honors or useful shortness there before ' +
+      'deciding on game. The app does not determine that this is the best help suit.';
+  } else if (major && !limit && call === '2NT') {
+    reason = 'The balanced 17–18 HCP hand qualifies for a natural 2NT game try. ' +
+      'This treatment uses HCP, not shortage points; responder may decline or accept ' +
+      'the invitation, with the agreed major still a possible final contract.';
+  } else if (major && !limit && categories.includes('signoff')) {
+    reason = 'With 19+ shortage-adjusted support points and the major fit known, ' +
+      'the app bids game directly rather than inviting. Very strong hands may ' +
+      'still have slam ambitions requiring additional bidding judgment.';
+  } else if (major && !limit && categories.includes('conventional')) {
+    reason = `Your ${suitLength === 0 ? 'void' : 'singleton'} in ${suitPlural(call)}, ` +
+      'five or more trumps and 19+ support points permit an artificial game-forcing ' +
+      'splinter. This names shortness, not a natural second suit; further slam ' +
+      'exploration needs additional partnership judgment.';
+  } else {
+    return [];
   }
   const alternatives = [...new Set(result.ruleDiagnostics.flatMap((item) =>
     item.candidates.filter((other) => other.ruleApplies && other.call !== call &&
-      OPENER_RAISE_RULE_IDS.includes(other.rule.id)).map((other) => other.call)))];
+      isOpenerRaiseRule(other.rule)).map((other) => other.call)))];
   const choices = alternatives.length === 0 ? '' :
     ` Also supported: ${alternatives.slice(0, 3).join(', ')}. The app does not require ` +
     'one unique choice when their conditions overlap.';
@@ -8810,7 +8788,7 @@ export function getOpenerRaiseRebidFailureLines(
   const call = result.normalizedCall;
   for (const diagnostic of result.ruleDiagnostics) {
     const rule = diagnostic.rule;
-    if (!OPENER_RAISE_RULE_IDS.includes(rule.id) ||
+    if (!isOpenerRaiseRule(rule) ||
         rule.appliesWhen === undefined || typeof rule.appliesWhen === 'function') continue;
     const candidate = diagnostic.candidates.find((item) =>
       item.call === call && !item.ruleApplies);
@@ -8826,11 +8804,11 @@ export function getOpenerRaiseRebidFailureLines(
         ? `${points.min}–${points.max}`
         : points.min !== undefined ? `at least ${points.min}` : `at most ${points.max}`;
       const measure = points.valuation === 'shortage' ? 'support points' : 'total points';
-      const contest = rule.id === 'opener-rebid-invite-three-after-major-simple-raise'
+      const contest = isOpenerVoluntaryThreeMajorRaise(rule)
         ? ' Without opponent competition, a voluntary three-level raise is an invitation, ' +
           'not a minimum-strength obstructive action.' : '';
       return [`${call} requires ${required} ${measure}; your hand has ` +
-        `${openerRaiseValue(rule.id, facts)}.${contest} [${rule.id}]`];
+        `${openerRaiseValue(rule, facts)}.${contest} [${rule.id}]`];
     }
     const hcp = limits.hcp;
     if (hcp !== undefined &&
@@ -8864,11 +8842,19 @@ export function getOpenerRaiseRebidFailureLines(
   return [];
 }
 
-function openerRaiseValue(id: string, facts: HandFacts): string {
-  if (id === 'opener-rebid-2nt-game-try-after-major-simple-raise') {
+/// A voluntary three-major invitation differs from both the competitive raise and help-suit try.
+function isOpenerVoluntaryThreeMajorRaise (rule: BidRule): boolean {
+  const categories = rule.callCategory ?? [];
+  return isOpenerRaiseRule(rule) && rule.auctionContext?.openerStrain === 'major' &&
+    rule.auctionContext.responderCall?.level === 2 && categories.includes('invitational') &&
+    !categories.includes('forcing');
+}
+
+function openerRaiseValue(rule: BidRule, facts: HandFacts): string {
+  if (rule.calls?.length === 1 && rule.calls[0] === '2NT') {
     return `${facts.hcp} HCP with balanced shape`;
   }
-  const majorFit = id.includes('-after-major-');
+  const majorFit = rule.auctionContext?.openerStrain === 'major';
   const bonus = majorFit ? facts.shortPoints : facts.lengthPoints;
   const label = majorFit ? 'shortage' : 'length';
   const total = majorFit ? facts.totalPointsWShortage : facts.totalPointsWLength;
@@ -8880,26 +8866,42 @@ function openerRaiseValue(id: string, facts: HandFacts): string {
 //// Opener explanations after Jacoby 2NT, responder splinters, and jump shifts
 ///
 
-const OPENER_CONVENTIONAL_IDS = [
-  'opener-rebid-shortness-after-major-jacoby-2nt',
-  'opener-rebid-side-suit-after-major-jacoby-2nt',
-  'opener-rebid-game-in-opening-major-after-major-jacoby-2nt',
-  'opener-rebid-3nt-after-major-jacoby-2nt',
-  'opener-rebid-strong-3-major-after-major-jacoby-2nt',
-  'opener-rebid-game-in-opening-major-after-major-splinter',
-  'opener-rebid-control-after-major-splinter',
-  'opener-rebid-pass-after-weak-jump-shift',
-  'opener-rebid-raise-after-strong-jump-shift',
-  'opener-rebid-repeat-opening-suit-after-strong-jump-shift',
-  'opener-rebid-new-suit-after-strong-jump-shift',
-  'opener-rebid-notrump-after-strong-jump-shift',
-];
+function isOpenerConventionalRule (rule: BidRule): boolean {
+  return isOpenerJacobyRule(rule) || isOpenerSplinterResponseRule(rule) || isOpenerJumpShiftRule(rule);
+}
+
+function isOpenerJacobyRule (rule: BidRule): boolean {
+  return rule.kind === 'openerRebid' && rule.auctionContext?.stage === 'openerRebid' &&
+    rule.agreement?.setting === 'majorGameForceWithSupport' && rule.agreement.value === 'jacoby2NT';
+}
+
+function isOpenerSplinterResponseRule (rule: BidRule): boolean {
+  const response = rule.auctionContext?.responderCall;
+  return rule.kind === 'openerRebid' && rule.auctionContext?.stage === 'openerRebid' &&
+    rule.agreement?.setting === 'splinters' && rule.agreement.value === true &&
+    response?.kind === 'newSuit' && response.jump === 2;
+}
+
+function isOpenerJumpShiftRule (rule: BidRule): boolean {
+  return rule.kind === 'openerRebid' && rule.auctionContext?.stage === 'openerRebid' &&
+    rule.agreement?.setting === 'jumpShift';
+}
+
+/// A Jacoby new-suit description can name either minor, unlike the agreed-major strength rebids.
+function isOpenerJacobySideSuitRule (rule: BidRule, level: 3 | 4): boolean {
+  return isOpenerJacobyRule(rule) && rule.calls?.includes(`${level}C`) === true &&
+    rule.calls.includes(`${level}D`);
+}
+
+function isOpenerSplinterControlRule (rule: BidRule): boolean {
+  return isOpenerSplinterResponseRule(rule) && rule.callCategory?.includes('conventional') === true;
+}
 
 /// Describe opener's qualifying continuation after Jacoby 2NT, a splinter, or
 /// a strong jump shift without changing the established forcing obligation.
 export function getOpenerConventionalRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!OPENER_CONVENTIONAL_IDS.includes(rule.id)) return [];
+  if (!isOpenerConventionalRule(rule)) return [];
   const candidate = result.ruleDiagnostics.find((entry) => entry.rule.id === rule.id)
     ?.candidates.find((entry) => entry.ruleApplies && entry.call === result.normalizedCall);
   const info = candidate?.callEvidence?.openerConventionalRebid;
@@ -8909,97 +8911,85 @@ export function getOpenerConventionalRebidLines(
   const openingLength = facts.lengths[info.openingSuit];
   const splinterSuit = info.responseSuit === null ? 'the splinter suit'
     : suitPlural(`1${info.responseSuit}` as Call);
+  const jacoby = isOpenerJacobyRule(rule);
+  const splinter = isOpenerSplinterResponseRule(rule);
   let reason: string;
-  switch (rule.id) {
-    case 'opener-rebid-shortness-after-major-jacoby-2nt':
-      reason = `With ${facts.hcp} HCP and a ${suitLength === 0 ? 'void' : 'singleton'} in ` +
-        `${suitPlural(call)}, describe shortness first. Jacoby 2NT has already ` +
-        'established the major fit and forced game; this new-suit rebid is artificial.';
-      break;
-    case 'opener-rebid-side-suit-after-major-jacoby-2nt':
-      reason = `Your ${suitLength} ${suitPlural(call)} contain ` +
-        `${info.topFourHonors} of A/K/Q/J. The four-level side-suit treatment ` +
-        'requires at least five cards and two of those honors. It remains a ' +
-        'legitimate alternative when a three-level shortness description also qualifies.';
-      break;
-    case 'opener-rebid-game-in-opening-major-after-major-jacoby-2nt':
-      reason = `With ${facts.hcp} HCP and no singleton or void, ${call} is ` +
-        'the minimum (up to 13 HCP) fast-arrival rebid after Jacoby 2NT. ' +
-        'Responder has already forced game; opener is not inviting it.';
-      break;
-    case 'opener-rebid-3nt-after-major-jacoby-2nt':
-      reason = `With ${facts.hcp} HCP and no singleton or void, 3NT ` +
-        'conventionally shows the medium 14–15 HCP opener. This is NOT a proposal ' +
-        'to play notrump; the major remains agreed trump and game is forced.';
-      break;
-    case 'opener-rebid-strong-3-major-after-major-jacoby-2nt':
-      reason = `With ${facts.hcp} HCP and no shortness, three of the agreed ` +
-        'major shows strong 16–21 HCP and slam interest. Responder cannot Pass ' +
-        'below game after the Jacoby 2NT game force.';
-      break;
-    case 'opener-rebid-game-in-opening-major-after-major-splinter': {
-      const diagnostic = result.ruleDiagnostics.find((item) =>
-        item.rule.id === 'opener-rebid-control-after-major-splinter');
-      const control = diagnostic?.callEvidence?.openerSplinterControl;
-      const actualControl = diagnostic?.candidates.find((item) => item.ruleApplies);
-      reason = `Responder's splinter shows a game-forcing major fit and shortness in ` +
-        `${splinterSuit}. Choosing ${call} keeps the agreed major as trump. `;
-      if (control !== undefined && control.workingHcp < control.requiredWorkingHcp) {
-        reason += `Your ${facts.hcp} HCP include ${control.wastedHcp} K/Q/J points in ` +
-          `${splinterSuit}; discounting them leaves ${control.workingHcp} working HCP, ` +
-          `below the ${control.requiredWorkingHcp} needed to investigate slam with a ` +
-          'control bid. This hand supports game rather than a control-bidding try.';
-      } else if (actualControl !== undefined) {
-        reason += `${actualControl.call} is also a supported control-bidding alternative, ` +
-          'but the splinter does not require a slam investigation.';
-      } else {
-        reason += 'No control rebid qualifies under the selected treatment; ' +
-          'the splinter does not require a slam investigation.';
-      }
-      break;
+  if (jacoby && call[0] === '3' && info.bidSuit !== null && info.bidSuit !== info.openingSuit) {
+    reason = `With ${facts.hcp} HCP and a ${suitLength === 0 ? 'void' : 'singleton'} in ` +
+      `${suitPlural(call)}, describe shortness first. Jacoby 2NT has already ` +
+      'established the major fit and forced game; this new-suit rebid is artificial.';
+  } else if (jacoby && call[0] === '4' && info.bidSuit !== null && info.bidSuit !== info.openingSuit) {
+    reason = `Your ${suitLength} ${suitPlural(call)} contain ` +
+      `${info.topFourHonors} of A/K/Q/J. The four-level side-suit treatment ` +
+      'requires at least five cards and two of those honors. It remains a ' +
+      'legitimate alternative when a three-level shortness description also qualifies.';
+  } else if (jacoby && call === `4${info.openingSuit}`) {
+    reason = `With ${facts.hcp} HCP and no singleton or void, ${call} is ` +
+      'the minimum (up to 13 HCP) fast-arrival rebid after Jacoby 2NT. ' +
+      'Responder has already forced game; opener is not inviting it.';
+  } else if (jacoby && call === '3NT') {
+    reason = `With ${facts.hcp} HCP and no singleton or void, 3NT ` +
+      'conventionally shows the medium 14–15 HCP opener. This is NOT a proposal ' +
+      'to play notrump; the major remains agreed trump and game is forced.';
+  } else if (jacoby && call === `3${info.openingSuit}`) {
+    reason = `With ${facts.hcp} HCP and no shortness, three of the agreed ` +
+      'major shows strong 16–21 HCP and slam interest. Responder cannot Pass ' +
+      'below game after the Jacoby 2NT game force.';
+  } else if (splinter && !isOpenerSplinterControlRule(rule)) {
+    const diagnostic = result.ruleDiagnostics.find((item) =>
+      isOpenerSplinterControlRule(item.rule));
+    const control = diagnostic?.callEvidence?.openerSplinterControl;
+    const actualControl = diagnostic?.candidates.find((item) => item.ruleApplies);
+    reason = `Responder's splinter shows a game-forcing major fit and shortness in ` +
+      `${splinterSuit}. Choosing ${call} keeps the agreed major as trump. `;
+    if (control !== undefined && control.workingHcp < control.requiredWorkingHcp) {
+      reason += `Your ${facts.hcp} HCP include ${control.wastedHcp} K/Q/J points in ` +
+        `${splinterSuit}; discounting them leaves ${control.workingHcp} working HCP, ` +
+        `below the ${control.requiredWorkingHcp} needed to investigate slam with a ` +
+        'control bid. This hand supports game rather than a control-bidding try.';
+    } else if (actualControl !== undefined) {
+      reason += `${actualControl.call} is also a supported control-bidding alternative, ` +
+        'but the splinter does not require a slam investigation.';
+    } else {
+      reason += 'No control rebid qualifies under the selected treatment; ' +
+        'the splinter does not require a slam investigation.';
     }
-    case 'opener-rebid-control-after-major-splinter':
-      reason = `Responder's splinter shows shortness in ${splinterSuit}. ` +
-        `Your ${facts.hcp} HCP minus ${info.splinterWastedHcp} K/Q/J points ` +
-        `there give ${info.splinterWorkingHcp} working HCP (15+ required). ` +
-        `Your ${info.sideControl ?? 'control'} in ${suitPlural(call)} is the ` +
-        'cheapest available side-suit control below game. This explores slam; ' +
-        'four of the major remains a legitimate game choice.';
-      break;
-    case 'opener-rebid-pass-after-weak-jump-shift':
-      reason = `Responder's weak jump shift promises a six-card-or-longer suit ` +
-        'with approximately 4–7 HCP and is nonforcing. Passing with your ' +
-        `${facts.hcp} HCP respects that preemptive signoff; exceptional ` +
-        'continuations remain matters of judgment.';
-      break;
-    case 'opener-rebid-raise-after-strong-jump-shift':
-      reason = `Responder's strong jump shift already forces game and shows ` +
-        'five or more cards. Your ' +
-        `${info.responseSupport} ${info.responseSuit === null ? 'support cards' : suitPlural(`1${info.responseSuit}` as Call)} ` +
-        'meet the three-card support requirement. An economical raise shows ' +
-        'the fit without consuming unnecessary bidding space.';
-      break;
-    case 'opener-rebid-repeat-opening-suit-after-strong-jump-shift':
-      reason = `Your ${openingLength} ${suitPlural(`1${info.openingSuit}` as Call)} ` +
-        'meet the six-card requirement for an economical repeat. The strong ' +
-        'jump shift already forces game; this does not show a minimum or invite Pass.';
-      break;
-    case 'opener-rebid-new-suit-after-strong-jump-shift':
-      reason = `Your ${suitLength} ${suitPlural(call)} meet the four-card ` +
-        'second-suit requirement. The strong jump shift has already forced game, ' +
-        'so an economical second-suit bid needs no traditional reverse strength.';
-      break;
-    case 'opener-rebid-notrump-after-strong-jump-shift':
-      reason = `With ${facts.hcp} HCP and balanced or semi-balanced shape, ` +
-        `${call} describes your hand economically. Responder's strong jump ` +
-        'shift already forces game; this is not a partscore signoff.';
-      break;
-    default:
-      return [];
+  } else if (splinter && isOpenerSplinterControlRule(rule)) {
+    reason = `Responder's splinter shows shortness in ${splinterSuit}. ` +
+      `Your ${facts.hcp} HCP minus ${info.splinterWastedHcp} K/Q/J points ` +
+      `there give ${info.splinterWorkingHcp} working HCP (15+ required). ` +
+      `Your ${info.sideControl ?? 'control'} in ${suitPlural(call)} is the ` +
+      'cheapest available side-suit control below game. This explores slam; ' +
+      'four of the major remains a legitimate game choice.';
+  } else if (isOpenerJumpShiftRule(rule) && call === 'Pass') {
+    reason = `Responder's weak jump shift promises a six-card-or-longer suit ` +
+      'with approximately 4–7 HCP and is nonforcing. Passing with your ' +
+      `${facts.hcp} HCP respects that preemptive signoff; exceptional ` +
+      'continuations remain matters of judgment.';
+  } else if (isOpenerJumpShiftRule(rule) && info.bidSuit !== null && info.bidSuit === info.responseSuit) {
+    reason = `Responder's strong jump shift already forces game and shows ` +
+      'five or more cards. Your ' +
+      `${info.responseSupport} ${info.responseSuit === null ? 'support cards' : suitPlural(`1${info.responseSuit}` as Call)} ` +
+      'meet the three-card support requirement. An economical raise shows ' +
+      'the fit without consuming unnecessary bidding space.';
+  } else if (isOpenerJumpShiftRule(rule) && info.bidSuit === info.openingSuit) {
+    reason = `Your ${openingLength} ${suitPlural(`1${info.openingSuit}` as Call)} ` +
+      'meet the six-card requirement for an economical repeat. The strong ' +
+      'jump shift already forces game; this does not show a minimum or invite Pass.';
+  } else if (isOpenerJumpShiftRule(rule) && info.bidSuit !== null) {
+    reason = `Your ${suitLength} ${suitPlural(call)} meet the four-card ` +
+      'second-suit requirement. The strong jump shift has already forced game, ' +
+      'so an economical second-suit bid needs no traditional reverse strength.';
+  } else if (isOpenerJumpShiftRule(rule) && call.endsWith('NT')) {
+    reason = `With ${facts.hcp} HCP and balanced or semi-balanced shape, ` +
+      `${call} describes your hand economically. Responder's strong jump ` +
+      'shift already forces game; this is not a partscore signoff.';
+  } else {
+    return [];
   }
   const others = [...new Set(result.ruleDiagnostics.flatMap((entry) =>
     entry.candidates.filter((other) => other.ruleApplies && other.call !== call &&
-      OPENER_CONVENTIONAL_IDS.includes(other.rule.id)).map((other) => other.call)))];
+      isOpenerConventionalRule(other.rule)).map((other) => other.call)))];
   return [`${reason}${others.length > 0 ? ` Other qualifying calls: ${others.slice(0, 3).join(', ')}.` : ''} ` +
     `[${rule.id}]`];
 }
@@ -9079,20 +9069,20 @@ export function getOpenerConventionalRebidFailureLines(result: BidEvalResult): s
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   if (result.normalizedCall !== 'Pass') {
     const shortness = result.ruleDiagnostics.find((item) =>
-      item.rule.id === 'opener-rebid-shortness-after-major-jacoby-2nt');
+      isOpenerJacobySideSuitRule(item.rule, 3));
     const shortnessCandidate = shortness?.candidates.find((item) =>
       item.call === result.normalizedCall && !item.ruleApplies);
     const length = shortnessCandidate?.callEvidence?.openerConventionalRebid?.bidSuitLength;
     if (length !== undefined && length > 1) {
       const supported = getApplicableCandidateCalls(result).find((item) =>
-        item.rule.id === 'opener-rebid-shortness-after-major-jacoby-2nt');
+        isOpenerJacobySideSuitRule(item.rule, 3));
       return [`After Jacoby 2NT, ${result.normalizedCall} promises a singleton or void ` +
         `in ${suitPlural(result.normalizedCall)}. You have ${length} cards there, ` +
         `not the required shortness.${supported === undefined ? '' :
           ` ${supported.call} shows your actual shortness.`} [${shortness!.rule.id}].`];
     }
     const sideSuit = result.ruleDiagnostics.find((item) =>
-      item.rule.id === 'opener-rebid-side-suit-after-major-jacoby-2nt');
+      isOpenerJacobySideSuitRule(item.rule, 4));
     const sideCandidate = sideSuit?.candidates.find((item) =>
       item.call === result.normalizedCall && !item.ruleApplies);
     const side = sideCandidate?.callEvidence?.openerJacobySideSuit;
@@ -9105,11 +9095,11 @@ export function getOpenerConventionalRebidFailureLines(result: BidEvalResult): s
         ` [${sideSuit!.rule.id}].`];
     }
     const controlDiagnostic = result.ruleDiagnostics.find((item) =>
-      item.rule.id === 'opener-rebid-control-after-major-splinter');
+      isOpenerSplinterControlRule(item.rule));
     const control = controlDiagnostic?.callEvidence?.openerSplinterControl;
     const attempted = controlDiagnostic?.rule.calls?.includes(result.normalizedCall);
     const game = getApplicableCandidateCalls(result).find((item) =>
-      item.rule.id === 'opener-rebid-game-in-opening-major-after-major-splinter');
+      isOpenerSplinterResponseRule(item.rule) && !isOpenerSplinterControlRule(item.rule));
     if (control !== undefined && attempted === true && game !== undefined) {
       const id = `[${controlDiagnostic!.rule.id}]`;
       if (control.workingHcp < control.requiredWorkingHcp) {
@@ -9127,9 +9117,8 @@ export function getOpenerConventionalRebidFailureLines(result: BidEvalResult): s
       }
     }
     for (const diagnostic of result.ruleDiagnostics) {
-      if (diagnostic.rule.id !== 'opener-rebid-3nt-after-major-jacoby-2nt' &&
-          diagnostic.rule.id !== 'opener-rebid-strong-3-major-after-major-jacoby-2nt' &&
-          diagnostic.rule.id !== 'opener-rebid-game-in-opening-major-after-major-jacoby-2nt') continue;
+      if (!isOpenerJacobyRule(diagnostic.rule) || isOpenerJacobySideSuitRule(diagnostic.rule, 3) ||
+          isOpenerJacobySideSuitRule(diagnostic.rule, 4)) continue;
       const candidate = diagnostic.candidates.find((item) =>
         item.call === result.normalizedCall && !item.ruleApplies);
       const facts = candidate?.callEvidence?.openerConventionalRebid;
@@ -9150,16 +9139,16 @@ export function getOpenerConventionalRebidFailureLines(result: BidEvalResult): s
     }
     return [];
   }
-  const ids = result.ruleDiagnostics.map((entry) => entry.rule.id);
-  if (ids.some((id) => id.endsWith('-after-major-jacoby-2nt'))) {
+  const rules = result.ruleDiagnostics.map((entry) => entry.rule);
+  if (rules.some(isOpenerJacobyRule)) {
     return ['Jacoby 2NT has forced game and confirmed the major fit. Pass cannot ' +
       'satisfy that obligation; opener must describe the hand or bid game.'];
   }
-  if (ids.some((id) => id.endsWith('-after-major-splinter'))) {
+  if (rules.some(isOpenerSplinterResponseRule)) {
     return ['Responder’s splinter has forced game. Pass is not supported; opener ' +
       'can choose major-suit game or explore slam with a qualifying control.'];
   }
-  if (ids.some((id) => id.endsWith('-after-strong-jump-shift'))) {
+  if (rules.some((rule) => isOpenerJumpShiftRule(rule) && rule.agreement?.value === 'strong')) {
     return ['The selected strong jump-shift agreement forces game. Opener must ' +
       'continue; an economical shape or fit rebid does not deny strength.'];
   }
@@ -9874,8 +9863,7 @@ export function getOpenerOneNtInterferenceFailureLines(result: BidEvalResult): s
   }
   if (call === 'Pass') {
     const fit = result.ruleDiagnostics.find((item) =>
-      item.rule.id === 'opener-rebid-fit-after-1nt-interference-double' ||
-      item.rule.id === 'opener-rebid-dont-off-fit-after-1nt-interference-double');
+      item.callEvidence?.openerOneNtInterference?.treatment === 'doubleFit');
     const e = fit?.callEvidence?.openerOneNtInterference;
     if (e?.treatment === 'doubleFit' && e.fitSuit !== null) {
       return [`Responder's Double is a takeout request, not penalty. You have a four-card ${suitPlural(`1${e.fitSuit}` as Call)} fit and must respond; Pass does not describe it [${fit!.rule.id}].`];
