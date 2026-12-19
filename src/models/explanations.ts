@@ -5325,16 +5325,20 @@ function jumpAdvanceEvidence (diagnostic: RuleEvalResult | undefined, call: Call
 //// Competitive advances after responder raises opener
 ///
 
+/// These prefixes identify the rules for an opposing responder raise; auctionContext
+/// does not distinguish that action from the quiet and other contested advances.
+/// Keep the prefixes coordinated with the corresponding advancing-rules.ts declarations.
 const COMPETITIVE_RAISE_PREFIXES = [
   'advance-one-level-suit-overcall-after-responder-raise-',
   'advance-two-level-suit-overcall-after-responder-raise-',
   'advance-takeout-double-after-responder-raise-',
 ];
+/// This shared natural NT rule covers both ordinary raises and natural responder actions.
+/// Its competitiveNotrump evidence is also used after negative Doubles, so keep this
+/// identity coordinated with the shared rule rather than routing by that evidence alone.
 const COMPETITIVE_NT_ID = 'advance-after-responder-action-natural-notrump';
 
-
-
-
+type CompetitiveAdvanceFamily = 'responderRaise' | 'responderNatural' | 'negativeDouble';
 
 /// Explain only the selected rule and facts evaluated for this particular call.
 export function getCompetitiveRaiseAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
@@ -5348,8 +5352,7 @@ export function getCompetitiveRaiseAdvanceLines(result: BidEvalResult, rule: Bid
   const points = checks.find((item) => item.kind === 'totalPoints');
   const support = checks.find((item) => item.kind === 'partnerSupport');
   const hcp = checks.find((item) => item.kind === 'hcp');
-  const length = checks.find((item) => item.kind === 'suitLength');
-  if (rule.id.endsWith('-pass')) {
+  if (call === 'Pass') {
     const decision = candidate.callEvidence?.competitiveRaisePass;
     if (decision === undefined) return [];
     const opening = decision.partnerAction === 'takeoutDouble' ?
@@ -5358,7 +5361,7 @@ export function getCompetitiveRaiseAdvanceLines(result: BidEvalResult, rule: Bid
     return [`${opening} With ${decision.hcp} HCP and no qualifying competitive ` +
       `raise, natural new suit, or responsive Double under this treatment, Pass is reasonable ${id}.`];
   }
-  if (rule.id.endsWith('-responsive-double')) {
+  if (call === 'Double') {
     const choice = candidate.callEvidence?.responsiveDouble;
     if (choice === undefined) return [];
     const suits = choice.unbidSuits.filter((item) => item.length >= 4)
@@ -5382,42 +5385,24 @@ export function getCompetitiveRaiseAdvanceLines(result: BidEvalResult, rule: Bid
       `in ${stopped.join(' and ')}, ${call} qualifies as ${message}. The stoppers protect ` +
       `against leads in the opponents' naturally bid suits ${id}.`];
   }
-  if (rule.id.endsWith('-support-cuebid') || rule.id.endsWith('-strong-cuebid')) {
+  if (rule.callCategory?.includes('conventional') === true) {
     if (points === undefined) return [];
     if (support !== undefined) {
-      return [`With ${points.actual} total points with shortage and ${support.actual} cards in partner's ` +
+      return [`With ${strengthValue(points, points.valuation ?? 'length')} and ${support.actual} cards in partner's ` +
         `overcalled suit, ${call} is an artificial strong raise, not a natural bid in opener's suit. ` +
         `It forces partner to bid again ${id}.`];
     }
-    return [`With ${points.actual} total points with length, ${call} is a strong artificial ` +
+    return [`With ${strengthValue(points, points.valuation ?? 'length')}, ${call} is a strong artificial ` +
       `cuebid of opener's suit after partner's takeout Double. It does not promise a ` +
       `particular trump fit; partner must bid again ${id}.`];
   }
-  if (rule.id.endsWith('-simple-raise') || rule.id.endsWith('-preemptive-raise')) {
-    if (points === undefined || support === undefined) return [];
-    if (rule.id.endsWith('-preemptive-raise')) {
-      return [`With ${points.actual} total points with shortage and ${support.actual} trumps, ${call} ` +
-        `is a weak preemptive jump raise. It takes away bidding room rather than ` +
-        `inviting game; the jump does not promise extra strength ${id}.`];
-    }
-    return [`With ${points.actual} total points with shortage and ${support.actual} trumps, ${call} ` +
-      `is a constructive, nonforcing raise of partner's overcall. Partner may Pass; ` +
-      `this is not the stronger artificial cuebid ${id}.`];
+  if (points !== undefined && support !== undefined &&
+      rule.callCategory?.includes('natural') === true) {
+    return [competitiveAdvanceRaiseLine(call, points, support, rule, 'responderRaise')];
   }
-  if (rule.id.includes('-new-suit-')) {
-    if (length === undefined) return [];
-    const strength = hcp !== undefined ? `${hcp.actual} HCP` : points !== undefined ?
-      `${points.actual} total points with length` : null;
-    if (strength === null) return [];
-    const forcing = rule.callCategory?.includes('forcing') === true;
-    const quality = rule.id.endsWith('-three-level') ?
-      advancingHonorText(diagnostic?.callEvidence?.competitiveRaiseNewSuit?.considered.find(
-        (item) => item.call === call), call) : null;
-    if (rule.id.endsWith('-three-level') && quality === null) return [];
-    return [`With ${strength} and ${length.actual} ${suitPlural(call)}, ${call} ` +
-      `qualifies as an economical natural new-suit advance.${quality === null ? '' : ` ${quality}`} ` +
-      (forcing ? `It forces partner to bid again` : `It is nonforcing: partner may Pass`) +
-      ` ${id}.`];
+  const newSuit = diagnostic?.callEvidence?.competitiveRaiseNewSuit;
+  if (newSuit !== undefined) {
+    return competitiveAdvanceNewSuitLines(call, candidate, newSuit, 'responderRaise');
   }
   return [];
 }
@@ -5432,7 +5417,7 @@ export function getCompetitiveRaiseAdvanceFailureLines(result: BidEvalResult): s
     if (!competitiveRaiseRule(ruleId) && ruleId !== COMPETITIVE_NT_ID) continue;
     const candidate = diagnostic.candidates.find((item) => item.call === entered);
     if (candidate?.ruleApplies === true) continue;
-    if (entered === 'Pass' && ruleId.endsWith('-pass') && candidate !== undefined) {
+    if (entered === 'Pass' && candidate !== undefined) {
       const decision = candidate.callEvidence?.competitiveRaisePass;
       if (decision === undefined) continue;
       const alternative = supportedAdvanceAlternative(result);
@@ -5448,7 +5433,7 @@ export function getCompetitiveRaiseAdvanceFailureLines(result: BidEvalResult): s
       }
       continue;
     }
-    if (entered === 'Double' && ruleId.endsWith('-responsive-double') && candidate !== undefined) {
+    if (entered === 'Double' && candidate !== undefined) {
       const check = candidate.callEvidence?.responsiveDouble;
       if (check === undefined) continue;
       if (check.points < check.min || (check.max !== undefined && check.points > check.max)) {
@@ -5463,9 +5448,10 @@ export function getCompetitiveRaiseAdvanceFailureLines(result: BidEvalResult): s
       }
       const five = check.unbidSuits.find((item) => item.length >= 5);
       if (five !== undefined) {
-        const alternative = result.ruleDiagnostics.flatMap((item) => item.candidates)
-          .find((item) => item.ruleApplies && item.call[1] === five.suit &&
-            item.rule.id.includes('-new-suit-'));
+        const alternative = result.ruleDiagnostics
+          .filter((item) => item.callEvidence?.competitiveRaiseNewSuit !== undefined)
+          .flatMap((item) => item.candidates)
+          .find((item) => item.ruleApplies && item.call[1] === five.suit);
         if (alternative !== undefined) {
           return [`Your five-card ${suitName(alternative.call)} suit supports the natural ` +
             `${alternative.call} advance instead of a responsive Double under the selected ` +
@@ -5480,7 +5466,7 @@ export function getCompetitiveRaiseAdvanceFailureLines(result: BidEvalResult): s
           `cards under this treatment; your hand does not have that shape [${ruleId}].`];
       }
     }
-    if (ruleId.endsWith('-new-suit-three-level') && candidate === undefined) {
+    if (entered[0] === '3' && candidate === undefined) {
       const checked = diagnostic.callEvidence?.competitiveRaiseNewSuit?.considered
         .find((item) => item.call === entered);
       if (checked?.economical === true && checked.length < 5) {
@@ -5515,28 +5501,8 @@ export function getCompetitiveRaiseAdvanceFailureLines(result: BidEvalResult): s
       }
       continue;
     }
-    const checks = candidate.callEvidence?.requirements ?? [];
-    const support = checks.find((item) => item.kind === 'partnerSupport' && !item.passed);
-    const strength = checks.find((item) =>
-      (item.kind === 'hcp' || item.kind === 'totalPoints') && !item.passed);
-    const length = checks.find((item) => item.kind === 'suitLength' && !item.passed);
-    if (support?.kind === 'partnerSupport') {
-      return [`${entered} needs at least ${support.min} cards in partner's overcalled ` +
-        `suit; you have ${support.actual} [${ruleId}].`];
-    }
-    if (strength?.kind === 'hcp') {
-      return [`${entered} requires ${hcpRangeText(strength)}; ` +
-        `your hand has ${strength.actual} HCP [${ruleId}].`];
-    }
-    if (strength?.kind === 'totalPoints') {
-      const kind = ruleId.includes('takeout-double') ? 'length-adjusted' : 'support';
-      return [`${entered} requires ${strengthRange(strength, kind)}; ` +
-        `you have ${strength.actual} ${kind} points [${ruleId}].`];
-    }
-    if (length?.kind === 'suitLength') {
-      return [`${entered} requires at least ${length.min} ${suitPlural(entered)}; ` +
-        `you have ${length.actual} [${ruleId}].`];
-    }
+    const failure = competitiveAdvanceRequirementFailureLine(candidate, entered, 'responderRaise');
+    if (failure !== null) return [failure];
   }
   return [];
 }
@@ -5550,14 +5516,14 @@ function competitiveRaiseRule(ruleId: string): boolean {
 //// Competitive advances after responder bids naturally
 ///
 
+/// These prefixes identify an opposing natural new suit or natural NT action, not a
+/// raise or negative Double.  Keep them coordinated with advancing-rules.ts.
 const COMPETITIVE_NATURAL_PREFIXES = [
   'advance-suit-overcall-after-responder-natural-action-',
   'advance-one-level-suit-overcall-after-responder-natural-action-',
   'advance-two-level-suit-overcall-after-responder-natural-action-',
   'advance-takeout-double-after-responder-natural-action-',
 ];
-
-
 
 /// Positive messages rely on the evaluated rule, not independent hand checks.
 export function getCompetitiveNaturalAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
@@ -5567,11 +5533,9 @@ export function getCompetitiveNaturalAdvanceLines(result: BidEvalResult, rule: B
   const checks = candidate.callEvidence?.requirements ?? [];
   const points = checks.find((item) => item.kind === 'totalPoints');
   const support = checks.find((item) => item.kind === 'partnerSupport');
-  const hcp = checks.find((item) => item.kind === 'hcp');
-  const length = checks.find((item) => item.kind === 'suitLength');
   const call = result.normalizedCall;
   const id = `[${rule.id}]`;
-  if (rule.id.endsWith('-pass')) {
+  if (call === 'Pass') {
     const choice = candidate.callEvidence?.competitiveNaturalPass;
     if (choice === undefined) return [];
     const context = choice.partnerAction === 'takeoutDouble' ?
@@ -5583,41 +5547,24 @@ export function getCompetitiveNaturalAdvanceLines(result: BidEvalResult, rule: B
     return [`${context} With ${choice.hcp} HCP and no qualifying ${alternatives}, ` +
       `Pass is reasonable under this treatment ${id}.`];
   }
-  if (rule.id.endsWith('-support-cuebid') || rule.id.endsWith('-strong-cuebid')) {
+  if (rule.callCategory?.includes('conventional') === true) {
     if (points === undefined) return [];
     if (support !== undefined) {
-      return [`With ${points.actual} total points with shortage and ${support.actual} cards in partner's ` +
+      return [`With ${strengthValue(points, points.valuation ?? 'length')} and ${support.actual} cards in partner's ` +
         `overcalled suit, ${call} is an artificial strong raise, forcing for one round. ` +
         `You are not showing ${suitPlural(call)} because that is the opponents' opening suit ${id}.`];
     }
-    return [`With ${points.actual} total points with length, ${call} is a strong artificial ` +
+    return [`With ${strengthValue(points, points.valuation ?? 'length')}, ${call} is a strong artificial ` +
       `cuebid of opener's suit. It does not show that suit or promise one particular ` +
       `unbid-suit fit; partner must bid again ${id}.`];
   }
-  if (rule.id.endsWith('-simple-raise') || rule.id.endsWith('-preemptive-raise')) {
-    if (points === undefined || support === undefined) return [];
-    if (rule.id.endsWith('-preemptive-raise')) {
-      return [`With ${points.actual} total points with shortage and ${support.actual} trumps, ${call} ` +
-        `is a weak preemptive jump raise. The purpose is to consume bidding room, ` +
-        `not to invite game ${id}.`];
-    }
-    return [`With ${points.actual} total points with shortage and ${support.actual} trumps, ${call} ` +
-      `is a constructive, nonforcing raise of partner's suit overcall. ` +
-      `Partner may Pass ${id}.`];
+  if (points !== undefined && support !== undefined &&
+      rule.callCategory?.includes('natural') === true) {
+    return [competitiveAdvanceRaiseLine(call, points, support, rule, 'responderNatural')];
   }
-  if (rule.id.includes('-new-suit-') && length !== undefined) {
-    const strength = hcp !== undefined ? `${hcp.actual} HCP` :
-      points !== undefined ? `${points.actual} total points with length` : null;
-    if (strength === null) return [];
-    const quality = rule.id.endsWith('-three-level') ?
-      advancingHonorText(diagnostic?.callEvidence?.competitiveNaturalNewSuit?.considered.find(
-        (item) => item.call === call), call) : null;
-    if (rule.id.endsWith('-three-level') && quality === null) return [];
-    const forcing = rule.callCategory?.includes('forcing') === true;
-    return [`With ${strength} and ${length.actual} ${suitPlural(call)}, ${call} ` +
-      `is an economical natural new-suit advance.${quality === null ? '' : ` ${quality}`} ` +
-      (forcing ? `It forces partner to bid again` : `It is nonforcing: partner may Pass`) +
-      ` ${id}.`];
+  const newSuit = diagnostic?.callEvidence?.competitiveNaturalNewSuit;
+  if (newSuit !== undefined) {
+    return competitiveAdvanceNewSuitLines(call, candidate, newSuit, 'responderNatural');
   }
   return [];
 }
@@ -5632,7 +5579,7 @@ export function getCompetitiveNaturalAdvanceFailureLines(result: BidEvalResult):
     if (!competitiveNaturalRule(ruleId)) continue;
     const candidate = diagnostic.candidates.find((item) => item.call === entered);
     if (candidate?.ruleApplies === true) continue;
-    if (entered === 'Pass' && ruleId.endsWith('-pass') && candidate !== undefined) {
+    if (entered === 'Pass' && candidate !== undefined) {
       const choice = candidate.callEvidence?.competitiveNaturalPass;
       if (choice === undefined) continue;
       const alternative = supportedAdvanceAlternative(result);
@@ -5654,7 +5601,7 @@ export function getCompetitiveNaturalAdvanceFailureLines(result: BidEvalResult):
       }
       continue;
     }
-    if (ruleId.endsWith('-new-suit-three-level') && candidate === undefined) {
+    if (entered[0] === '3' && candidate === undefined) {
       const considered = diagnostic.callEvidence?.competitiveNaturalNewSuit?.considered
         .find((item) => item.call === entered);
       if (considered?.economical !== true) continue;
@@ -5668,27 +5615,8 @@ export function getCompetitiveNaturalAdvanceFailureLines(result: BidEvalResult):
       continue;
     }
     if (candidate === undefined) continue;
-    const checks = candidate.callEvidence?.requirements ?? [];
-    const support = checks.find((item) => item.kind === 'partnerSupport' && !item.passed);
-    const strength = checks.find((item) =>
-      (item.kind === 'hcp' || item.kind === 'totalPoints') && !item.passed);
-    const length = checks.find((item) => item.kind === 'suitLength' && !item.passed);
-    if (support?.kind === 'partnerSupport') {
-      return [`${entered} requires at least ${support.min} cards in partner's ` +
-        `overcalled suit; you have ${support.actual} [${ruleId}].`];
-    }
-    if (strength?.kind === 'hcp') {
-      return [`${entered} requires ${hcpRangeText(strength)}; ` +
-        `you have ${strength.actual} HCP [${ruleId}].`];
-    }
-    if (strength?.kind === 'totalPoints') {
-      const valuation = ruleId.includes('takeout-double') ? 'length-adjusted' : 'support';
-      return [`${entered} requires ${strengthRange(strength, valuation)}; you have ${strength.actual} ${valuation} points [${ruleId}].`];
-    }
-    if (length?.kind === 'suitLength') {
-      return [`${entered} requires at least ${length.min} ${suitPlural(entered)}; ` +
-        `you have ${length.actual} [${ruleId}].`];
-    }
+    const failure = competitiveAdvanceRequirementFailureLine(candidate, entered, 'responderNatural');
+    if (failure !== null) return [failure];
   }
   return [];
 }
@@ -5701,19 +5629,13 @@ function competitiveNaturalRule(ruleId: string): boolean {
 //// Competitive advances after negative Doubles and Redoubles
 ///
 
-const REDOUBLED_TAKEOUT_ESCAPE_ID =
-  'advance-takeout-double-after-responder-redouble-weak-suit-escape';
-
-
-
-
-
 /// Explain the actual qualifying treatment, not every alternative that was considered.
 export function getNegativeDoubleAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
-  if ((!negativeDoubleAdvanceRule(rule.id) &&
-       rule.id !== REDOUBLED_TAKEOUT_ESCAPE_ID) || result.normalizedCall === null) return [];
+  if (result.normalizedCall === null) return [];
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
-  if (candidate?.ruleApplies !== true) return [];
+  const escape = diagnostic?.callEvidence?.redoubledTakeoutEscape;
+  if (candidate?.ruleApplies !== true ||
+      (!negativeDoubleAdvanceRule(rule.id) && escape === undefined)) return [];
   const call = result.normalizedCall;
   const id = `[${rule.id}]`;
   const hcp = minorRequirement(candidate, 'hcp');
@@ -5721,43 +5643,36 @@ export function getNegativeDoubleAdvanceLines(result: BidEvalResult, rule: BidRu
   const support = minorRequirement(candidate, 'partnerSupport');
   const length = minorRequirement(candidate, 'suitLength');
 
-  if (rule.id === REDOUBLED_TAKEOUT_ESCAPE_ID) {
-    const escape = diagnostic?.callEvidence?.redoubledTakeoutEscape;
-    const considered = escape?.considered.find((item) => item.call === call);
-    if (escape === undefined || considered === undefined || points === undefined) return [];
+  if (escape !== undefined) {
+    const considered = escape.considered.find((item) => item.call === call);
+    if (considered === undefined || points === undefined) return [];
     const fallback = considered.length === 3 ?
       `With no four-card unbid suit, this three-card ${suitPlural(call)} response is ` +
         `the fallback; it does not promise four cards.` :
       `Your ${considered.length} ${suitPlural(call)} provide a possible contract strain.`;
     return [`Responder's Redouble shows strength for the opponents. With ` +
-      `${points.actual} total points with length, ${call} is a weak, natural escape ` +
+      `${strengthValue(points, points.valuation ?? 'length')}, ${call} is a weak, natural escape ` +
       `at the cheapest level. ${fallback} It is not an invitation to game ${id}.`];
   }
-  if (rule.id.endsWith('-pass')) {
+  if (call === 'Pass') {
     const pass = candidate.callEvidence?.negativeDoublePass;
     if (pass === undefined) return [];
     return [`Responder's negative Double is artificial and does not oblige you to bid ` +
       `after partner's natural overcall. With ${pass.hcp} HCP and no qualifying ` +
       `constructive raise, natural new suit, or notrump advance, Pass is reasonable ${id}.`];
   }
-  if (rule.id.endsWith('-simple-raise') || rule.id.endsWith('-preemptive-raise')) {
-    if (points === undefined || support === undefined) return [];
-    if (rule.id.endsWith('-preemptive-raise')) {
-      return [`With ${points.actual} total points with shortage and ${support.actual} trumps, ${call} ` +
-        `is a weak preemptive jump raise. It takes bidding space away from the opponents ` +
-        `rather than inviting game; partner may Pass ${id}.`];
-    }
-    return [`With ${points.actual} total points with shortage and ${support.actual} trumps, ${call} ` +
-      `is a constructive, nonforcing raise of partner's overcall. Partner may Pass ${id}.`];
+  if (points !== undefined && support !== undefined &&
+      rule.callCategory?.includes('natural') === true) {
+    return [competitiveAdvanceRaiseLine(call, points, support, rule, 'negativeDouble')];
   }
-  if (rule.id.endsWith('-support-cuebid')) {
-    if (points === undefined || support === undefined) return [];
-    return [`With ${points.actual} total points with shortage and ${support.actual} trumps, ${call} ` +
+  if (rule.callCategory?.includes('conventional') === true && support !== undefined) {
+    if (points === undefined) return [];
+    return [`With ${strengthValue(points, points.valuation ?? 'length')} and ${support.actual} trumps, ${call} ` +
       `is an artificial strong raise of partner's suit. It bids the opponents' opening ` +
       `suit, not a natural suit of your own, and forces partner to bid again. ` +
       `It describes your fit more precisely than a general strength-showing Redouble ${id}.`];
   }
-  if (rule.id.endsWith('-natural-notrump')) {
+  if (call.endsWith('NT')) {
     const stopper = candidate.callEvidence?.requirements?.find((check) =>
       check.kind === 'stopper');
     if (hcp === undefined || stopper?.kind !== 'stopper' || !stopper.passed) return [];
@@ -5768,13 +5683,14 @@ export function getNegativeDoubleAdvanceLines(result: BidEvalResult, rule: BidRu
       `${call} qualifies as ${meaning}. This gives partner more information ` +
       `than a general strength-showing Redouble ${id}.`];
   }
-  if (rule.id.endsWith('-new-suit-two-level')) {
+  if (call[0] === '2' && rule.callCategory?.includes('natural') === true &&
+      diagnostic?.callEvidence?.negativeDoubleNewSuit !== undefined) {
     if (hcp === undefined || length === undefined) return [];
     return [`With ${hcp.actual} HCP and ${length.actual} ${suitPlural(call)}, ` +
       `${call} is a natural economical new-suit advance, forcing partner to bid again. ` +
       `It avoids the suit suggested by responder's negative Double ${id}.`];
   }
-  if (rule.id.endsWith('-redouble-values')) {
+  if (call === 'Redouble') {
     const decision = candidate.callEvidence?.negativeDoubleRedouble;
     if (decision === undefined) return [];
     return [`With ${decision.hcp} HCP and no more descriptive qualifying support ` +
@@ -5789,34 +5705,34 @@ export function getNegativeDoubleAdvanceLines(result: BidEvalResult, rule: BidRu
 export function getNegativeDoubleAdvanceFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const entered = result.normalizedCall;
-  const escape = result.ruleDiagnostics.find((item) => item.rule.id === REDOUBLED_TAKEOUT_ESCAPE_ID);
+  const escape = result.ruleDiagnostics.find((item) => item.callEvidence?.redoubledTakeoutEscape !== undefined);
   const escapeDecision = escape?.callEvidence?.redoubledTakeoutEscape;
-  if (entered === 'Pass' && escapeDecision !== undefined) {
+  if (entered === 'Pass' && escape !== undefined && escapeDecision !== undefined) {
     return [`Pass may be a good bid after the opponents Redouble partner's takeout ` +
       `Double, but that decision depends on defensive and other judgment factors the ` +
       `trainer cannot confirm here. A weak economical suit escape may also be available ` +
-      `[${REDOUBLED_TAKEOUT_ESCAPE_ID}].`];
+      `[${escape.rule.id}].`];
   }
-  if (escapeDecision !== undefined && entered !== 'Pass') {
+  if (escape !== undefined && escapeDecision !== undefined && entered !== 'Pass') {
     const considered = escapeDecision.considered.find((item) => item.call === entered);
     if (considered !== undefined && !considered.eligible) {
       if (considered.length < 4 &&
           (escapeDecision.hasFourCardUnbidSuit || considered.length < 3)) {
         return [`The weak escape to ${entered} requires at least four cards in that suit, ` +
           `or three when no four-card unbid suit exists. You have ${considered.length} ` +
-          `${suitPlural(entered)} [${REDOUBLED_TAKEOUT_ESCAPE_ID}].`];
+          `${suitPlural(entered)} [${escape.rule.id}].`];
       }
       if (considered.cheapest !== entered) {
         return [`A weak suit escape must be made at the cheapest legal level in that suit; ` +
-          `${entered} is not the economical call [${REDOUBLED_TAKEOUT_ESCAPE_ID}].`];
+          `${entered} is not the economical call [${escape.rule.id}].`];
       }
     }
-    const candidate = escape?.candidates.find((item) => item.call === entered);
+    const candidate = escape.candidates.find((item) => item.call === entered);
     const points = candidate === undefined ? undefined : minorRequirement(candidate, 'totalPoints');
     if (points !== undefined && !points.passed) {
       return [`The weak suit escape allows at most eight length-adjusted points; ` +
         `your hand has ${points.actual}. Stronger decisions require additional judgment ` +
-        `[${REDOUBLED_TAKEOUT_ESCAPE_ID}].`];
+        `[${escape.rule.id}].`];
     }
   }
   for (const diagnostic of result.ruleDiagnostics) {
@@ -5824,7 +5740,7 @@ export function getNegativeDoubleAdvanceFailureLines(result: BidEvalResult): str
     const id = `[${diagnostic.rule.id}]`;
     const candidate = diagnostic.candidates.find((item) => item.call === entered);
     if (candidate?.ruleApplies === true) continue;
-    if (entered === 'Pass' && diagnostic.rule.id.endsWith('-pass') && candidate !== undefined) {
+    if (entered === 'Pass' && candidate !== undefined) {
       const pass = candidate.callEvidence?.negativeDoublePass;
       if (pass === undefined) continue;
       const alternative = supportedAdvanceAlternative(result);
@@ -5840,8 +5756,7 @@ export function getNegativeDoubleAdvanceFailureLines(result: BidEvalResult): str
       }
       continue;
     }
-    if (entered === 'Redouble' && diagnostic.rule.id.endsWith('-redouble-values') &&
-        candidate !== undefined) {
+    if (entered === 'Redouble' && candidate !== undefined) {
       const decision = candidate.callEvidence?.negativeDoubleRedouble;
       if (decision === undefined) continue;
       if (decision.hcp < 10) {
@@ -5857,9 +5772,9 @@ export function getNegativeDoubleAdvanceFailureLines(result: BidEvalResult): str
       return [`Redouble with ${decision.hcp} HCP is reserved for hands without a ` +
         `more descriptive support, notrump, or new-suit action ${id}.`];
     }
-    if (diagnostic.rule.id.endsWith('-new-suit-two-level') && candidate === undefined) {
-      const decision = diagnostic.callEvidence?.negativeDoubleNewSuit;
-      const considered = decision?.considered.find((item) => item.call === entered);
+    if (entered[0] === '2' && candidate === undefined &&
+        diagnostic.callEvidence?.negativeDoubleNewSuit !== undefined) {
+      const considered = diagnostic.callEvidence.negativeDoubleNewSuit.considered.find((item) => item.call === entered);
       if (considered !== undefined && considered.impliedByDouble) {
         return [`Responder's negative Double suggests ${suitPlural(entered)} in ` +
           `this auction. The selected natural new-suit advance does not use that suit ` +
@@ -5886,7 +5801,7 @@ export function getNegativeDoubleAdvanceFailureLines(result: BidEvalResult): str
       return [`${entered} requires at least ${length.min} ${suitPlural(entered)}; ` +
         `you have ${length.actual} ${id}.`];
     }
-    if (diagnostic.rule.id.endsWith('-natural-notrump')) {
+    if (entered.endsWith('NT') && candidate.callEvidence?.competitiveNotrump !== undefined) {
       const checks = candidate.callEvidence?.requirements ?? [];
       const shape = checks.find((check) => check.kind === 'balanced');
       const stopper = checks.find((check) => check.kind === 'stopper');
@@ -5901,6 +5816,89 @@ export function getNegativeDoubleAdvanceFailureLines(result: BidEvalResult): str
     }
   }
   return [];
+}
+
+
+/// The sentinel identifies the opposing responder's negative Double, not advancer's call.
+/// Keep the three natural-overcall prefixes and this sentinel coordinated with the
+/// corresponding rule declarations in advancing-rules.ts.
+function negativeDoubleAdvanceRule(ruleId: string): boolean {
+  return ruleId.includes('-after-negative-double-') && (
+    ruleId.startsWith('advance-suit-overcall-') ||
+    ruleId.startsWith('advance-one-level-suit-overcall-') ||
+    ruleId.startsWith('advance-two-level-suit-overcall-'));
+}
+
+/// All three competitive families share the natural raise requirements.  Keep the
+/// auction-specific instructional distinction in the final clause, not in the qualification.
+function competitiveAdvanceRaiseLine (call: Call, points: Extract<Requirement, { kind: 'totalPoints' }>,
+    support: Extract<Requirement, { kind: 'partnerSupport' }>, rule: BidRule,
+    family: CompetitiveAdvanceFamily): string {
+  const id = `[${rule.id}]`;
+  const base = `With ${strengthValue(points, points.valuation ?? 'length')} and ${support.actual} trumps, ${call} `;
+  if (rule.callCategory?.includes('signoff') === true) {
+    const purpose = family === 'responderRaise' ?
+      `It takes away bidding room rather than inviting game; the jump does not promise extra strength` :
+      family === 'responderNatural' ? `The purpose is to consume bidding room, not to invite game` :
+        `It takes bidding space away from the opponents rather than inviting game; partner may Pass`;
+    return `${base}is a weak preemptive jump raise. ${purpose} ${id}.`;
+  }
+  const purpose = family === 'responderRaise' ?
+    `of partner's overcall. Partner may Pass; this is not the stronger artificial cuebid` :
+    family === 'responderNatural' ? `of partner's suit overcall. Partner may Pass` :
+      `of partner's overcall. Partner may Pass`;
+  return `${base}is a constructive, nonforcing raise ${purpose} ${id}.`;
+}
+
+/// The two ordinary competitive new-suit families use the same requirements and
+/// three-level honor test; their refiners record the observations separately.
+function competitiveAdvanceNewSuitLines (call: Call, candidate: CandidateCallMatch,
+    evidence: NonNullable<CallEvidence['competitiveRaiseNewSuit']>,
+    family: 'responderRaise' | 'responderNatural'): string[] {
+  const length = minorRequirement(candidate, 'suitLength');
+  const hcp = minorRequirement(candidate, 'hcp');
+  const points = minorRequirement(candidate, 'totalPoints');
+  const strength = hcp !== undefined ? `${hcp.actual} HCP` :
+    points !== undefined ? strengthValue(points, points.valuation ?? 'length') : null;
+  if (length === undefined || strength === null) return [];
+  const quality = call[0] === '3' ?
+    advancingHonorText(evidence.considered.find((item) => item.call === call), call) : null;
+  if (call[0] === '3' && quality === null) return [];
+  const forcing = candidate.rule.callCategory?.includes('forcing') === true;
+  const description = family === 'responderRaise' ? 'qualifies as' : 'is';
+  return [`With ${strength} and ${length.actual} ${suitPlural(call)}, ${call} ` +
+    `${description} an economical natural new-suit advance.${quality === null ? '' : ` ${quality}`} ` +
+    (forcing ? `It forces partner to bid again` : `It is nonforcing: partner may Pass`) +
+    ` [${candidate.rule.id}].`];
+}
+
+/// Preserve the first failed requirement in the existing support/strength/length order.
+function competitiveAdvanceRequirementFailureLine (candidate: CandidateCallMatch, entered: Call,
+    family: 'responderRaise' | 'responderNatural'): string | null {
+  const checks = candidate.callEvidence?.requirements ?? [];
+  const support = checks.find((item) => item.kind === 'partnerSupport' && !item.passed);
+  const strength = checks.find((item) =>
+    (item.kind === 'hcp' || item.kind === 'totalPoints') && !item.passed);
+  const length = checks.find((item) => item.kind === 'suitLength' && !item.passed);
+  const id = `[${candidate.rule.id}]`;
+  if (support?.kind === 'partnerSupport') {
+    return `${entered} ${family === 'responderRaise' ? 'needs' : 'requires'} at least ${support.min} cards in partner's ` +
+      `overcalled suit; you have ${support.actual} ${id}.`;
+  }
+  if (strength?.kind === 'hcp') {
+    return `${entered} requires ${hcpRangeText(strength)}; ` +
+      `${family === 'responderRaise' ? 'your hand has' : 'you have'} ${strength.actual} HCP ${id}.`;
+  }
+  if (strength?.kind === 'totalPoints') {
+    const valuation = strength.valuation === 'shortage' ? 'support' : 'length-adjusted';
+    return `${entered} requires ${strengthRange(strength, valuation)}; ` +
+      `you have ${strength.actual} ${valuation} points ${id}.`;
+  }
+  if (length?.kind === 'suitLength') {
+    return `${entered} requires at least ${length.min} ${suitPlural(entered)}; ` +
+      `you have ${length.actual} ${id}.`;
+  }
+  return null;
 }
 
 
@@ -6119,13 +6117,6 @@ export function getTakeoutDoublerRebidFailureLines(result: BidEvalResult): strin
     }
   }
   return [];
-}
-
-function negativeDoubleAdvanceRule(ruleId: string): boolean {
-  return ruleId.includes('-after-negative-double-') && (
-    ruleId.startsWith('advance-suit-overcall-') ||
-    ruleId.startsWith('advance-one-level-suit-overcall-') ||
-    ruleId.startsWith('advance-two-level-suit-overcall-'));
 }
 
 ///
