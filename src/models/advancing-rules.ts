@@ -495,6 +495,8 @@ export const AdvanceRules: BidRule[] = [
   // The positive refiners require the actual auction shape and exclude other overcall levels.
   // Pass is a limited-strength fallback, not an extra candidate beside a constructive advance.
   {
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-one-level-suit-overcall-pass',
     kind: 'advance',
     title: 'Pass partner’s natural one-level suit overcall',
@@ -510,6 +512,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-one-level-suit-overcall-simple-raise',
     kind: 'advance',
     title: 'Give partner a simple raise after a one-level suit overcall',
@@ -529,6 +533,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-one-level-suit-overcall-preemptive-raise',
     kind: 'advance',
     title: 'Make a weak jump raise with four trumps',
@@ -548,6 +554,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-one-level-suit-overcall-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit to show a strong raise',
@@ -568,6 +576,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-one-level-suit-overcall-one-notrump',
     kind: 'advance',
     title: 'Advance 1NT with a stopper',
@@ -582,6 +592,8 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-one-level-suit-overcall-two-notrump',
     kind: 'advance',
     title: 'Invite with natural 2NT and a stopper',
@@ -596,6 +608,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-one-level-suit-overcall-new-suit-at-one-level',
     kind: 'advance',
     title: 'Show a five-card new suit at the one level',
@@ -613,6 +627,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-one-level-suit-overcall-new-suit-at-two-level',
     kind: 'advance',
     title: 'Show a new suit at the cheapest two-level bid',
@@ -629,6 +645,8 @@ export const AdvanceRules: BidRule[] = [
                'stronger agreement outside the app’s teaching scope.'],
   },
   {
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-one-level-suit-overcall-three-notrump',
     kind: 'advance',
     title: 'Bid game in notrump after a one-level suit overcall',
@@ -647,6 +665,8 @@ export const AdvanceRules: BidRule[] = [
   // opening or weak two.  The refiners require responder's Pass and distinguish simple bids
   // from jumps.
   {
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-two-level-suit-overcall-pass',
     kind: 'advance',
     title: 'Pass partner’s natural two-level suit overcall',
@@ -661,6 +681,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-two-level-suit-overcall-simple-raise',
     kind: 'advance',
     title: 'Raise a two-level suit overcall to three',
@@ -678,6 +700,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-two-level-suit-overcall-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit after a two-level overcall',
@@ -694,6 +718,8 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-two-level-suit-overcall-two-notrump',
     kind: 'advance',
     title: 'Invite with 2NT after a two-level suit overcall',
@@ -707,6 +733,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review naturalSuitOvercallPassApplies when changing these alternative-action requirements.
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-two-level-suit-overcall-new-suit-at-two-level',
     kind: 'advance',
     title: 'Show a new suit economically at the two level',
@@ -721,6 +749,8 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-two-level-suit-overcall-new-suit-at-three-level',
     kind: 'advance',
     title: 'Show a good new suit economically at the three level',
@@ -736,6 +766,8 @@ export const AdvanceRules: BidRule[] = [
                'The app does not teach jump advances in a new suit.'],
   },
   {
+    // getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() recognize this exact ID
+    // as a quiet natural advance, distinct from treatments after responder competes.
     id: 'advance-two-level-suit-overcall-three-notrump',
     kind: 'advance',
     title: 'Bid natural 3NT after a two-level suit overcall',
@@ -753,6 +785,8 @@ export const AdvanceRules: BidRule[] = [
   // When opener's partner passes, advancer ordinarily must select a suit even with no points.
   // Weak-two doubles reuse the same basic structure with natural notrump advances.
   {
+    // getTakeoutAdvanceLines() and getTakeoutAdvanceFailureLines() recognize this exact ID
+    // as a quiet direct takeout advance, distinct from advances after responder competes.
     id: 'advance-takeout-double-minimum-suit',
     kind: 'advance',
     title: 'Select an unbid suit after partner’s takeout double',
@@ -769,6 +803,8 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // getTakeoutAdvanceLines() and getTakeoutAdvanceFailureLines() recognize this exact ID
+    // as a quiet direct takeout advance, distinct from advances after responder competes.
     id: 'advance-takeout-double-invitational-jump',
     kind: 'advance',
     title: 'Invite with a jump in an unbid suit',
@@ -784,6 +820,8 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // getTakeoutAdvanceLines() and getTakeoutAdvanceFailureLines() recognize this exact ID
+    // as a quiet direct takeout advance, distinct from advances after responder competes.
     id: 'advance-takeout-double-strong-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit after partner’s takeout double',
@@ -801,6 +839,8 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // getTakeoutAdvanceLines() and getTakeoutAdvanceFailureLines() recognize this exact ID
+    // as a quiet direct takeout advance, distinct from advances after responder competes.
     id: 'advance-takeout-double-one-notrump',
     kind: 'advance',
     title: 'Bid natural 1NT after partner’s takeout double',
@@ -815,6 +855,8 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // getTakeoutAdvanceLines() and getTakeoutAdvanceFailureLines() recognize this exact ID
+    // as a quiet direct takeout advance, distinct from advances after responder competes.
     id: 'advance-takeout-double-two-notrump',
     kind: 'advance',
     title: 'Invite with natural 2NT after partner’s double',
@@ -829,6 +871,8 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // getTakeoutAdvanceLines() and getTakeoutAdvanceFailureLines() recognize this exact ID
+    // as a quiet direct takeout advance, distinct from advances after responder competes.
     id: 'advance-takeout-double-three-notrump',
     kind: 'advance',
     title: 'Bid natural 3NT after partner’s double',
@@ -843,6 +887,8 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // getTakeoutAdvanceLines() and getTakeoutAdvanceFailureLines() recognize this exact ID
+    // as a quiet direct takeout advance, distinct from advances after responder competes.
     id: 'advance-takeout-double-major-game',
     kind: 'advance',
     title: 'Bid game directly in an unbid major',
@@ -861,6 +907,8 @@ export const AdvanceRules: BidRule[] = [
   // A direct major game after a weak-two Double needs a real five-card suit and
   // constructive values. It is a natural signoff, not a forcing request to rebid.
   {
+    // getTakeoutAdvanceLines() and getTakeoutAdvanceFailureLines() recognize this exact ID
+    // as a quiet direct takeout advance, distinct from advances after responder competes.
     id: 'advance-weak-two-double-direct-major-game',
     kind: 'advance',
     title: 'Bid game directly in an unbid major after a weak-two Double',
@@ -882,6 +930,8 @@ export const AdvanceRules: BidRule[] = [
   // advancer is no longer obligated to act. This is deliberately not the simple-raise
   // family: the jump consumes more space and calls for a separate competitive judgment.
   {
+    // getResponderPreemptiveAdvanceLines() uses this exact ID for the limited Pass after
+    // responder's preemptive jump, rather than the other competitive Pass treatments.
     id: 'advance-after-responder-preemptive-jump-pass',
     kind: 'advance',
     title: 'Pass with limited values after responder’s preemptive jump',
