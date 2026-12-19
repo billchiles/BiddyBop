@@ -3,7 +3,7 @@
 
 import type { CallEvidence, BidRule, BidStage, Call } from './bidding-types';
 import { getApplicableCandidateCalls, type BidEvalResult, type BiddingTurnStatus,
-         type CandidateCallMatch, type OutstandingForce } from './biddingEvaluation';
+         type CandidateCallMatch, type OutstandingForce, type RuleEvalResult } from './biddingEvaluation';
 import type { HandFacts, Seat } from './cards';
 
 ///
@@ -3091,7 +3091,7 @@ function jumpShiftDiagnostic(result: BidEvalResult, ruleId: string) {
 /// Explain the exact selected evidence. The Rule of 10 is an independent-suit
 /// quality test, not an HCP substitute or an invitation to game.
 export function getNaturalOneNtAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (result.normalizedCall === null || !rule.id.startsWith('advance-natural-vs-1nt-')) return [];
+  if (result.normalizedCall === null) return [];
   const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const evidence = candidate.callEvidence?.naturalOneNtAdvance;
@@ -3129,15 +3129,14 @@ export function getNaturalOneNtAdvanceLines(result: BidEvalResult, rule: BidRule
 export function getNaturalOneNtAdvanceFailureLines(result: BidEvalResult): string[] {
   const entered = result.normalizedCall;
   if (entered === null || result.userCallMatchingRules.length > 0) return [];
-  const ids = ['advance-natural-vs-1nt-pass', 'advance-natural-vs-1nt-competitive-raise',
-               'advance-natural-vs-1nt-independent-new-suit'];
-  for (const id of ids) {
-    const { candidate } = findCallDiagnostic(result, id);
+  for (const { rule, candidates } of result.ruleDiagnostics) {
+    const candidate = candidates.find((item) => item.call === entered);
+    const id = rule.id;
     const e = candidate?.callEvidence?.naturalOneNtAdvance;
     if (e === undefined || candidate?.ruleApplies !== false) continue;
     if (entered === 'Pass' && e.kind === 'pass') {
       const alternative = getApplicableCandidateCalls(result).find((item) =>
-        item.rule.id.startsWith('advance-natural-vs-1nt-') && item.call !== 'Pass');
+        item.callEvidence?.naturalOneNtAdvance !== undefined && item.call !== 'Pass');
       if (alternative !== undefined) {
         return [`Passing a natural overcall can be reasonable, but your hand meets the ` +
           `selected conditions for ${alternative.call}. The fallback Pass rule does not ` +
@@ -3174,7 +3173,10 @@ export function getNaturalOneNtAdvanceFailureLines(result: BidEvalResult): strin
 //// Advancing natural suit overcalls after responder Pass
 ///
 
-const NATURAL_ADVANCE_RULES = [
+/// The quiet and contested direct advances share auctionContext and some call categories.
+/// getNaturalAdvanceLines() and getNaturalAdvanceFailureLines() use these exact IDs
+/// to select the quiet treatments and retain their failure-explanation order.
+const QUIET_NATURAL_ADVANCE_RULE_IDS = [
   'advance-one-level-suit-overcall-pass',
   'advance-one-level-suit-overcall-simple-raise',
   'advance-one-level-suit-overcall-preemptive-raise',
@@ -3209,7 +3211,7 @@ function supportedAdvanceAlternative(result: BidEvalResult): { call: Call; evide
   const stopper = minorRequirement(candidate, 'stopper');
   const facts: string[] = [];
   if (points?.passed) {
-    facts.push(`${points.actual} total points with ${support?.passed ? 'shortage' : 'length'}`);
+    facts.push(`${points.actual} total points with ${points.valuation ?? 'length'}`);
   } else if (hcp?.passed) {
     facts.push(`${hcp.actual} HCP`);
   }
@@ -3256,7 +3258,7 @@ function advancingHonorFailureText(evidence: { honors?: ('A' | 'K' | 'Q' | 'J' |
 /// particular advance.  Rule meaning/guidance still follows in the ordinary UI path.
 export function getNaturalAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
   if (isSandwichSuitAdvanceRule(rule)) return getSandwichSuitAdvanceLines(result, rule);
-  if (!NATURAL_ADVANCE_RULES.includes(rule.id) || result.normalizedCall === null) return [];
+  if (!QUIET_NATURAL_ADVANCE_RULE_IDS.includes(rule.id) || result.normalizedCall === null) return [];
   const { candidate, diagnostic } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const call = result.normalizedCall;
@@ -3267,7 +3269,7 @@ export function getNaturalAdvanceLines(result: BidEvalResult, rule: BidRule): st
   const length = minorRequirement(candidate, 'suitLength');
   const balanced = minorRequirement(candidate, 'balanced');
   const stopper = minorRequirement(candidate, 'stopper');
-  if (rule.id.endsWith('-pass')) {
+  if (call === 'Pass') {
     const decision = candidate.callEvidence?.advancePass;
     if (decision === undefined) return [];
     return [`Partner's natural suit overcall is nonforcing. With ${decision.hcp} HCP ` +
@@ -3277,25 +3279,30 @@ export function getNaturalAdvanceLines(result: BidEvalResult, rule: BidRule): st
     const suit = support.suit === undefined ? 'partner’s suit' :
       ({ C: 'clubs', D: 'diamonds', H: 'hearts', S: 'spades' }[support.suit]);
     const base = `With ${points.actual} total points with shortage and ${support.actual} ${suit}, `;
-    if (rule.id.includes('support-cuebid')) {
+    if (rule.callCategory?.includes('conventional') === true) {
       return [base + `${call} qualifies as an artificial strong raise of partner's overcall. ` +
         `You are bidding opener's suit, not promising that suit; the cuebid shows ` +
         `invitational-or-better support and forces partner to bid again ${id}.`];
     }
-    if (rule.id.includes('preemptive-raise')) {
+    if (rule.callCategory?.includes('signoff') === true) {
       const simple = result.ruleDiagnostics.some(({ rule: item, candidates }) =>
-        item.id === 'advance-one-level-suit-overcall-simple-raise' &&
-        candidates.some((bid) => bid.ruleApplies));
+        QUIET_NATURAL_ADVANCE_RULE_IDS.includes(item.id) &&
+        item.callCategory?.includes('natural') === true &&
+        item.callCategory.includes('signoff') === false &&
+        candidates.some((bid) => bid.ruleApplies && bid.call === `2${call.slice(1)}` &&
+          minorRequirement(bid, 'partnerSupport') !== undefined));
       return [base + `${call} is a weak preemptive jump raise. Four or more trumps ` +
         `let you take away bidding room; the jump does not promise extra strength ${id}.` +
         (simple ? ' A simple raise also qualifies, but conveys less preemptive pressure.' : '')];
     }
-    if (rule.id.includes('simple-raise')) {
+    if (rule.callCategory?.includes('natural') === true) {
       const jumpCall = `3${call.slice(1)}` as Call;
-      const alternative = rule.id === 'advance-one-level-suit-overcall-simple-raise'
+      const alternative = call[0] === '2'
         ? result.ruleDiagnostics.find(({ rule: item, candidates }) =>
-          item.id === 'advance-one-level-suit-overcall-preemptive-raise' &&
-          candidates.some((item) => item.call === jumpCall && item.ruleApplies))
+          QUIET_NATURAL_ADVANCE_RULE_IDS.includes(item.id) &&
+          item.callCategory?.includes('signoff') === true &&
+          candidates.some((item) => item.call === jumpCall && item.ruleApplies &&
+            minorRequirement(item, 'partnerSupport') !== undefined))
         : undefined;
       const comparison = alternative === undefined ? '' :
         ` ${jumpCall} also qualifies and ranks ahead with your ${support.actual}-card fit: ` +
@@ -3315,10 +3322,10 @@ export function getNaturalAdvanceLines(result: BidEvalResult, rule: BidRule): st
   }
   if (hcp !== undefined && length !== undefined) {
     const forcing = rule.callCategory?.includes('forcing') === true;
-    const quality = rule.id.endsWith('-new-suit-at-three-level')
+    const quality = call[0] === '3'
       ? advancingHonorText(diagnostic?.callEvidence?.advanceNewSuitQuality?.considered.find(
         (item) => item.call === call), call) : null;
-    if (rule.id.endsWith('-new-suit-at-three-level') && quality === null) return [];
+    if (call[0] === '3' && quality === null) return [];
     return [`With ${hcp.actual} HCP and ${length.actual} ${suitPlural(call)}, ${call} ` +
       `qualifies as an economical natural new-suit advance. It is ` +
       `${forcing ? 'forcing for one round: partner must bid again' :
@@ -3334,10 +3341,10 @@ export function getNaturalAdvanceFailureLines(result: BidEvalResult): string[] {
   const entered = result.normalizedCall;
   const sandwichLines = getSandwichSuitAdvanceFailureLines(result);
   if (sandwichLines.length > 0) return sandwichLines;
-  for (const ruleId of NATURAL_ADVANCE_RULES) {
+  for (const ruleId of QUIET_NATURAL_ADVANCE_RULE_IDS) {
     const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
     if (diagnostic === undefined) continue;
-    if (entered === 'Pass' && ruleId.endsWith('-pass') && candidate?.ruleApplies === false) {
+    if (entered === 'Pass' && candidate?.ruleApplies === false) {
       const decision = candidate.callEvidence?.advancePass;
       if (decision === undefined) continue;
       const alternative = supportedAdvanceAlternative(result);
@@ -3354,7 +3361,7 @@ export function getNaturalAdvanceFailureLines(result: BidEvalResult): string[] {
       }
       continue;
     }
-    if (ruleId.endsWith('-new-suit-at-three-level') && candidate === undefined) {
+    if (entered[0] === '3' && candidate === undefined) {
       const checked = diagnostic.callEvidence?.advanceNewSuitQuality?.considered.find(
         (item) => item.call === entered);
       if (checked?.economical === true && checked.length < 5) {
@@ -4434,11 +4441,10 @@ function guidelineOf17Explanation(facts: NonNullable<CallEvidence['weakTwoRespon
 //// Advancing outstanding or displaced takeout Doubles
 ///
 
-const TAKEOUT_ADVANCE_RULES = [
-  'advance-sandwich-takeout-minimum-suit',
-  'advance-sandwich-takeout-invitational-jump',
-  'advance-sandwich-takeout-free-suit',
-  'advance-sandwich-takeout-free-pass',
+/// The direct quiet and contested takeout advances share broad auctionContext declarations.
+/// getTakeoutAdvanceLines() and getTakeoutAdvanceFailureLines() select these exact quiet
+/// treatments; sandwich advances have their own explicit context.
+const QUIET_TAKEOUT_ADVANCE_RULE_IDS = [
   'advance-takeout-double-minimum-suit',
   'advance-takeout-double-invitational-jump',
   'advance-takeout-double-strong-cuebid',
@@ -4454,7 +4460,7 @@ const TAKEOUT_ADVANCE_RULES = [
 /// Convey the meaning of the selected treatment and its actual evaluated qualification.
 /// The refiner and hand predicate, not this function, determine which calls survive.
 export function getTakeoutAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (!TAKEOUT_ADVANCE_RULES.includes(rule.id) || result.normalizedCall === null) return [];
+  if (!isInitialTakeoutAdvance(rule) || result.normalizedCall === null) return [];
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const call = result.normalizedCall;
@@ -4465,18 +4471,18 @@ export function getTakeoutAdvanceLines(result: BidEvalResult, rule: BidRule): st
   const balanced = minorRequirement(candidate, 'balanced');
   const stopper = minorRequirement(candidate, 'stopper');
   const choice = diagnostic?.callEvidence?.takeoutSuitSelection;
-  if (rule.id === 'advance-sandwich-takeout-free-pass') return [
+  if (call === 'Pass' && isSandwichTakeoutAdvance(rule)) return [
     `Opener has displaced partner's Double, so you no longer have to bid. ` +
     `No selected constructive free advance qualifies; Pass is reasonable ${id}.`];
-  if (rule.id === 'advance-sandwich-takeout-free-suit') {
+  if (isSandwichTakeoutAdvance(rule) && choice?.sandwich?.outstanding === false) {
     const fit = minorRequirement(candidate, 'guaranteedFit');
     if (fit === undefined || points === undefined) return [];
     return [`You are free to Pass after opener's intervening bid. With ${points.actual} total points with length ` +
       `and ${fit.ownLength} ${suitPlural(call)} opposite a public minimum of ${fit.partnerMinimum}, you have ` +
       `at least ${fit.combinedMinimum} trumps. ${call} is a constructive, economical natural advance; partner may Pass ${id}.`];
   }
-  if (rule.id.endsWith('-minimum-suit')) {
-    if (points === undefined || choice === undefined) return [];
+  if (choice?.jump === 0) {
+    if (points === undefined) return [];
     const selected = choice.considered.find((item) => item.call === call);
     if (selected === undefined) return [];
     const fallback = selected.length === 3 && !choice.hasFourCardUnbidSuit;
@@ -4504,8 +4510,8 @@ export function getTakeoutAdvanceLines(result: BidEvalResult, rule: BidRule): st
       ' The selected treatment has no qualifying invitation for this hand and auction; an economical response is still necessary.' : '';
     return [base + special + preference + minimumFallback];
   }
-  if (rule.id.endsWith('-invitational-jump')) {
-    const selected = choice?.considered.find((item) => item.call === call);
+  if (choice?.jump === 1) {
+    const selected = choice.considered.find((item) => item.call === call);
     if (points === undefined || selected === undefined) return [];
     const fit = minorRequirement(candidate, 'guaranteedFit');
     const fitText = fit === undefined ? '' : ` Partner promises at least ${fit.partnerMinimum} cards in the suit, ` +
@@ -4515,7 +4521,7 @@ export function getTakeoutAdvanceLines(result: BidEvalResult, rule: BidRule): st
       `${selected.cheapest ?? 'available'} response in that suit. It shows more strength ` +
       `than the minimum response but is not forcing: partner may Pass ${id}.` + fitText];
   }
-  if (rule.id.endsWith('-strong-cuebid')) {
+  if (rule.callCategory?.includes('conventional') === true) {
     if (points === undefined) return [];
     return [`With ${points.actual} total points with length, ${call} qualifies as a strong ` +
       `artificial cuebid of opener's suit. It does not promise that suit or support for any ` +
@@ -4531,9 +4537,8 @@ export function getTakeoutAdvanceLines(result: BidEvalResult, rule: BidRule): st
     return [`With ${hcp.actual} HCP, a balanced hand, and a stopper in ${openingSuit}, ` +
       `${call} is ${meaning}. The stopper protects against a lead in opener's suit ${id}.`];
   }
-  if ((rule.id.endsWith('-major-game') || rule.id.endsWith('-direct-major-game')) &&
-      points !== undefined) {
-    const selected = diagnostic?.callEvidence?.takeoutMajorGame?.considered.find(
+  if (diagnostic?.callEvidence?.takeoutMajorGame !== undefined && points !== undefined) {
+    const selected = diagnostic.callEvidence.takeoutMajorGame.considered.find(
       (item) => item.call === call);
     const actualLength = length?.actual ?? selected?.length;
     if (actualLength === undefined) return [];
@@ -4551,22 +4556,22 @@ export function getTakeoutAdvanceFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const entered = result.normalizedCall;
   const takeoutRules = result.ruleDiagnostics.filter(({ rule }) =>
-    TAKEOUT_ADVANCE_RULES.includes(rule.id));
+    isInitialTakeoutAdvance(rule));
   if (takeoutRules.length === 0) return [];
   if (takeoutRules.some(({ rule }) => rule.auctionContext?.sandwichInterference === 'takeoutDouble')) {
     return getSandwichTakeoutAdvanceFailureLines(result, entered);
   }
   if (entered === 'Pass') {
-    const minimum = takeoutRules.find(({ rule }) =>
-      rule.id === 'advance-takeout-double-minimum-suit');
+    const minimum = takeoutRules.find(({ callEvidence }) =>
+      callEvidence?.takeoutSuitSelection?.jump === 0);
     // The minimum-suit refiner records a selection only when the opponent
     // actually Passed after partner's Double. In contested auctions this rule
     // declaration is still present, but the mandatory-response reason is false.
-    if (minimum?.callEvidence?.takeoutSuitSelection?.jump !== 0) return [];
+    if (minimum === undefined) return [];
     return [`After partner's takeout Double and the opponent's Pass, you normally must ` +
       `choose an unbid suit, even with zero HCP. Passing instead leaves the opponent ` +
       `playing a doubled contract, a penalty-conversion judgment that this treatment ` +
-      `does not teach [advance-takeout-double-minimum-suit].`];
+      `does not teach [${minimum.rule.id}].`];
   }
   // Prefer evaluated strength, shape, and stopper failures over another rule's
   // refiner excluding the same call for being a different kind of bid.
@@ -4601,19 +4606,19 @@ export function getTakeoutAdvanceFailureLines(result: BidEvalResult): string[] {
   }
   // A candidate may have been removed as a non-economical or non-single-jump
   // call. Explain a jump in its own terms before considering minimum-bid rules.
-  const jumpRule = takeoutRules.find(({ rule }) =>
-    rule.id === 'advance-takeout-double-invitational-jump');
+  const jumpRule = takeoutRules.find(({ callEvidence }) =>
+    callEvidence?.takeoutSuitSelection?.jump === 1);
   const jumpChoice = jumpRule?.callEvidence?.takeoutSuitSelection;
   const jumpConsidered = jumpChoice?.considered.find((item) => item.call === entered);
-  if (jumpConsidered !== undefined && !jumpConsidered.eligible &&
+  if (jumpRule !== undefined && jumpConsidered !== undefined && !jumpConsidered.eligible &&
       jumpConsidered.cheapest !== null && jumpConsidered.cheapest !== entered) {
     if (jumpConsidered.length < 4) {
       return [`An invitational jump in ${suitPlural(entered)} requires at least four cards; ` +
-        `you have ${jumpConsidered.length} [advance-takeout-double-invitational-jump].`];
+        `you have ${jumpConsidered.length} [${jumpRule.rule.id}].`];
     }
     return [`${entered} is not the single-jump invitation in ` +
       `${suitPlural(entered)}. That bid is one level above the cheapest ` +
-      `${jumpConsidered.cheapest} response [advance-takeout-double-invitational-jump].`];
+      `${jumpConsidered.cheapest} response [${jumpRule.rule.id}].`];
   }
   for (const { rule } of takeoutRules) {
     if (rule.calls?.includes(entered) !== true) continue;
@@ -4643,13 +4648,11 @@ export function getTakeoutAdvanceFailureLines(result: BidEvalResult): string[] {
           `${considered.cheapest} bid in that suit; ${entered} is not that jump [${rule.id}].`];
       }
     }
-    if (rule.id.endsWith('-major-game') || rule.id.endsWith('-direct-major-game')) {
-      const major = diagnostic?.callEvidence?.takeoutMajorGame?.considered.find(
-        (item) => item.call === entered);
-      if (major !== undefined && !major.eligible && major.length < 5) {
-        return [`A direct ${entered} game after partner's Double requires at least ` +
-          `five ${suitPlural(entered)}; you have ${major.length} [${rule.id}].`];
-      }
+    const major = diagnostic?.callEvidence?.takeoutMajorGame?.considered.find(
+      (item) => item.call === entered);
+    if (major !== undefined && !major.eligible && major.length < 5) {
+      return [`A direct ${entered} game after partner's Double requires at least ` +
+        `five ${suitPlural(entered)}; you have ${major.length} [${rule.id}].`];
     }
   }
   return [];
@@ -4658,12 +4661,14 @@ export function getTakeoutAdvanceFailureLines(result: BidEvalResult): string[] {
 /// Use the shared takeout selection and requirement evidence, but distinguish the
 /// outstanding Double from optional competition and the app's selected thresholds.
 function getSandwichTakeoutAdvanceFailureLines(result: BidEvalResult, entered: Call): string[] {
-  const rules = result.ruleDiagnostics.filter(({ rule }) => TAKEOUT_ADVANCE_RULES.includes(rule.id));
-  const minimum = rules.find(({ rule }) => rule.id === 'advance-sandwich-takeout-minimum-suit');
+  const rules = result.ruleDiagnostics.filter(({ rule }) => isSandwichTakeoutAdvance(rule));
+  const minimum = rules.find(({ rule }) =>
+    rule.auctionContext?.sandwichOpenerRebidKind === 'pass' &&
+    rule.callCategory?.includes('invitational') !== true);
   if (entered === 'Pass') {
     if (minimum !== undefined) return [`Partner's takeout Double of responder's contract is still outstanding. ` +
       `You normally must select a suit even with zero HCP; passing for penalties requires judgment [${minimum.rule.id}].`];
-    const free = rules.find(({ rule }) => rule.id === 'advance-sandwich-takeout-free-pass');
+    const free = rules.find(({ rule }) => rule.calls?.includes('Pass') === true);
     const alternative = supportedAdvanceAlternative(result);
     return free !== undefined && alternative !== null ? [`Opener's bid removed the obligation to respond, ` +
       `so a cautious Pass may still be reasonable. BiddyBop's selected treatment supports ${alternative.call}.${alternative.evidence} [${free.rule.id}].`] : [];
@@ -4682,8 +4687,8 @@ function getSandwichTakeoutAdvanceFailureLines(result: BidEvalResult, entered: C
     if (fit?.passed === false) return [`You have ${fit.ownLength} ${suitPlural(entered)} and partner promises at least ${fit.partnerMinimum}, ` +
       `guaranteeing only ${fit.combinedMinimum} trumps. BiddyBop requires eight for this voluntary advance; ` +
       `in practice suit quality and judgment may permit competition with less certainty ${id}.`];
-    if (rule.id === 'advance-sandwich-takeout-minimum-suit') {
-      const invitation = rules.find(({ rule: item }) => item.id === 'advance-sandwich-takeout-invitational-jump');
+    if (rule.id === minimum?.rule.id) {
+      const invitation = rules.find(({ callEvidence }) => callEvidence?.takeoutSuitSelection?.jump === 1);
       const alternative = invitation?.candidates.find((item) => item.ruleApplies);
       if (alternative !== undefined) return [`${entered} is economical, but ${alternative.call} qualifies as an invitation, ` +
         `so BiddyBop prefers showing your extra values ${id}.`];
@@ -4705,6 +4710,15 @@ function getSandwichTakeoutAdvanceFailureLines(result: BidEvalResult, entered: C
   return [];
 }
 
+
+function isInitialTakeoutAdvance (rule: BidRule): boolean {
+  return isSandwichTakeoutAdvance(rule) || QUIET_TAKEOUT_ADVANCE_RULE_IDS.includes(rule.id);
+}
+
+function isSandwichTakeoutAdvance (rule: BidRule): boolean {
+  return rule.kind === 'advance' && rule.auctionContext?.stage === 'sandwichAdvancing' &&
+    rule.auctionContext.sandwichInterference === 'takeoutDouble';
+}
 
 ///
 //// Natural notrump partner responses and advances
@@ -5087,6 +5101,8 @@ function oneNtInterferencePartnerLines(result: BidEvalResult, rule: BidRule): st
 //// Limited Pass after responder's preemptive jump
 ///
 
+/// The exact ID selects the limited Pass after responder's preemptive jump, not other
+/// nonforcing competitive Pass treatments with the same broad auction context.
 export function getResponderPreemptiveAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
   if (rule.id !== 'advance-after-responder-preemptive-jump-pass' ||
       result.normalizedCall !== 'Pass') return [];
@@ -5105,20 +5121,9 @@ export function getResponderPreemptiveAdvanceLines(result: BidEvalResult, rule: 
 //// DONT and preemptive jump-overcall advances
 ///
 
-const DONT_ADVANCE_ID = 'advance-dont-pass-or-correct';
-const JUMP_ADVANCE_RULES = [
-  'advance-jump-overcall-pass',
-  'advance-two-level-jump-overcall-raise',
-  'advance-three-level-jump-overcall-minor-raise',
-  'advance-jump-overcall-major-game',
-  'advance-jump-overcall-forcing-new-suit',
-];
-
-
-
 /// The refiner's result, not a second DONT decision tree, establishes the action.
 export function getDontAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (rule.id !== DONT_ADVANCE_ID || result.normalizedCall === null) return [];
+  if (result.normalizedCall === null) return [];
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   const choice = diagnostic?.callEvidence?.dontAdvance;
   if (choice === undefined || candidate?.ruleApplies !== true ||
@@ -5128,13 +5133,13 @@ export function getDontAdvanceLines(result: BidEvalResult, rule: BidRule): strin
 
 export function getDontAdvanceFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
-  const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === DONT_ADVANCE_ID);
+  const diagnostic = result.ruleDiagnostics.find((item) => item.callEvidence?.dontAdvance !== undefined);
   const choice = diagnostic?.callEvidence?.dontAdvance;
-  if (choice === undefined || result.normalizedCall === choice.selectedCall ||
+  if (diagnostic === undefined || choice === undefined || result.normalizedCall === choice.selectedCall ||
       !['Pass', '2C', '2D', '2H', '2S'].includes(result.normalizedCall)) return [];
   return [`After partner's ${choice.partnerCall} DONT call, the selected basic ` +
     `pass-or-correct treatment chooses ${choice.selectedCall} instead of ` +
-    `${result.normalizedCall}. ${dontAdvanceExplanation(choice)} [${DONT_ADVANCE_ID}]`];
+    `${result.normalizedCall}. ${dontAdvanceExplanation(choice)} [${diagnostic.rule.id}]`];
 }
 
 
@@ -5143,56 +5148,56 @@ export function getDontAdvanceFailureLines(result: BidEvalResult): string[] {
 /// jump overcall.  A structural fit and point guideline do not prove ten tricks.
 export function getJumpAdvanceAlternativeLines(result: BidEvalResult, rule: BidRule): string[] {
   if (result.normalizedCall === null ||
-      (rule.id !== 'advance-jump-overcall-pass' &&
-       rule.id !== 'advance-jump-overcall-major-game') ||
+      rule.auctionContext?.interference !== 'jumpSuitOvercall' ||
       !result.userCallMatchingRules.some((item) => item.id === rule.id)) return [];
-  const passCandidate = result.ruleDiagnostics.find((item) =>
-    item.rule.id === 'advance-jump-overcall-pass')
-    ?.candidates.find((item) => item.call === 'Pass' && item.ruleApplies);
+  const passCandidate = getApplicableCandidateCalls(result).find((item) =>
+    item.call === 'Pass' && item.callEvidence?.jumpAdvance?.passReason === 'limited-no-fit');
   const info = passCandidate?.callEvidence?.jumpAdvance;
-  if (info?.overcallLevel !== 3 || info.passReason !== 'limited-no-fit') return [];
+  if (passCandidate === undefined || info?.overcallLevel !== 3 ||
+      (info.trumpSuit !== 'H' && info.trumpSuit !== 'S')) return [];
   const gameCall = `4${info.trumpSuit}` as Call;
-  const gameDiagnostic = result.ruleDiagnostics.find((item) =>
-    item.rule.id === 'advance-jump-overcall-major-game');
+  const gameDiagnostic = result.ruleDiagnostics.find(({ rule: item, callEvidence }) =>
+    item.calls?.includes(gameCall) === true && item.callCategory?.includes('signoff') === true &&
+    callEvidence?.jumpAdvance?.trumpSuit === info.trumpSuit);
   const gameCandidate = gameDiagnostic?.candidates.find((item) =>
     item.call === gameCall && item.ruleApplies);
   const gameInfo = gameCandidate?.callEvidence?.jumpAdvance ??
     gameDiagnostic?.callEvidence?.jumpAdvance;
   const points = gameCandidate === undefined ? undefined :
     minorRequirement(gameCandidate, 'totalPoints');
-  if (gameInfo?.overcallLevel !== 3 || gameInfo.trumpSuit !== info.trumpSuit ||
-      points?.passed !== true || points.valuation !== 'shortage' ||
-      !getApplicableCandidateCalls(result).some((item) =>
-        item.rule.id === 'advance-jump-overcall-major-game' && item.call === gameCall)) return [];
+  if (gameCandidate === undefined || gameInfo?.overcallLevel !== 3 ||
+      gameInfo.trumpSuit !== info.trumpSuit || points?.passed !== true ||
+      points.valuation !== 'shortage') return [];
   const fit = 7 + gameInfo.support;
-  if (rule.id === 'advance-jump-overcall-pass' && result.normalizedCall === 'Pass') {
+  if (rule.id === passCandidate.rule.id && result.normalizedCall === 'Pass') {
     return [`Natural ${gameCall} also qualifies: your ${points.actual} total points with ` +
       `shortage and ${gameInfo.support} ${suitPlural(gameCall)} meet the game guideline, ` +
       `giving at least ${fit} combined trumps. Pass leaves partner's nonforcing preempt ` +
       `in place. Neither the fit nor the point guideline guarantees ten tricks; ` +
-      `playing strength and vulnerability matter [advance-jump-overcall-major-game].`];
+      `playing strength and vulnerability matter [${gameCandidate.rule.id}].`];
   }
-  if (rule.id === 'advance-jump-overcall-major-game' &&
+  if (rule.id === gameCandidate.rule.id &&
       result.normalizedCall === gameCall) {
     return [`Pass also qualifies with ${info.hcp} HCP and ${info.support} ` +
       `${suitPlural(gameCall)} because partner's three-level jump is nonforcing. ` +
       `${gameCall} commits to game with ${points.actual} total points with shortage ` +
       `and at least ${fit} trumps. This does not guarantee ten tricks; playing ` +
-      `strength and vulnerability matter [advance-jump-overcall-pass].`];
+      `strength and vulnerability matter [${passCandidate.rule.id}].`];
   }
   return [];
 }
 
 /// Positive instructions use the checks and retained choices on the actual selected rule.
 export function getJumpAdvanceLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (!JUMP_ADVANCE_RULES.includes(rule.id) || result.normalizedCall === null) return [];
-  const { candidate, evidence, considered } = jumpAdvanceDiagnostic(result, rule.id);
+  if (result.normalizedCall === null || rule.auctionContext?.interference !== 'jumpSuitOvercall') return [];
+  const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === rule.id);
+  const { candidate, evidence, considered } = jumpAdvanceEvidence(diagnostic, result.normalizedCall);
   if (candidate?.ruleApplies !== true || evidence === undefined) return [];
   const call = result.normalizedCall;
   const id = `[${rule.id}]`;
   const points = minorRequirement(candidate, 'totalPoints');
   const hcp = minorRequirement(candidate, 'hcp');
-  if (rule.id.endsWith('-pass')) {
+  if (call === 'Pass') {
     if (evidence.passReason === 'four-level') {
       return [`Partner's four-level jump overcall is already a high preempt. ` +
         `Pass is the normal signoff under this treatment, even with ${evidence.hcp} HCP ${id}.`];
@@ -5204,7 +5209,7 @@ export function getJumpAdvanceLines(result: BidEvalResult, rule: BidRule): strin
     }
     return [];
   }
-  if (rule.id.endsWith('-forcing-new-suit')) {
+  if (rule.callCategory?.includes('forcing') === true) {
     if (hcp === undefined || considered === undefined || !considered.qualityPassed) return [];
     const honorText = advancingHonorText(considered, call);
     if (honorText === null) return [];
@@ -5213,7 +5218,7 @@ export function getJumpAdvanceLines(result: BidEvalResult, rule: BidRule): strin
       `It forces partner to bid again; this is not a weak preference after a preempt ${id}.`];
   }
   if (points === undefined || considered === undefined) return [];
-  if (rule.id.endsWith('-major-game')) {
+  if (call === `4${evidence.trumpSuit}` && (evidence.trumpSuit === 'H' || evidence.trumpSuit === 'S')) {
     const partnerLength = evidence.overcallLevel === 2 ? 6 : 7;
     return [`With ${points.actual} total points with shortage and ${evidence.support} ${suitPlural(call)}, ` +
       `${call} bids natural game. Partner's preempt typically shows ${partnerLength} trumps, ` +
@@ -5231,11 +5236,13 @@ export function getJumpAdvanceLines(result: BidEvalResult, rule: BidRule): strin
 export function getJumpAdvanceFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const entered = result.normalizedCall;
-  for (const ruleId of JUMP_ADVANCE_RULES) {
-    const { diagnostic, candidate, evidence, considered } = jumpAdvanceDiagnostic(result, ruleId);
-    if (diagnostic === undefined || evidence === undefined) continue;
+  for (const diagnostic of result.ruleDiagnostics) {
+    if (diagnostic.rule.auctionContext?.interference !== 'jumpSuitOvercall') continue;
+    const ruleId = diagnostic.rule.id;
+    const { candidate, evidence, considered } = jumpAdvanceEvidence(diagnostic, entered);
+    if (evidence === undefined) continue;
     const id = `[${ruleId}]`;
-    if (ruleId.endsWith('-pass') && entered === 'Pass' &&
+    if (entered === 'Pass' &&
         evidence.passReason === null) {
       return [`Partner's preempt is nonforcing, but this limited-hand Pass treatment ` +
         `does not qualify with ${evidence.hcp} HCP and ${evidence.support} trumps ${id}.`];
@@ -5307,11 +5314,11 @@ function dontAdvanceExplanation(choice: NonNullable<CallEvidence['dontAdvance']>
   }
 }
 
-function jumpAdvanceDiagnostic(result: BidEvalResult, ruleId: string) {
-  const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
+function jumpAdvanceEvidence (diagnostic: RuleEvalResult | undefined, call: Call) {
+  const candidate = diagnostic?.candidates.find((item) => item.call === call);
   const evidence = candidate?.callEvidence?.jumpAdvance ?? diagnostic?.callEvidence?.jumpAdvance;
-  const considered = evidence?.considered?.find((item) => item.call === result.normalizedCall);
-  return { diagnostic, candidate, evidence, considered };
+  const considered = evidence?.considered?.find((item) => item.call === call);
+  return { candidate, evidence, considered };
 }
 
 ///
