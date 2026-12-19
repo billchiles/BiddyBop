@@ -143,6 +143,7 @@ function runAllRuleTests (): void {
     runOvercallerRebidExplanationRuleIdentityTests,
     runOpenerOneNtRebidExplanationRuleIdentityTests,
     runOpenerOneLevelNewSuitRebidExplanationRuleIdentityTests,
+    runOpenerTwoLevelNewSuitRebidExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5772,9 +5773,15 @@ function runOpenerOneLevelNewSuitRebidExplanationRuleIdentityTests (): number {
   return runOpenerRebidExplanationRuleIdentityTests('openerOneLevelNewSuitRebid', 'one-level new suit');
 }
 
+/// Standard and 2/1 rebids use distinct agreement metadata, including refined-out fallback rules.
+function runOpenerTwoLevelNewSuitRebidExplanationRuleIdentityTests (): number {
+  return runOpenerRebidExplanationRuleIdentityTests('openerTwoLevelNewSuitRebid', 'two-level new suit');
+}
+
 /// Exercise the same explanation identity checks for both ordinary and competitive rebids.
 function runOpenerRebidExplanationRuleIdentityTests (
-    evidence: 'openerOneNtRebid' | 'openerOneLevelNewSuitRebid', response: string): number {
+    evidence: 'openerOneNtRebid' | 'openerOneLevelNewSuitRebid' | 'openerTwoLevelNewSuitRebid',
+    response: string): number {
   let failures = 0;
   let checks = 0;
   for (const { deals } of RULE_TEST_DEAL_BUCKETS) for (const deal of deals) {
@@ -5789,7 +5796,9 @@ function runOpenerRebidExplanationRuleIdentityTests (
         rule.kind === 'openerRebid' && (candidates.some((candidate) =>
           candidate.callEvidence?.[evidence] !== undefined) ||
           (evidence === 'openerOneLevelNewSuitRebid' &&
-           callEvidence?.openerFiveCardMinorFallback !== undefined)));
+           callEvidence?.openerFiveCardMinorFallback !== undefined) ||
+          (evidence === 'openerTwoLevelNewSuitRebid' &&
+           callEvidence?.openerFiveCardMajorFallback !== undefined)));
       const renames = relevant.map(({ rule }, i) => ({ id: rule.id,
         replacement: `renamed-opener-rebid-${i}` }));
       if (renames.length === 0) continue;
