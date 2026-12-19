@@ -531,8 +531,9 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
   if (includeRuleExplanation) {
     const hasRuleId = (introducedCandidate !== undefined && evidenceLines.length === 0) ||
       evidenceLines.some((line) => line.includes(`[${rule.id}]`));
-    const guidanceRule = candidate?.callEvidence?.naturalResponderRebid?.sandwichCall !== undefined &&
-      rule.id === 'responder-rebid-pass-second-suit-after-major-1nt'
+    const naturalRebid = candidate?.callEvidence?.naturalResponderRebid;
+    const guidanceRule = naturalRebid?.sandwichCall !== undefined &&
+      naturalRebid.kind === 'majorOneNt' && naturalRebid.decision === 'passSecond'
       ? { ...rule, guidance: ['The opponent’s intervention released the original one-round force. ' +
         'This reviewed natural second suit promises four cards, even with forcing 1NT enabled.'] } : rule;
     appendRuleExplanation(lines, guidanceRule, handFacts, auctionLength, !hasRuleId,
@@ -7865,24 +7866,27 @@ function isOpenerTwoLevelNewSuitRule(rule: BidRule): boolean {
 //// Responder's rebid after opener simply raises the one-level major response
 ///
 
-const SIMPLE_RAISE_REBID_IDS = [
-  'responder-rebid-pass-after-simple-major-raise',
-  'responder-rebid-invite-after-simple-major-raise',
-  'responder-rebid-game-after-simple-major-raise',
-];
+/// Recognize executable continuations after opener's simple raise of responder's major.
+function isResponderSimpleRaiseRule(rule: BidRule): boolean {
+  return rule.kind === 'responderRebid' && rule.auctionContext?.stage === 'responderRebid' &&
+    rule.auctionContext.openerRaiseResponderMajorTo === 2;
+}
 
 /// These comments explain evaluated calls; they do not change the point-range decisions.
 export function getResponderSimpleRaiseSupportLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!SIMPLE_RAISE_REBID_IDS.includes(rule.id)) return [];
-  const supported = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
-    ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
-  if (supported === undefined) return [];
-  const decision = rule.id === SIMPLE_RAISE_REBID_IDS[0]
-    ? 'The 6–10 support-point treatment permits Pass; the one-round force is now satisfied.'
-    : rule.id === SIMPLE_RAISE_REBID_IDS[1]
-      ? 'The 11–12 support-point treatment invites game; opener can accept or decline.'
-      : 'The 13–16 support-point treatment recommends bidding game after the simple raise.';
+  if (!isResponderSimpleRaiseRule(rule)) return [];
+  const { candidate } = findCallDiagnostic(result, rule.id);
+  if (candidate?.ruleApplies !== true) return [];
+  const points = candidate.callEvidence?.requirements?.find((check) =>
+    check.kind === 'totalPoints' && check.valuation === 'shortage');
+  if (points?.kind !== 'totalPoints' || points.min === undefined || points.max === undefined) return [];
+  const treatment = `The ${points.min}–${points.max} support-point treatment`;
+  const decision = candidate.call === 'Pass'
+    ? `${treatment} permits Pass; the one-round force is now satisfied.`
+    : rule.callCategory?.includes('invitational') === true
+      ? `${treatment} invites game; opener can accept or decline.`
+      : `${treatment} recommends bidding game after the simple raise.`;
   return [`Your ${simpleRaiseValuation(facts)} ${decision} ` +
     `${simpleRaisePerspective(facts)} [${rule.id}]`];
 }
@@ -7891,21 +7895,21 @@ export function getResponderSimpleRaiseSupportLines(
 export function getResponderSimpleRaiseFailureLines(
     result: BidEvalResult, facts: HandFacts): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
-  const ranges = ['6–10', '11–12', '13–16'];
-  for (let i = 0; i < SIMPLE_RAISE_REBID_IDS.length; i++) {
-    const id = SIMPLE_RAISE_REBID_IDS[i];
-    const candidate = result.ruleDiagnostics.find((item) => item.rule.id === id)
-      ?.candidates.find((item) =>
-        item.call === result.normalizedCall && !item.ruleApplies);
-    if (candidate === undefined) continue;
+  for (const { rule, candidates } of result.ruleDiagnostics) {
+    if (!isResponderSimpleRaiseRule(rule)) continue;
+    const candidate = candidates.find((item) =>
+      item.call === result.normalizedCall && !item.ruleApplies);
+    const points = candidate?.callEvidence?.requirements?.find((check) =>
+      check.kind === 'totalPoints' && check.valuation === 'shortage');
+    if (points?.kind !== 'totalPoints' || points.min === undefined || points.max === undefined) continue;
     const pass = result.normalizedCall === 'Pass'
       ? 'The first new-suit response has been answered, so Pass is legal. The app ' +
         'does not recommend it at this point range, but partscore can still ' +
         'be a reasonable judgment choice.'
       : 'This call is outside the selected support-point range.';
     return [`Your ${simpleRaiseValuation(facts)} The ${result.normalizedCall} ` +
-      `treatment requires ${ranges[i]} support points. ${pass} ` +
-      `${simpleRaisePerspective(facts)} [${id}]`];
+      `treatment requires ${strengthRange(points, 'support')}. ${pass} ` +
+      `${simpleRaisePerspective(facts)} [${rule.id}]`];
   }
   return [];
 }
@@ -7952,7 +7956,7 @@ function simpleRaisePerspective(facts: HandFacts): string {
 /// rather than an independent test of bidding eligibility, for teaching text.
 export function getNaturalResponderRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!rule.id.startsWith('responder-rebid-')) return [];
+  if (rule.auctionContext?.stage !== 'responderRebid') return [];
   const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const e = candidate.callEvidence?.naturalResponderRebid;
@@ -8096,17 +8100,15 @@ export function getNaturalResponderRebidLines(
   }
   // The remaining ordinary 1NT/2NT cases have declarative conditions rather than
   // a dedicated appliesWhen function; qualify them from the rule result, not guessed ranges.
-  const accepted = rule.id;
   const chosen = result.normalizedCall;
-  const repeatedHeartCalls: Call[] = ['2NT', '3H', '3S', '3NT', '4H'];
-  const repeatedHearts = result.ruleDiagnostics.some((item) =>
-    item.rule.id === 'responder-rebid-three-hearts-after-repeated-hearts');
-  if (repeatedHearts && chosen !== null && repeatedHeartCalls.includes(chosen) &&
-      (accepted === 'responder-rebid-2nt-after-minimum-suit-repeat' ||
-       accepted === 'responder-rebid-three-hearts-after-repeated-hearts' ||
-       accepted === 'responder-rebid-three-original-suit-after-minimum-repeat' ||
-       accepted === 'responder-rebid-3nt-after-minimum-suit-repeat' ||
-       accepted === 'responder-rebid-four-hearts-after-repeated-hearts')) {
+  const context = rule.auctionContext;
+  // The heart-fit comparisons are specific to the reviewed 1H–1S–2H auction.
+  const repeatedHearts = result.ruleDiagnostics.some(({ rule }) =>
+    isRepeatedHeartResponderRule(rule) && rule.calls?.includes('3H') === true);
+  const repeatComparison = (context.openerRepeatedOpeningSuitAtTwo === true &&
+    (chosen === '2NT' || chosen === '3NT' || chosen === '3S')) ||
+    (isRepeatedHeartResponderRule(rule) && (chosen === '3H' || chosen === '4H'));
+  if (repeatedHearts && repeatComparison) {
     const supported = result.ruleDiagnostics.flatMap((item) => item.candidates)
       .filter((item) => item.ruleApplies && item.call !== chosen)
       .map((item) => item.call);
@@ -8131,33 +8133,47 @@ export function getNaturalResponderRebidLines(
         `fit usually makes 4H attractive, although 3NT can be reasonable ${id}.`];
     }
   }
-  if (accepted === 'responder-rebid-2nt-after-minimum-1nt' ||
-      accepted === 'responder-rebid-3nt-after-minimum-1nt') {
-    const invitation = accepted.includes('-2nt-');
+  const oneLevelMajorResponse = context.responderCall?.kind === 'newSuit' &&
+    context.responderCall.level === 1 && context.responderCall.jump === 0 &&
+    context.responderCall.strain === 'major';
+  if (oneLevelMajorResponse && context.openerRebidCall === '1NT' &&
+      (chosen === '2NT' || chosen === '3NT')) {
+    const invitation = chosen === '2NT';
     const fiveCardMajor = facts.lengths.H === 5 || facts.lengths.S === 5;
     const base = `Your balanced ${facts.hcp}-HCP hand ${invitation ? 'invites game with 2NT' : 'places game in 3NT'} opposite opener's 12–14 HCP 1NT rebid.`;
     return [base + (fiveCardMajor ?
       ' A five-card responder major may conceal an eight-card fit; many partnerships use New Minor Forcing to investigate three-card opener support. That convention and its follow-up auction are not included in the app.' : '') + ` ${id}`];
   }
-  if (accepted === 'responder-rebid-three-major-after-strong-2nt') {
+  if (oneLevelMajorResponse && context.openerRebidCall === '2NT' &&
+      (chosen === '3H' || chosen === '3S')) {
     return [`Your five-card major is not yet known to have an eight-card fit. Showing it at the three level asks opener to choose between major game with three-card support and 3NT; this is forcing to game ${id}.`];
   }
-  if (accepted === 'responder-rebid-four-major-after-strong-2nt') {
+  if (oneLevelMajorResponse && context.openerRebidCall === '2NT' &&
+      (chosen === '4H' || chosen === '4S')) {
     return [`With ${facts.lengths.H >= 6 ? facts.lengths.H : facts.lengths.S} cards in your major, an eight-card fit is assured opposite balanced opener; place game in the major ${id}.`];
   }
   return [];
+}
+
+/// The explicitly reviewed partnership auction, also applicable in selected competition.
+function isRepeatedHeartResponderRule(rule: BidRule): boolean {
+  const auction = rule.auctionContext?.auction;
+  return rule.kind === 'responderRebid' && auction?.length === 3 &&
+    auction[0] === '1H' && auction[1] === '1S' && auction[2] === '2H';
 }
 
 /// Explain only the specific requirement of a tested, rejected natural rebid.
 export function getNaturalResponderRebidFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   if (result.normalizedCall === 'Double' && result.ruleDiagnostics.some(({ rule }) =>
-      rule.id.startsWith('responder-rebid-sandwich-'))) {
+      rule.auctionContext?.stage === 'responderRebid' &&
+      (rule.auctionContext.sandwichOpenerRebidKind !== undefined ||
+       rule.auctionContext.sandwichResponseGameForcing !== undefined))) {
     return ['Reopening Doubles in this sandwich auction require partnership and defensive judgment. ' +
       'A cooperative takeout Double and a penalty-oriented Double can have different meanings; BiddyBop does not evaluate this choice.'];
   }
   for (const diagnostic of result.ruleDiagnostics) {
-    if (!diagnostic.rule.id.startsWith('responder-rebid-')) continue;
+    if (diagnostic.rule.auctionContext?.stage !== 'responderRebid') continue;
     const candidate = diagnostic.candidates.find((item) => item.call === result.normalizedCall);
     if (candidate === undefined || candidate.ruleApplies) continue;
     const e = candidate.callEvidence?.naturalResponderRebid;
@@ -8247,10 +8263,11 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
     const repeatedMajor = (e.openingSuit === 'H' || e.openingSuit === 'S') &&
       e.openerRebid === `2${e.openingSuit}` && e.openingLength >= 2;
     if (repeatedMajor) {
-      const fitCalls = [...new Set(getApplicableCandidateCalls(result).filter((item) =>
-        item.rule.id === 'responder-rebid-two-over-one-opening-major-game' ||
-        item.rule.id === 'responder-rebid-two-over-one-slow-major-raise')
-        .map((item) => item.call))];
+      const fitCalls = [...new Set(getApplicableCandidateCalls(result).filter((item) => {
+        const decision = item.callEvidence?.naturalResponderRebid;
+        return decision?.kind === 'twoOverOne' &&
+          (decision.decision === 'openingGame' || decision.decision === 'openingSlowRaise');
+      }).map((item) => item.call))];
       if (fitCalls.length > 0) {
         const major = suitPlural(`1${e.openingSuit}` as Call);
         return [`Opener's ${e.openerRebid} rebid shows at least six ${major}. Your ` +
