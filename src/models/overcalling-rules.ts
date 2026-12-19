@@ -1096,6 +1096,8 @@ export const OvercallRules: BidRule[] = [
   // The preempter must answer once, but neither a second suit nor notrump
   // carries a deterministic meaning here.  This is not an ordinary overcall rebid.
   {
+    // getOvercallerForcingAdvancePassFailureLines() recognizes the jump-new-suit prefix
+    // as a reply to a forcing advance; this rule does not record advanceKind evidence.
     id: 'overcaller-rebid-jump-new-suit-support', kind: 'overcallerRebid',
     title: 'Support advancer’s forcing new suit after a weak jump overcall',
     auctionContext: { stage: 'overcallerRebid', openerLevel: 1, openerStrain: 'suit',
@@ -1111,6 +1113,8 @@ export const OvercallRules: BidRule[] = [
   },
   //
   {
+    // getOvercallerForcingAdvancePassFailureLines() recognizes the jump-new-suit prefix
+    // as a reply to a forcing advance; this rule does not record advanceKind evidence.
     id: 'overcaller-rebid-jump-new-suit-repeat', kind: 'overcallerRebid',
     title: 'Return to the preempt suit after advancer’s forcing new suit',
     auctionContext: { stage: 'overcallerRebid', openerLevel: 1, openerStrain: 'suit',
@@ -1749,6 +1753,8 @@ export const OvercallRules: BidRule[] = [
   },
   //
   {
+    // getWeakTwoDefenseRebidFailureLines() uses this exact ID to explain an unanswered
+    // force when no descriptive reply qualifies, unlike the ordinary judgment boundary.
     id: 'overcaller-rebid-weak-two-double-forcing-boundary',
     kind: 'scopeBoundary',
     title: 'Further strength and strain choice after a weak-two Double cuebid',
@@ -1894,6 +1900,8 @@ export const OvercallRules: BidRule[] = [
   },
   //
   {
+    // getWeakTwoDefenseRebidFailureLines() uses this exact ID to explain an unanswered
+    // force when no descriptive reply qualifies, unlike the ordinary judgment boundary.
     id: 'overcaller-rebid-weak-two-suit-forcing-boundary',
     kind: 'scopeBoundary',
     title: 'Further judgment after a strong advance of a weak-two suit overcall',

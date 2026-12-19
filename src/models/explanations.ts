@@ -5904,16 +5904,11 @@ function competitiveAdvanceRequirementFailureLine (candidate: CandidateCallMatch
 
 /// Compare actual qualifying suit and notrump descriptions, without choosing a winner.
 function getTakeoutDoublerAlternativeLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (result.normalizedCall === null || !rule.id.startsWith(TAKEOUT_DOUBLER_REBID_PREFIX))
-    return [];
-  const supported = getApplicableCandidateCalls(result).filter((item) =>
-    item.rule.id.startsWith(TAKEOUT_DOUBLER_REBID_PREFIX) &&
-    item.callEvidence?.takeoutDoublerRebid !== undefined);
-  const chosen = supported.find((item) =>
-    item.rule.id === rule.id && item.call === result.normalizedCall);
+  if (result.normalizedCall === null) return [];
+  const { candidate: chosen } = findCallDiagnostic(result, rule.id);
   const selected = chosen?.callEvidence?.takeoutDoublerRebid;
-  if (selected === undefined) return [];
-  const other = supported.find((item) => {
+  if (chosen?.ruleApplies !== true || selected === undefined) return [];
+  const other = getApplicableCandidateCalls(result).find((item) => {
     if (item.call === result.normalizedCall) return false;
     const treatment = item.callEvidence?.takeoutDoublerRebid?.treatment;
     return (selected.treatment === 'strong-nt' &&
@@ -5926,7 +5921,6 @@ function getTakeoutDoublerAlternativeLines(result: BidEvalResult, rule: BidRule)
   const natural = selected.treatment === 'strong-nt' ? other : chosen;
   const naturalFacts = selected.treatment === 'strong-nt' ? alternate : selected;
   const nt = selected.treatment === 'strong-nt' ? chosen : other;
-  if (natural === undefined || nt === undefined) return [];
   const suitDescription = naturalFacts.treatment === 'maximum-raise' ?
     `${naturalFacts.support}-card support for partner's major and invites game` :
     `your ${naturalFacts.bidSuitLength}-card natural suit`;
@@ -5937,15 +5931,11 @@ function getTakeoutDoublerAlternativeLines(result: BidEvalResult, rule: BidRule)
 
 /// Use the hand facts evaluated by the Stayman refiner for its actual selected reply.
 export function getOvercallerStaymanRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (result.normalizedCall === null ||
-      (rule.id !== 'overcaller-rebid-1nt-stayman' &&
-       rule.id !== 'overcaller-rebid-weak-two-2nt-stayman')) return [];
-  const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === rule.id);
-  const candidate = diagnostic?.candidates.find((item) =>
-    item.call === result.normalizedCall && item.ruleApplies);
+  if (result.normalizedCall === null) return [];
+  const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   const facts = candidate?.callEvidence?.overcallerStaymanReply ??
     diagnostic?.callEvidence?.overcallerStaymanReply;
-  if (candidate === undefined || facts === undefined ||
+  if (candidate?.ruleApplies !== true || facts === undefined ||
       facts.selectedReply !== candidate.call) return [];
   const id = `[${rule.id}]`;
   if (candidate.call.endsWith('D')) {
@@ -5965,13 +5955,10 @@ export function getOvercallerStaymanRebidLines(result: BidEvalResult, rule: BidR
 /// Takeout-Doubler rebids: interpret the actual evaluated strength, shortage-adjusted
 /// points, fit, stopper, and forcing context. Do not re-evaluate eligibility here.
 ///
-const TAKEOUT_DOUBLER_REBID_PREFIX = 'overcaller-rebid-takeout-';
-
 /// Explain how the original takeout Doubler responds to partner's advance,
 /// using the hand and fit facts attached to the qualifying rebid.
 export function getTakeoutDoublerRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (!rule.id.startsWith(TAKEOUT_DOUBLER_REBID_PREFIX) ||
-      result.normalizedCall === null) return [];
+  if (result.normalizedCall === null) return [];
   const { candidate } = findCallDiagnostic(result, rule.id);
   const decision = candidate?.callEvidence?.takeoutDoublerRebid;
   if (candidate?.ruleApplies !== true || decision === undefined) return [];
@@ -6064,8 +6051,7 @@ export function getTakeoutDoublerRebidFailureLines(result: BidEvalResult): strin
   if (result.normalizedCall === 'Pass') {
     const strong = getApplicableCandidateCalls(result).filter((item) => {
       const facts = item.callEvidence?.takeoutDoublerRebid;
-      return item.rule.id.startsWith(TAKEOUT_DOUBLER_REBID_PREFIX) &&
-        item.call !== 'Pass' && facts?.strong === true &&
+      return item.call !== 'Pass' && facts?.strong === true &&
         facts.advanceKind === 'minimumSuit';
     });
     const first = strong[0];
@@ -6079,7 +6065,6 @@ export function getTakeoutDoublerRebidFailureLines(result: BidEvalResult): strin
     }
   }
   for (const diagnostic of result.ruleDiagnostics) {
-    if (!diagnostic.rule.id.startsWith(TAKEOUT_DOUBLER_REBID_PREFIX)) continue;
     const candidate = diagnostic.candidates.find(({ call }) =>
       call === result.normalizedCall);
     const evidence = candidate?.callEvidence?.takeoutDoublerRebid;
@@ -6126,7 +6111,6 @@ export function getTakeoutDoublerRebidFailureLines(result: BidEvalResult): strin
 /// Explain the chosen call from the same HCP, fit and forcing tests that qualified it.
 /// Opponent bids and advancer's conventional calls retain their distinct meanings.
 export function getContestedSuitOvercallerRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (!rule.id.startsWith('overcaller-rebid-contested-suit-')) return [];
   const { candidate } = findCallDiagnostic(result, rule.id);
   const decision = candidate?.callEvidence?.contestedSuitOvercallerRebid;
   if (candidate?.ruleApplies !== true || decision === undefined) return [];
@@ -6162,7 +6146,7 @@ export function getContestedSuitOvercallerRebidLines(result: BidEvalResult, rule
     case 'cue-game':
       return [`Partner's artificial support cuebid establishes at least an eight-card ` +
         `${own} fit. Your ${hcp} HCP and ${overcallLength}-card major meet the ` +
-        `16+ HCP and five-card requirement to bid game rather than return ` +
+        `${decision.minHcp}+ HCP and five-card requirement to bid game rather than return ` +
         `economically ${id}.`];
     case 'new-pass':
       return [`Partner's one-level new suit is natural and nonforcing even after ` +
@@ -6218,7 +6202,6 @@ export function getContestedSuitOvercallerRebidLines(result: BidEvalResult, rule
 export function getContestedSuitOvercallerRebidFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   for (const diagnostic of result.ruleDiagnostics) {
-    if (!diagnostic.rule.id.startsWith('overcaller-rebid-contested-suit-')) continue;
     const candidate = diagnostic.candidates.find(({ call }) => call === result.normalizedCall);
     const evidence = candidate?.callEvidence?.contestedSuitOvercallerRebid;
     if (candidate === undefined || candidate.ruleApplies || evidence?.rejection === undefined) continue;
@@ -6229,7 +6212,7 @@ export function getContestedSuitOvercallerRebidFailureLines(result: BidEvalResul
     switch (rejection) {
       case 'strength':
         if (treatment === 'cue-game' || treatment === 'raise-game') {
-          return [`Direct major game here requires at least 16 HCP; you have ${hcp} ${id}.`];
+          return [`Direct major game here requires at least ${minHcp} HCP; you have ${hcp} ${id}.`];
         }
         return [`This ${treatment.replaceAll('-', ' ')} rebid requires ` +
           `${naturalSuitRebidStrengthText(minHcp, maxHcp)}; you have ${hcp} HCP ${id}.`];
@@ -6279,9 +6262,7 @@ export function getContestedSuitOvercallerRebidFailureLines(result: BidEvalResul
 /// Keep accepted-call explanations tied to facts returned by the evaluator.
 /// Compulsory Stayman and transfers retain their existing brief rule meanings.
 export function getOneNtOvercallerRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (result.normalizedCall === null ||
-      !(rule.id.startsWith('overcaller-rebid-1nt-') ||
-        rule.id.startsWith('overcaller-rebid-interfered-1nt-'))) return [];
+  if (result.normalizedCall === null) return [];
   const { candidate } = findCallDiagnostic(result, rule.id);
   const f = candidate?.callEvidence?.ntOvercallerRebid;
   if (candidate?.ruleApplies !== true || f === undefined) return [];
@@ -6336,8 +6317,6 @@ export function getOneNtOvercallerRebidLines(result: BidEvalResult, rule: BidRul
 export function getOneNtOvercallerRebidFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   for (const diagnostic of result.ruleDiagnostics) {
-    if (!(diagnostic.rule.id.startsWith('overcaller-rebid-1nt-') ||
-          diagnostic.rule.id.startsWith('overcaller-rebid-interfered-1nt-'))) continue;
     const c = diagnostic.candidates.find(({ call }) => call === result.normalizedCall);
     const f = c?.callEvidence?.ntOvercallerRebid;
     if (c === undefined || c.ruleApplies || f === undefined) continue;
@@ -6346,10 +6325,10 @@ export function getOneNtOvercallerRebidFailureLines(result: BidEvalResult): stri
       if (f.sandwich === true) {
         if (f.treatment === 'accept' && f.hcp < f.cutoff)
           return [`Your sandwich 1NT promises 16–18 HCP. Accepting the 2NT invitation requires ` +
-            `17+ HCP; you have ${f.hcp} ${id}.`];
+            `${f.cutoff}+ HCP; you have ${f.hcp} ${id}.`];
         if (f.treatment === 'decline' && f.hcp > f.cutoff)
           return [`Your sandwich 1NT promises 16–18 HCP. Declining the 2NT invitation is supported ` +
-            `through 17 HCP; you have ${f.hcp} ${id}.`];
+            `through ${f.cutoff} HCP; you have ${f.hcp} ${id}.`];
       }
       if (f.treatment === 'accept' && f.hcp < f.cutoff)
         return [`Accepting the ${f.invitation} invitation requires at least ${f.cutoff} HCP; ` +
@@ -6382,22 +6361,19 @@ export function getOneNtOvercallerRebidFailureLines(result: BidEvalResult): stri
 /// request. Only a qualifying conventional continuation can establish that duty.
 export function getOvercallerConventionFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
-  const selected = getApplicableCandidateCalls(result).find((candidate) =>
-    candidate.rule.id === 'overcaller-rebid-1nt-stayman' ||
-    candidate.rule.id === 'overcaller-rebid-1nt-jacoby' ||
-    candidate.rule.id === 'overcaller-rebid-1nt-texas' ||
-    candidate.rule.id === 'overcaller-rebid-weak-two-2nt-stayman' ||
-    candidate.rule.id === 'overcaller-rebid-weak-two-2nt-jacoby' ||
-    candidate.rule.id === 'overcaller-rebid-weak-two-2nt-texas');
+  const selected = getApplicableCandidateCalls(result).find(({ rule }) =>
+    rule.kind === 'overcallerRebid' && rule.callCategory?.includes('conventional') === true &&
+    rule.agreement?.value === true && (rule.agreement.setting === 'stayman' ||
+      rule.agreement.setting === 'jacobyTransfers' || rule.agreement.setting === 'texasTransfers'));
   if (selected === undefined) return [];
   const id = `[${selected.rule.id}]`;
-  if (selected.rule.id.endsWith('-stayman')) {
+  if (selected.rule.agreement?.setting === 'stayman') {
     const shown = selected.call.endsWith('D') ? 'denies a four-card major' :
       selected.call.endsWith('H') ? 'shows at least four hearts' : 'shows four spades without four hearts';
     return [`Advancer's Stayman inquiry requires a reply. ${selected.call} ${shown}; ` +
       `${result.normalizedCall} is not the selected answer for this hand ${id}.`];
   }
-  return [`Advancer's ${selected.rule.id.endsWith('-jacoby') ? 'Jacoby' : 'Texas'} transfer ` +
+  return [`Advancer's ${selected.rule.agreement?.setting === 'jacobyTransfers' ? 'Jacoby' : 'Texas'} transfer ` +
     `requires completion at ${selected.call}, rather than ${result.normalizedCall}. ` +
     `The transfer is compulsory under the selected agreement ${id}.`];
 }
@@ -6405,8 +6381,7 @@ export function getOvercallerConventionFailureLines(result: BidEvalResult): stri
 /// Keep the chosen continuation after weak-two interference tied to the
 /// evaluated defense and advance, including artificial notrump inquiries.
 export function getWeakTwoDefenseRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (result.normalizedCall === null || !rule.id.startsWith('overcaller-rebid-weak-two-'))
-    return [];
+  if (result.normalizedCall === null) return [];
   const { candidate } = findCallDiagnostic(result, rule.id);
   const f = candidate?.callEvidence?.weakTwoDefenseRebid;
   if (candidate?.ruleApplies !== true || f === undefined) return [];
@@ -6456,7 +6431,7 @@ export function getWeakTwoDefenseRebidLines(result: BidEvalResult, rule: BidRule
     case 'cue-return': return [`Partner's artificial support cuebid forces one reply. ` +
       `With ${f.hcp} HCP, the economical return to ${own} answers that force ${id}.`];
     case 'cue-game': return [`Partner's strong support cuebid establishes a major fit. ` +
-      `Your ${f.hcp} HCP and ${f.ownLength} ${own} meet the 16+ HCP and five-card ` +
+      `Your ${f.hcp} HCP and ${f.ownLength} ${own} meet the ${f.minHcp}+ HCP and five-card ` +
       `requirements for major game ${id}.`];
     case 'new-support': return [`Partner's new suit forces a reply. Your ${f.support} ` +
       `cards in ${partner} establish an eight-card fit; the economical raise answers ` +
@@ -6473,6 +6448,9 @@ export function getWeakTwoDefenseRebidLines(result: BidEvalResult, rule: BidRule
 export function getWeakTwoDefenseRebidFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   if (result.normalizedCall === 'Pass') {
+    // These exact IDs distinguish the forcing boundaries from the ordinary judgment
+    // boundaries with the same auction context and no qualifying descriptive reply.
+    // Keep these references coordinated with the two declarations in overcalling-rules.ts.
     const forcingBoundary = getApplicableCandidateCalls(result).length === 0
       ? result.applicableRules.find((rule) =>
         rule.id === 'overcaller-rebid-weak-two-suit-forcing-boundary' ||
@@ -6481,7 +6459,7 @@ export function getWeakTwoDefenseRebidFailureLines(result: BidEvalResult): strin
       const advance = result.ruleDiagnostics.flatMap((item) => item.candidates)
         .find((item) => item.callEvidence?.weakTwoDefenseRebid !== undefined)
         ?.callEvidence?.weakTwoDefenseRebid?.advanceKind;
-      const obligation = forcingBoundary.id === 'overcaller-rebid-weak-two-double-forcing-boundary'
+      const obligation = forcingBoundary.auctionContext?.interference === 'takeoutDouble'
         ? `Advancer's artificial cuebid is forcing after your takeout Double.`
         : advance === 'forcingNewSuit'
           ? `Advancer's natural new suit is forcing for one round.`
@@ -6492,8 +6470,7 @@ export function getWeakTwoDefenseRebidFailureLines(result: BidEvalResult): strin
     }
     const continuation = getApplicableCandidateCalls(result).find((item) => {
       const facts = item.callEvidence?.weakTwoDefenseRebid;
-      return item.rule.id.startsWith('overcaller-rebid-weak-two-double-') &&
-        item.call !== 'Pass' && facts?.defense === 'Double' &&
+      return item.call !== 'Pass' && facts?.defense === 'Double' &&
         facts.strong && facts.advanceKind === 'minimumSuit';
     });
     const facts = continuation?.callEvidence?.weakTwoDefenseRebid;
@@ -6505,7 +6482,6 @@ export function getWeakTwoDefenseRebidFailureLines(result: BidEvalResult): strin
     }
   }
   for (const diagnostic of result.ruleDiagnostics) {
-    if (!diagnostic.rule.id.startsWith('overcaller-rebid-weak-two-')) continue;
     const c = diagnostic.candidates.find(({ call }) => call === result.normalizedCall);
     const f = c?.callEvidence?.weakTwoDefenseRebid;
     if (c === undefined || c.ruleApplies || f?.rejection === undefined) continue;
@@ -6584,25 +6560,20 @@ export function getOvercallerForcingAdvancePassFailureLines(result: BidEvalResul
     const weakTwo = selected.callEvidence?.weakTwoDefenseRebid;
     const doubler = selected.callEvidence?.takeoutDoublerRebid;
     let obligation: string | null = null;
-    if (id.startsWith('overcaller-rebid-cuebid-') ||
-        id.startsWith('overcaller-rebid-contested-suit-cue-') ||
-        id.startsWith('overcaller-rebid-weak-two-suit-cue-') ||
-        id.startsWith('overcaller-rebid-weak-two-double-cue-') ||
-        id.startsWith('overcaller-rebid-takeout-cue-')) {
+    if (natural?.advanceKind === 'supportCuebid' ||
+        contested?.advanceKind === 'supportCuebid' ||
+        weakTwo?.advanceKind === 'cuebid' || doubler?.advanceKind === 'cuebid') {
       obligation = `Advancer's cuebid is artificial and forcing; it does not ` +
         `offer to play in the opponents' suit.`;
-    } else if ((id.startsWith('overcaller-rebid-new-suit-') &&
-                natural?.advanceKind === 'forcingNewSuit') ||
-               (id.startsWith('overcaller-rebid-contested-suit-new-') &&
-                contested?.advanceKind === 'forcingNewSuit') ||
-               id.startsWith('overcaller-rebid-jump-new-suit-') ||
-               (id.startsWith('overcaller-rebid-weak-two-suit-new-') &&
-                weakTwo?.action.startsWith('new-') === true)) {
+    } else if (natural?.advanceKind === 'forcingNewSuit' ||
+               contested?.advanceKind === 'forcingNewSuit' ||
+               weakTwo?.advanceKind === 'forcingNewSuit' ||
+               // The jump-overcall replies do not record advanceKind evidence.  This
+               // prefix identifies the forcing new-suit replies, not all jump-overcall rebids.
+               id.startsWith('overcaller-rebid-jump-new-suit-')) {
       obligation = `Advancer's natural new suit is forcing for one round.`;
-    } else if ((id.startsWith('overcaller-rebid-contested-suit-responsive-') &&
-                contested?.advanceKind === 'responsiveDouble') ||
-               (id === 'overcaller-rebid-takeout-responsive-suit' &&
-                doubler?.treatment === 'responsive-suit')) {
+    } else if (contested?.advanceKind === 'responsiveDouble' ||
+               doubler?.advanceKind === 'responsiveDouble') {
       obligation = `Advancer's responsive Double asks for a takeout description, ` +
         `not a penalty Pass.`;
     }
@@ -6710,7 +6681,7 @@ export function getNaturalSuitOvercallerRebidLines(result: BidEvalResult, rule: 
         `the selected direct game needs 16+ HCP and six trumps ${id}.`];
     case 'raise-game':
       return [`Advancer has raised your overcall, establishing a trump fit. With ${hcp} HCP ` +
-        `and ${overcallLength} ${own}, you meet the 16+ HCP and six-card requirements ` +
+        `and ${overcallLength} ${own}, you meet the ${minHcp}+ HCP and six-card requirements ` +
         `for direct major-suit game rather than inviting ${id}.`];
     case 'cue-return':
       return [`Advancer's artificial cuebid of opener's ${opening} shows strong support ` +
@@ -6725,7 +6696,7 @@ export function getNaturalSuitOvercallerRebidLines(result: BidEvalResult, rule: 
         `jump invitation in ${own}; partner decides whether to continue to game ${id}.`];
     case 'cue-game':
       return [`Advancer's cuebid promises support and requires a reply. Your ${hcp} HCP ` +
-        `and ${overcallLength} ${own} meet the 16+ HCP and five-card requirements ` +
+        `and ${overcallLength} ${own} meet the ${minHcp}+ HCP and five-card requirements ` +
         `for accepting the strong support cuebid at major-suit game ${id}.`];
     case 'new-pass':
       return [`Advancer's one-level new suit is natural and nonforcing, promising at least ` +
