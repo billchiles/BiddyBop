@@ -977,6 +977,8 @@ export const AdvanceRules: BidRule[] = [
   // Selected natural NT advances after an ordinary responder raise, natural new suit,
   // or natural 1NT. Two naturally named opposing suits both need stoppers.
   {
+    // getCompetitiveRaiseAdvanceLines() and getCompetitiveRaiseAdvanceFailureLines() use
+    // this exact ID for the shared NT treatment, distinct from NT after a negative Double.
     id: 'advance-after-responder-action-natural-notrump',
     kind: 'advance',
     title: 'Bid natural notrump when the opponents have acted',
@@ -997,6 +999,8 @@ export const AdvanceRules: BidRule[] = [
   // Fourth family: opener's partner raises after a natural one-level suit overcall.
   // Pass is now normal; responsive Double is takeout-oriented and used only without a clearer bid.
   {
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-one-level-suit-overcall-after-responder-raise-pass',
     kind: 'advance',
     title: 'Pass after responder raises without a competitive action',
@@ -1012,6 +1016,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review overcallResponderRaisePassApplies when changing support requirements.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-one-level-suit-overcall-after-responder-raise-simple-raise',
     kind: 'advance',
     title: 'Compete with a simple raise after responder raises',
@@ -1030,6 +1036,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review overcallResponderRaisePassApplies when changing support requirements.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-one-level-suit-overcall-after-responder-raise-preemptive-raise',
     kind: 'advance',
     title: 'Make a weak jump raise after responder raises',
@@ -1048,6 +1056,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review overcallResponderRaisePassApplies when changing support requirements.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-one-level-suit-overcall-after-responder-raise-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit to show a strong raise after responder raises',
@@ -1067,6 +1077,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterOvercallRaise, which checks alternatives to Pass.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-one-level-suit-overcall-after-responder-raise-new-suit-two-level',
     kind: 'advance',
     title: 'Bid a constructive new suit at the two level after responder raises',
@@ -1083,6 +1095,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterOvercallRaise, which checks alternatives to Pass.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-one-level-suit-overcall-after-responder-raise-new-suit-three-level',
     kind: 'advance',
     title: 'Bid a good new suit at the three level after responder raises',
@@ -1099,6 +1113,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // overcallResponderRaisePassApplies uses this same qualification function.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-one-level-suit-overcall-after-responder-raise-responsive-double',
     kind: 'advance',
     title: 'Make a responsive Double after partner overcalls and responder raises',
@@ -1118,6 +1134,8 @@ export const AdvanceRules: BidRule[] = [
   // Companion to the preceding family: responder raises after a natural two-level suit overcall.
   // The auction is already high, so this subset omits game-level weak jump raises.
   {
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-two-level-suit-overcall-after-responder-raise-pass',
     kind: 'advance',
     title: 'Pass after responder raises over a two-level suit overcall',
@@ -1133,6 +1151,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review twoLevelOvercallResponderRaisePassApplies when changing support requirements.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-two-level-suit-overcall-after-responder-raise-simple-raise',
     kind: 'advance',
     title: 'Compete with a simple raise after a two-level suit overcall',
@@ -1152,6 +1172,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review twoLevelOvercallResponderRaisePassApplies when changing support requirements.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-two-level-suit-overcall-after-responder-raise-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit to show a strong raise after a two-level overcall',
@@ -1170,6 +1192,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterOvercallRaise, which checks alternatives to Pass.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-two-level-suit-overcall-after-responder-raise-new-suit-two-level',
     kind: 'advance',
     title: 'Bid an economical new suit at the two level after responder raises',
@@ -1187,6 +1211,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterOvercallRaise, which checks alternatives to Pass.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-two-level-suit-overcall-after-responder-raise-new-suit-three-level',
     kind: 'advance',
     title: 'Bid a good new suit at the three level after responder raises',
@@ -1204,6 +1230,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // twoLevelOvercallResponderRaisePassApplies uses this same qualification function.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-two-level-suit-overcall-after-responder-raise-responsive-double',
     kind: 'advance',
     title: 'Make a responsive Double after a two-level overcall and raise',
@@ -1222,6 +1250,8 @@ export const AdvanceRules: BidRule[] = [
   // Fifth family: responder raises after partner's takeout double.
   // The raise removes the compulsory weak response; advancer may Pass or describe values and shape.
   {
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-takeout-double-after-responder-raise-pass',
     kind: 'advance',
     title: 'Pass after responder raises over partner’s takeout double',
@@ -1236,6 +1266,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterTakeoutRaise, which checks alternatives to Pass.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-takeout-double-after-responder-raise-new-suit-two-level',
     kind: 'advance',
     title: 'Bid a clear five-card suit at the two level',
@@ -1252,6 +1284,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterTakeoutRaise, which checks alternatives to Pass.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-takeout-double-after-responder-raise-new-suit-three-level',
     kind: 'advance',
     title: 'Bid a good five-card suit at the three level',
@@ -1268,6 +1302,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // takeoutResponderRaisePassApplies uses this same qualification function.
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-takeout-double-after-responder-raise-responsive-double',
     kind: 'advance',
     title: 'Make a responsive Double after responder raises',
@@ -1285,6 +1321,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Keep the strength minimum coordinated with takeoutResponderRaisePassApplies().
+    // competitiveRaiseRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing responder raise; preserve or coordinate changes to the prefix.
     id: 'advance-takeout-double-after-responder-raise-strong-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit with a strong hand after responder raises',
@@ -1305,6 +1343,8 @@ export const AdvanceRules: BidRule[] = [
   // after advancer's partner makes a natural suit overcall.  Advancer may now Pass or act
   // naturally.
   {
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-suit-overcall-after-responder-natural-action-pass',
     kind: 'advance',
     title: 'Pass after responder acts without a natural competitive action',
@@ -1320,6 +1360,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review overcallResponderNaturalActionPassApplies when changing support requirements.
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-one-level-suit-overcall-after-responder-natural-action-simple-raise',
     kind: 'advance',
     title: 'Raise partner’s one-level overcall after responder acts',
@@ -1340,6 +1382,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review overcallResponderNaturalActionPassApplies when changing support requirements.
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-one-level-suit-overcall-after-responder-natural-action-preemptive-raise',
     kind: 'advance',
     title: 'Make a weak jump raise after responder acts',
@@ -1360,6 +1404,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review overcallResponderNaturalActionPassApplies when changing support requirements.
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-two-level-suit-overcall-after-responder-natural-action-simple-raise',
     kind: 'advance',
     title: 'Raise partner’s two-level overcall after responder bids a new suit',
@@ -1380,6 +1426,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review overcallResponderNaturalActionPassApplies when changing support requirements.
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-suit-overcall-after-responder-natural-action-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit to show a strong raise after responder acts',
@@ -1398,6 +1446,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterResponderNaturalAction, which checks alternatives to Pass.
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-suit-overcall-after-responder-natural-action-new-suit-one-level',
     kind: 'advance',
     title: 'Bid a five-card new suit at the one level after responder acts',
@@ -1415,6 +1465,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterResponderNaturalAction, which checks alternatives to Pass.
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-suit-overcall-after-responder-natural-action-new-suit-two-level',
     kind: 'advance',
     title: 'Bid a constructive new suit at the two level after responder acts',
@@ -1432,6 +1484,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterResponderNaturalAction, which checks alternatives to Pass.
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-suit-overcall-after-responder-natural-action-new-suit-three-level',
     kind: 'advance',
     title: 'Bid a good new suit at the three level after responder acts',
@@ -1450,6 +1504,8 @@ export const AdvanceRules: BidRule[] = [
   // After a takeout double, responder's economical natural suit or 1NT call removes the
   // compulsory weak advance.  Advancer may Pass, bid a clear suit, or cuebid with strength.
   {
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-takeout-double-after-responder-natural-action-pass',
     kind: 'advance',
     title: 'Pass after responder acts over partner’s takeout double',
@@ -1464,6 +1520,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterTakeoutResponderNaturalAction, which checks alternatives to Pass.
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-takeout-double-after-responder-natural-action-new-suit-one-level',
     kind: 'advance',
     title: 'Bid a clear five-card suit at the one level after responder acts',
@@ -1481,6 +1539,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterTakeoutResponderNaturalAction, which checks alternatives to Pass.
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-takeout-double-after-responder-natural-action-new-suit-two-level',
     kind: 'advance',
     title: 'Bid a clear five-card suit at the two level after responder acts',
@@ -1498,6 +1558,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasQualifyingNewSuitAfterTakeoutResponderNaturalAction, which checks alternatives to Pass.
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-takeout-double-after-responder-natural-action-new-suit-three-level',
     kind: 'advance',
     title: 'Bid a good five-card suit at the three level after responder acts',
@@ -1515,6 +1577,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Keep the strength minimum coordinated with takeoutResponderNaturalActionPassApplies().
+    // competitiveNaturalRule() in explanations.ts recognizes this ID prefix to select feedback
+    // for an opposing natural new suit or NT action; preserve or coordinate the prefix.
     id: 'advance-takeout-double-after-responder-natural-action-strong-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit with a strong hand after responder acts',
@@ -1533,6 +1597,8 @@ export const AdvanceRules: BidRule[] = [
   // Artificial responder actions: a negative Double after a natural suit overcall and a
   // strength-showing Redouble after partner's takeout Double.  Keep these meanings narrow.
   {
+    // negativeDoubleAdvanceRule() in explanations.ts recognizes the overcall prefix and
+    // -after-negative-double- sentinel to select feedback after the opposing Double.
     id: 'advance-suit-overcall-after-negative-double-pass',
     kind: 'advance',
     title: 'Pass after responder’s negative Double without a constructive action',
@@ -1547,6 +1613,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review overcallNegativeDoublePassApplies when changing support requirements.
+    // negativeDoubleAdvanceRule() in explanations.ts recognizes the overcall prefix and
+    // -after-negative-double- sentinel to select feedback after the opposing Double.
     id: 'advance-one-level-suit-overcall-after-negative-double-simple-raise',
     kind: 'advance',
     title: 'Raise partner’s one-level overcall after a negative Double',
@@ -1566,6 +1634,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review overcallNegativeDoublePassApplies when changing support requirements.
+    // negativeDoubleAdvanceRule() in explanations.ts recognizes the overcall prefix and
+    // -after-negative-double- sentinel to select feedback after the opposing Double.
     id: 'advance-one-level-suit-overcall-after-negative-double-preemptive-raise',
     kind: 'advance',
     title: 'Make a weak jump raise after responder’s negative Double',
@@ -1585,6 +1655,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review overcallNegativeDoublePassApplies when changing support requirements.
+    // negativeDoubleAdvanceRule() in explanations.ts recognizes the overcall prefix and
+    // -after-negative-double- sentinel to select feedback after the opposing Double.
     id: 'advance-two-level-suit-overcall-after-negative-double-simple-raise',
     kind: 'advance',
     title: 'Raise partner’s two-level overcall after a negative Double',
@@ -1604,6 +1676,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasStrongSupportCuebidAfterNegativeDouble and overcallNegativeDoublePassApplies when changing these requirements.
+    // negativeDoubleAdvanceRule() in explanations.ts recognizes the overcall prefix and
+    // -after-negative-double- sentinel to select feedback after the opposing Double.
     id: 'advance-suit-overcall-after-negative-double-support-cuebid',
     kind: 'advance',
     title: 'Cuebid opener’s suit to show a strong raise after a negative Double',
@@ -1622,6 +1696,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasNaturalNotrumpAfterNegativeDouble when changing these requirements.
+    // negativeDoubleAdvanceRule() in explanations.ts recognizes the overcall prefix and
+    // -after-negative-double- sentinel to select feedback after the opposing Double.
     id: 'advance-suit-overcall-after-negative-double-natural-notrump',
     kind: 'advance',
     title: 'Bid natural notrump after responder’s negative Double',
@@ -1638,6 +1714,8 @@ export const AdvanceRules: BidRule[] = [
   //
   {
     // Review hasSelectedNewSuitAfterNegativeDouble when changing these requirements.
+    // negativeDoubleAdvanceRule() in explanations.ts recognizes the overcall prefix and
+    // -after-negative-double- sentinel to select feedback after the opposing Double.
     id: 'advance-suit-overcall-after-negative-double-new-suit-two-level',
     kind: 'advance',
     title: 'Bid a clear side suit after responder’s negative Double',
@@ -1654,6 +1732,8 @@ export const AdvanceRules: BidRule[] = [
   },
   //
   {
+    // negativeDoubleAdvanceRule() in explanations.ts recognizes the overcall prefix and
+    // -after-negative-double- sentinel to select feedback after the opposing Double.
     id: 'advance-suit-overcall-after-negative-double-redouble-values',
     kind: 'advance',
     title: 'Redouble to show general strength after responder’s negative Double',
