@@ -6964,12 +6964,6 @@ export function getOpenerOneNtRebidLines(result: BidEvalResult, rule: BidRule): 
 /// Explain a weak-two opener's answer to responder's forcing 2NT inquiry using evidence
 /// from the rule that qualified that actual rebid, not a new interpretation of the hand.
 export function getOpenerWeakTwoInquiryRebidLines(result: BidEvalResult, rule: BidRule): string[] {
-  const ids = [
-    'opener-rebid-repeat-after-weak-two-2nt-inquiry',
-    'opener-rebid-feature-after-weak-two-2nt-inquiry',
-    'opener-rebid-3nt-after-weak-two-2nt-inquiry',
-  ];
-  if (!ids.includes(rule.id)) return [];
   const candidate = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
   const facts = candidate?.callEvidence?.weakTwoInquiryRebid;
@@ -6977,7 +6971,7 @@ export function getOpenerWeakTwoInquiryRebidLines(result: BidEvalResult, rule: B
   const { hcp, openingSuit, openingLength } = facts;
   const own = suitPlural(`1${openingSuit}` as Call);
   const id = `[${rule.id}]`;
-  if (rule.id === 'opener-rebid-repeat-after-weak-two-2nt-inquiry') {
+  if (candidate.call === `3${openingSuit}`) {
     if (facts.minimum) {
       return [`Your ${hcp} HCP are in the 5–8 HCP minimum range. ${candidate.call} repeats ` +
         `your ${openingLength} ${own} after responder's forcing 2NT inquiry ${id}.`];
@@ -6989,7 +6983,7 @@ export function getOpenerWeakTwoInquiryRebidLines(result: BidEvalResult, rule: B
     }
     return [];
   }
-  if (rule.id === 'opener-rebid-feature-after-weak-two-2nt-inquiry') {
+  if (candidate.call !== '3NT') {
     if (!facts.maximum || facts.featureSuit === null || facts.featureHonor === null) return [];
     const feature = facts.featureHonor === 'A' ? 'ace' : 'king';
     const shown = suitPlural(`1${facts.featureSuit}` as Call);
@@ -7008,14 +7002,14 @@ export function getOpenerWeakTwoInquiryRebidLines(result: BidEvalResult, rule: B
 export function getOpenerWeakTwoInquiryRebidFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const alternative = getApplicableCandidateCalls(result).find((candidate) =>
-    candidate.rule.id === 'opener-rebid-feature-after-weak-two-2nt-inquiry' ||
-    candidate.rule.id === 'opener-rebid-3nt-after-weak-two-2nt-inquiry');
+    candidate.callEvidence?.weakTwoInquiryRebid !== undefined &&
+    candidate.call !== `3${candidate.callEvidence.weakTwoInquiryRebid.openingSuit}`);
   const facts = alternative?.callEvidence?.weakTwoInquiryRebid;
   if (alternative === undefined || facts === undefined ||
       result.normalizedCall !== `3${facts.openingSuit}`) return [];
   const own = suitPlural(`1${facts.openingSuit}` as Call);
   const id = `[${alternative.rule.id}]`;
-  if (alternative.rule.id === 'opener-rebid-feature-after-weak-two-2nt-inquiry') {
+  if (alternative.call !== '3NT') {
     if (facts.featureSuit === null || facts.featureHonor === null) return [];
     const feature = facts.featureHonor === 'A' ? 'ace' : 'king';
     const shown = suitPlural(`1${facts.featureSuit}` as Call);
@@ -7037,38 +7031,54 @@ export function getOpenerWeakTwoInquiryRebidFailureLines(result: BidEvalResult):
 export function getOpenerForcingRebidPassFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall !== 'Pass' || result.userCallMatchingRules.length > 0) return [];
   const selected = getApplicableCandidateCalls(result).find((candidate) =>
-    candidate.rule.id === 'opener-rebid-2nt-after-2c-2d' ||
-    candidate.rule.id === 'opener-rebid-3nt-after-2c-2d' ||
-    candidate.rule.id === 'opener-rebid-4nt-after-2c-2d' ||
-    candidate.rule.id === 'opener-rebid-longest-suit-after-2c-2d' ||
-    candidate.rule.id === 'opener-rebid-support-positive-major-after-2c' ||
-    candidate.rule.id === 'opener-rebid-support-positive-minor-after-2c' ||
-    candidate.rule.id === 'opener-rebid-longest-suit-after-2c-positive' ||
-    candidate.rule.id === 'opener-rebid-natural-nt-after-2c-positive' ||
-    candidate.rule.id === 'opener-rebid-repeat-after-weak-two-2nt-inquiry' ||
-    candidate.rule.id === 'opener-rebid-feature-after-weak-two-2nt-inquiry' ||
-    candidate.rule.id === 'opener-rebid-3nt-after-weak-two-2nt-inquiry' ||
-    candidate.rule.id === 'opener-rebid-raise-after-preempt-new-suit' ||
-    candidate.rule.id === 'opener-rebid-repeat-after-preempt-new-suit');
+    isStrongTwoCRebidRule(candidate.rule) ||
+    candidate.callEvidence?.weakTwoInquiryRebid !== undefined ||
+    isPreemptNewSuitRebidRule(candidate.rule));
   if (selected === undefined) return [];
   const id = `[${selected.rule.id}]`;
-  if (selected.rule.id.endsWith('-after-2c-positive') ||
-      selected.rule.id === 'opener-rebid-support-positive-major-after-2c' ||
-      selected.rule.id === 'opener-rebid-support-positive-minor-after-2c') {
+  if (isStrongTwoCRebidRule(selected.rule) && !isStrongTwoCWaitingRebidRule(selected.rule)) {
     return [`Responder's positive response to your strong 2C opening has established a ` +
       `game force. Pass is not a signoff; ${selected.call} is supported by this hand ${id}.`];
   }
-  if (selected.rule.id.endsWith('-after-2c-2d')) {
+  if (isStrongTwoCWaitingRebidRule(selected.rule)) {
     return [`Responder's 2D is a waiting response to your strong 2C opening, not a ` +
       `diamond signoff. You must continue; ${selected.call} describes your hand ${id}.`];
   }
-  if (selected.rule.id.endsWith('-weak-two-2nt-inquiry')) {
+  if (selected.callEvidence?.weakTwoInquiryRebid !== undefined) {
     return [`Responder's 2NT is a forcing inquiry after your weak two. ` +
       `You must answer; ${selected.call} is supported by this hand ${id}.`];
   }
   return [`Responder's natural new suit after your preempt forces one reply. ` +
     `${selected.call} describes your fit or returns economically to your opening suit; ` +
     `Pass does not satisfy the force ${id}.`];
+}
+
+/// Only the executable strong 2C waiting and positive-response families, not scope boundaries.
+function isStrongTwoCRebidRule (rule: BidRule): boolean {
+  return isStrongTwoCWaitingRebidRule(rule) ||
+    (rule.kind === 'openerRebid' && rule.auctionContext?.stage === 'openerRebid' &&
+     rule.auctionContext.openerCalls?.length === 1 && rule.auctionContext.openerCalls[0] === '2C');
+}
+
+function isStrongTwoCWaitingRebidRule (rule: BidRule): boolean {
+  const auction = rule.auctionContext?.auction;
+  return rule.kind === 'openerRebid' && rule.auctionContext?.stage === 'openerRebid' &&
+    auction?.length === 2 && auction[0] === '2C' && auction[1] === '2D';
+}
+
+/// Positive support rules alone constrain the response to a new suit at the given level.
+function isStrongTwoCPositiveSupportRule (rule: BidRule, level: 2 | 3): boolean {
+  const response = rule.auctionContext?.responderCall;
+  return isStrongTwoCRebidRule(rule) && response?.kind === 'newSuit' && response.level === level;
+}
+
+function isPreemptNewSuitRebidRule (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return rule.kind === 'openerRebid' && context?.stage === 'openerRebid' &&
+    context.responderCall?.kind === 'newSuit' && context.openerCalls !== undefined &&
+    context.openerCalls.length > 0 && context.openerCalls.every((call) =>
+      call === '2D' || call === '2H' || call === '2S' ||
+      call === '3C' || call === '3D' || call === '3H' || call === '3S');
 }
 
 /// Diagnose unsupported opener rebids while respecting whether responder's
@@ -8998,22 +9008,12 @@ export function getOpenerConventionalRebidLines(
 /// The natural-suit refiner has already selected the longest eligible suit.
 export function getOpenerStrongTwoCRebidLines(result: BidEvalResult, rule: BidRule,
     facts: HandFacts): string[] {
-  const calls = [
-    'opener-rebid-2nt-after-2c-2d',
-    'opener-rebid-3nt-after-2c-2d',
-    'opener-rebid-4nt-after-2c-2d',
-    'opener-rebid-longest-suit-after-2c-2d',
-    'opener-rebid-support-positive-major-after-2c',
-    'opener-rebid-support-positive-minor-after-2c',
-    'opener-rebid-longest-suit-after-2c-positive',
-    'opener-rebid-natural-nt-after-2c-positive',
-  ];
-  if (!calls.includes(rule.id)) return [];
+  if (!isStrongTwoCRebidRule(rule)) return [];
   const selected = result.ruleDiagnostics.find((entry) => entry.rule.id === rule.id)
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
   if (selected === undefined) return [];
   const id = `[${rule.id}]`;
-  if (rule.id === 'opener-rebid-support-positive-major-after-2c') {
+  if (isStrongTwoCPositiveSupportRule(rule, 2)) {
     const suit = selected.call.slice(-1) as 'H' | 'S';
     const support = facts.lengths[suit];
     return [`Your ${support} ${suitPlural(selected.call)} support responder's promised ` +
@@ -9021,7 +9021,7 @@ export function getOpenerStrongTwoCRebidLines(result: BidEvalResult, rule: BidRu
       `${selected.call} shows this fit economically; the positive response already ` +
       `forces game ${id}.`];
   }
-  if (rule.id === 'opener-rebid-support-positive-minor-after-2c') {
+  if (isStrongTwoCPositiveSupportRule(rule, 3)) {
     const suit = selected.call.slice(-1) as 'C' | 'D';
     const support = facts.lengths[suit];
     return [`Your unbalanced hand has ${support} ${suitPlural(selected.call)} ` +
@@ -9029,10 +9029,9 @@ export function getOpenerStrongTwoCRebidLines(result: BidEvalResult, rule: BidRu
       `fit of at least ${support + 5} cards. With no five-card side suit, ${selected.call} ` +
       `shows the fit rather than a natural notrump rebid. Game is already forced ${id}.`];
   }
-  if (rule.id === 'opener-rebid-longest-suit-after-2c-positive' ||
-      rule.id === 'opener-rebid-natural-nt-after-2c-positive') {
+  if (!isStrongTwoCWaitingRebidRule(rule)) {
     const majorSupport = result.ruleDiagnostics.find((entry) =>
-      entry.rule.id === 'opener-rebid-support-positive-major-after-2c')
+      isStrongTwoCPositiveSupportRule(entry.rule, 2))
       ?.candidates.find((item) => item.call === '3H' || item.call === '3S');
     const majorSuit = majorSupport?.call.slice(-1) as 'H' | 'S' | undefined;
     const majorName = majorSuit === 'H' ? 'heart' : 'spade';
@@ -9040,7 +9039,7 @@ export function getOpenerStrongTwoCRebidLines(result: BidEvalResult, rule: BidRu
       ` You have ${facts.lengths[majorSuit]} ${majorName}` +
       `${facts.lengths[majorSuit] === 1 ? '' : 's'}, short of the three-card ` +
       `support needed to raise responder's major.`;
-    if (rule.id === 'opener-rebid-natural-nt-after-2c-positive') {
+    if (selected.call.endsWith('NT')) {
       return [`Your ${facts.hcp} HCP and balanced shape meet the 22–24 HCP range ` +
         `for a natural ${selected.call} rebid.${noMajorFit} Responder's positive ` +
         `bid has already forced game; this is not a signoff ${id}.`];
@@ -9051,7 +9050,7 @@ export function getOpenerStrongTwoCRebidLines(result: BidEvalResult, rule: BidRu
       `${suitPlural(selected.call)}) economically.${noMajorFit} ` +
       `Responder's positive bid has already forced game ${id}.`];
   }
-  if (rule.id !== 'opener-rebid-longest-suit-after-2c-2d') {
+  if (selected.call.endsWith('NT')) {
     const requirement = typeof rule.appliesWhen === 'function' ? undefined :
       rule.appliesWhen?.hcp;
     return [`Your balanced ${facts.hcp}-HCP hand meets the ${requirement !== undefined ?
@@ -9171,76 +9170,80 @@ export function getOpenerConventionalRebidFailureLines(result: BidEvalResult): s
 //// Opener's rebid after responder has bid a natural game
 ///
 
-const OPENER_GAME_RESPONSE_IDS = [
-  'opener-rebid-pass-after-minor-3nt',
-  'opener-rebid-pass-after-major-3nt',
-  'opener-rebid-game-in-opening-major-after-major-3nt',
-  'opener-rebid-4nt-quantitative-after-suit-3nt',
-  'opener-rebid-pass-after-major-preemptive-game-raise',
-];
+/// Ordinary natural 3NT responses and the preemptive major game raise, not dedicated
+/// competitive notrump responses with different instructional meanings.
+function isOpenerGameResponseRule (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return rule.kind === 'openerRebid' && context?.stage === 'openerRebid' &&
+    context.openerLevel === 1 && context.sandwichInterference === 'none' &&
+    context.interference === undefined &&
+    (isOpenerNaturalThreeNtResponseRule(rule) ||
+     (context.openerStrain === 'major' && context.responderCall?.kind === 'raise' &&
+      context.responderCall.level === 4 && context.responderCall.jump === 2));
+}
+
+function isOpenerNaturalThreeNtResponseRule (rule: BidRule): boolean {
+  const response = rule.auctionContext?.responderCall;
+  return response?.kind === 'notrump' && response.level === 3;
+}
 
 /// Distinguish accepting an already-bid natural game from describing extra
 /// strength or exploring slam; a game response is not always a new force.
 export function getOpenerGameResponseRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!OPENER_GAME_RESPONSE_IDS.includes(rule.id)) return [];
+  if (!isOpenerGameResponseRule(rule)) return [];
   const matched = result.ruleDiagnostics.find((entry) => entry.rule.id === rule.id)
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
   if (matched === undefined) return [];
   const call = matched.call;
   let reason: string;
-  switch (rule.id) {
-    case 'opener-rebid-pass-after-minor-3nt':
-      reason = `Your ${facts.hcp} HCP and responder's natural 3NT game response ` +
-        'allow Pass. Responder has shown about 13–15 balanced HCP; the partnership ' +
-        'has reached game. A strong opener may also invite 6NT with quantitative ' +
-        '4NT, but does not have to investigate slam.';
-      break;
-    case 'opener-rebid-pass-after-major-3nt': {
-      const majorCall = result.ruleDiagnostics.find((entry) =>
-        entry.rule.id === 'opener-rebid-game-in-opening-major-after-major-3nt')
-        ?.candidates.find((item) => item.ruleApplies)?.call;
-      const fit = majorCall === undefined ? 'an eight-card or longer fit' :
-        `${facts.lengths[majorCall.slice(-1) as 'H' | 'S']} ${suitPlural(majorCall)} ` +
-        'opposite three-card support';
-      reason = `Your ${facts.hcp} HCP allow Pass at responder's natural 3NT. ` +
-        'Under the selected agreement, responder has 13–15 HCP, 4-3-3-3 shape ' +
-        `and exactly three cards in the opening major, giving ${fit}. ` +
-        'Four of the major is also supported; 3NT can be the better game on some hands.';
-      break;
-    }
-    case 'opener-rebid-game-in-opening-major-after-major-3nt': {
-      const major = call.slice(-1) as 'H' | 'S';
-      reason = `Your ${facts.lengths[major]} ${suitPlural(call)} opposite ` +
-        'responder’s promised three-card support create at least an eight-card fit. ' +
-        `With ${facts.hcp} HCP, ${call} chooses major-suit game instead of ` +
-        '3NT. Pass at 3NT remains a legitimate alternative.';
-      break;
-    }
-    case 'opener-rebid-4nt-quantitative-after-suit-3nt': {
-      const checked = matched.callEvidence?.requirements?.find((item) =>
-        item.kind === 'hcp');
-      if (checked?.kind !== 'hcp') return [];
-      reason = `Your ${checked.actual} HCP meet the ${checked.min}–${checked.max} ` +
-        'HCP requirement for a quantitative slam invitation. Responder\'s ' +
-        `13–15 HCP suggest ${checked.actual + 13}–${checked.actual + 15} combined HCP. ` +
-        'About 33 combined HCP is a useful 6NT guideline, not a guarantee of ' +
-        'twelve tricks. 4NT invites 6NT; responder may Pass. This is NOT ' +
-        'Blackwood and does not ask for aces. Pass at 3NT remains supported.';
-      break;
-    }
-    case 'opener-rebid-pass-after-major-preemptive-game-raise':
-      reason = `Your ${facts.hcp} HCP do not turn responder's preemptive 4-major ` +
-        'raise into a slam invitation. It promises at least five-card major ' +
-        'support and fewer than ten shortage-adjusted support points. ' +
-        'Pass accepts the placed game; exceptional slam exploration requires judgment beyond the app’s guidance.';
-      break;
-    default:
-      return [];
+  const response = rule.auctionContext?.responderCall;
+  if (response?.kind === 'notrump' && call === 'Pass' &&
+      rule.auctionContext?.openerStrain === 'minor') {
+    reason = `Your ${facts.hcp} HCP and responder's natural 3NT game response ` +
+      'allow Pass. Responder has shown about 13–15 balanced HCP; the partnership ' +
+      'has reached game. A strong opener may also invite 6NT with quantitative ' +
+      '4NT, but does not have to investigate slam.';
+  } else if (response?.kind === 'notrump' && call === 'Pass') {
+    const majorCall = result.ruleDiagnostics.find((entry) =>
+      isOpenerGameResponseRule(entry.rule) &&
+      isOpenerNaturalThreeNtResponseRule(entry.rule) &&
+      entry.rule.calls?.includes('4H') === true)
+      ?.candidates.find((item) => item.ruleApplies)?.call;
+    const fit = majorCall === undefined ? 'an eight-card or longer fit' :
+      `${facts.lengths[majorCall.slice(-1) as 'H' | 'S']} ${suitPlural(majorCall)} ` +
+      'opposite three-card support';
+    reason = `Your ${facts.hcp} HCP allow Pass at responder's natural 3NT. ` +
+      'Under the selected agreement, responder has 13–15 HCP, 4-3-3-3 shape ' +
+      `and exactly three cards in the opening major, giving ${fit}. ` +
+      'Four of the major is also supported; 3NT can be the better game on some hands.';
+  } else if (call === '4H' || call === '4S') {
+    const major = call.slice(-1) as 'H' | 'S';
+    reason = `Your ${facts.lengths[major]} ${suitPlural(call)} opposite ` +
+      'responder’s promised three-card support create at least an eight-card fit. ' +
+      `With ${facts.hcp} HCP, ${call} chooses major-suit game instead of ` +
+      '3NT. Pass at 3NT remains a legitimate alternative.';
+  } else if (call === '4NT') {
+    const checked = matched.callEvidence?.requirements?.find((item) =>
+      item.kind === 'hcp');
+    if (checked?.kind !== 'hcp') return [];
+    reason = `Your ${checked.actual} HCP meet the ${checked.min}–${checked.max} ` +
+      'HCP requirement for a quantitative slam invitation. Responder\'s ' +
+      `13–15 HCP suggest ${checked.actual + 13}–${checked.actual + 15} combined HCP. ` +
+      'About 33 combined HCP is a useful 6NT guideline, not a guarantee of ' +
+      'twelve tricks. 4NT invites 6NT; responder may Pass. This is NOT ' +
+      'Blackwood and does not ask for aces. Pass at 3NT remains supported.';
+  } else if (response?.kind === 'raise' && call === 'Pass') {
+    reason = `Your ${facts.hcp} HCP do not turn responder's preemptive 4-major ` +
+      'raise into a slam invitation. It promises at least five-card major ' +
+      'support and fewer than ten shortage-adjusted support points. ' +
+      'Pass accepts the placed game; exceptional slam exploration requires judgment beyond the app’s guidance.';
+  } else {
+    return [];
   }
   const others = [...new Set(result.ruleDiagnostics.flatMap((entry) =>
     entry.candidates.filter((item) => item.ruleApplies && item.call !== call &&
-      OPENER_GAME_RESPONSE_IDS.includes(item.rule.id)).map((item) => item.call)))];
+      isOpenerGameResponseRule(item.rule)).map((item) => item.call)))];
   return [`${reason}${others.length === 0 ? '' :
     ` Other qualifying calls: ${others.join(', ')}.`} [${rule.id}]`];
 }
@@ -9249,17 +9252,19 @@ export function getOpenerGameResponseRebidFailureLines(result: BidEvalResult): s
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   if (result.normalizedCall === '4NT') {
     const attempted = result.ruleDiagnostics.find((entry) =>
-      entry.rule.id === 'opener-rebid-4nt-quantitative-after-suit-3nt')
+      isOpenerGameResponseRule(entry.rule) && entry.rule.calls?.includes('4NT') === true)
       ?.candidates.find((item) => item.call === '4NT' && !item.ruleApplies);
     const check = attempted?.callEvidence?.requirements?.find((item) => item.kind === 'hcp');
-    if (check?.kind === 'hcp' && !check.passed) {
+    if (attempted !== undefined && check?.kind === 'hcp' && !check.passed) {
       return [`You have ${check.actual} HCP; a quantitative 4NT invitation to 6NT ` +
         `requires ${check.min}–${check.max} HCP. This bid is not Blackwood. ` +
-        '[opener-rebid-4nt-quantitative-after-suit-3nt]'];
+        `[${attempted.rule.id}]`];
     }
   }
   if ((result.normalizedCall === '4H' || result.normalizedCall === '4S') &&
-      result.ruleDiagnostics.some((entry) => entry.rule.id === 'opener-rebid-pass-after-minor-3nt')) {
+      result.ruleDiagnostics.some(({ rule }) => isOpenerGameResponseRule(rule) &&
+        isOpenerNaturalThreeNtResponseRule(rule) && rule.auctionContext?.openerStrain === 'minor' &&
+        rule.calls?.includes('Pass') === true)) {
     return [`After a minor opening and natural 3NT response, no major-suit fit ` +
       'has been established. The app recommends Pass or, with extra strength, a ' +
       'quantitative 4NT instead.'];
@@ -10311,14 +10316,14 @@ export function getOpenerJumpOvercallRebidFailureLines(result: BidEvalResult): s
   if (result.userCallMatchingRules.length > 0 || result.normalizedCall === null) return [];
   const call = result.normalizedCall;
   const considered = result.ruleDiagnostics.filter((item) =>
-    item.rule.id.startsWith('opener-rebid-after-jump-overcall-') &&
+    item.rule.kind === 'openerRebid' &&
     item.callEvidence?.openerJumpOvercallRebid !== undefined);
   // Cite the rule that actually qualified the selected alternative, not an
   // unrelated suit rule whose refiner returned no calls.
   const diagnostic = considered.find((item) => item.candidates.some((candidate) =>
     candidate.ruleApplies)) ??
     considered.find((item) => call === '3NT' &&
-      item.rule.id === 'opener-rebid-after-jump-overcall-natural-nt') ??
+      item.rule.calls?.includes('3NT') === true) ??
     considered[0];
   const evidence = diagnostic?.callEvidence?.openerJumpOvercallRebid ??
     result.ruleDiagnostics.flatMap((item) => item.candidates)
@@ -10343,8 +10348,7 @@ export function getOpenerJumpOvercallRebidFailureLines(result: BidEvalResult): s
   }
   if (call === '3NT' && e.kind === 'notrumpTwo' && e.selectedCall === 'Pass' &&
       e.hcp <= 13 && getApplicableCandidateCalls(result).some((item) =>
-        item.call === 'Pass' && item.rule.id ===
-          'opener-rebid-after-jump-overcall-nonforcing-pass')) {
+        item.call === 'Pass' && item.callEvidence?.openerJumpOvercallRebid !== undefined)) {
     return [`Responder's natural 2NT invites game. With ${e.hcp} HCP, you are below ` +
       `the 14-HCP minimum for accepting with 3NT; Pass declines the invitation${id}.`];
   }

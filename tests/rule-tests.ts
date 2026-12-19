@@ -145,6 +145,7 @@ function runAllRuleTests (): void {
     runOpenerOneLevelNewSuitRebidExplanationRuleIdentityTests,
     runOpenerTwoLevelNewSuitRebidExplanationRuleIdentityTests,
     runResponderRebidExplanationRuleIdentityTests,
+    runSpecializedOpenerRebidExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5783,6 +5784,49 @@ function runOpenerTwoLevelNewSuitRebidExplanationRuleIdentityTests (): number {
 function runOpenerRebidExplanationRuleIdentityTests (
     evidence: 'openerOneNtRebid' | 'openerOneLevelNewSuitRebid' | 'openerTwoLevelNewSuitRebid',
     response: string): number {
+  return runSelectedOpenerRebidExplanationRuleIdentityTests(response, ({ rule, candidates, callEvidence }) =>
+    rule.kind === 'openerRebid' && (candidates.some((candidate) =>
+          candidate.callEvidence?.[evidence] !== undefined) ||
+          (evidence === 'openerOneLevelNewSuitRebid' &&
+           callEvidence?.openerFiveCardMinorFallback !== undefined) ||
+          (evidence === 'openerTwoLevelNewSuitRebid' &&
+           callEvidence?.openerFiveCardMajorFallback !== undefined)));
+}
+
+/// The frozen identities select the specific treatments whose semantic dependencies were removed.
+/// The rename changes the evaluated identities, not the actual bidding rules or their selection.
+function runSpecializedOpenerRebidExplanationRuleIdentityTests (): number {
+  const ids = new Set([
+    'opener-rebid-2nt-after-2c-2d',
+    'opener-rebid-3nt-after-2c-2d',
+    'opener-rebid-4nt-after-2c-2d',
+    'opener-rebid-longest-suit-after-2c-2d',
+    'opener-rebid-support-positive-major-after-2c',
+    'opener-rebid-support-positive-minor-after-2c',
+    'opener-rebid-longest-suit-after-2c-positive',
+    'opener-rebid-natural-nt-after-2c-positive',
+    'opener-rebid-repeat-after-weak-two-2nt-inquiry',
+    'opener-rebid-feature-after-weak-two-2nt-inquiry',
+    'opener-rebid-3nt-after-weak-two-2nt-inquiry',
+    'opener-rebid-raise-after-preempt-new-suit',
+    'opener-rebid-repeat-after-preempt-new-suit',
+    'opener-rebid-pass-after-minor-3nt',
+    'opener-rebid-pass-after-major-3nt',
+    'opener-rebid-game-in-opening-major-after-major-3nt',
+    'opener-rebid-4nt-quantitative-after-suit-3nt',
+    'opener-rebid-pass-after-major-preemptive-game-raise',
+    'opener-rebid-after-jump-overcall-nonforcing-pass',
+    'opener-rebid-after-jump-overcall-major-game',
+    'opener-rebid-after-jump-overcall-natural-suit',
+    'opener-rebid-after-jump-overcall-natural-nt',
+  ]);
+  return runSelectedOpenerRebidExplanationRuleIdentityTests('specialized response',
+    ({ rule }) => ids.has(rule.id));
+}
+
+/// Shared check for selected opener-rebid explanation families.
+function runSelectedOpenerRebidExplanationRuleIdentityTests (response: string,
+    selectRelevant: (diagnostic: RuleEvalResult) => boolean): number {
   let failures = 0;
   let checks = 0;
   for (const { deals } of RULE_TEST_DEAL_BUCKETS) for (const deal of deals) {
@@ -5793,13 +5837,7 @@ function runOpenerRebidExplanationRuleIdentityTests (
       const stage = getNextBiddingRuleStage(board.dealer, auction, system);
       if (stage !== 'openerRebid') continue;
       const current = evaluateCurrentContextRules(board, auction, system);
-      const relevant = current.ruleDiagnostics.filter(({ rule, candidates, callEvidence }) =>
-        rule.kind === 'openerRebid' && (candidates.some((candidate) =>
-          candidate.callEvidence?.[evidence] !== undefined) ||
-          (evidence === 'openerOneLevelNewSuitRebid' &&
-           callEvidence?.openerFiveCardMinorFallback !== undefined) ||
-          (evidence === 'openerTwoLevelNewSuitRebid' &&
-           callEvidence?.openerFiveCardMajorFallback !== undefined)));
+      const relevant = current.ruleDiagnostics.filter(selectRelevant);
       const renames = relevant.map(({ rule }, i) => ({ id: rule.id,
         replacement: `renamed-opener-rebid-${i}` }));
       if (renames.length === 0) continue;
