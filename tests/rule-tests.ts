@@ -138,6 +138,7 @@ function runAllRuleTests (): void {
     runNotrumpExplanationRuleIdentityTests,
     runInitialOvercallExplanationRuleIdentityTests,
     runInitialResponseExplanationRuleIdentityTests,
+    runInitialAdvanceExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5611,6 +5612,59 @@ function runInitialResponseExplanationRuleIdentityTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Initial response explanation rule identity: ${checks} checks.\n`);
+  return failures;
+}
+
+/// Evidence and explicit context identify these initial advances without parsing rule IDs.
+/// Exercise delivered explanations for qualifying and rejected calls, including the jump-game
+/// comparison and the compulsory or optional nature of sandwich takeout advances.
+function runInitialAdvanceExplanationRuleIdentityTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const independentIds = new Set([
+    'advance-dont-pass-or-correct',
+    'advance-natural-vs-1nt-pass', 'advance-natural-vs-1nt-competitive-raise',
+    'advance-natural-vs-1nt-independent-new-suit',
+    'advance-jump-overcall-pass', 'advance-two-level-jump-overcall-raise',
+    'advance-three-level-jump-overcall-minor-raise', 'advance-jump-overcall-major-game',
+    'advance-jump-overcall-forcing-new-suit',
+    'advance-sandwich-takeout-minimum-suit', 'advance-sandwich-takeout-invitational-jump',
+    'advance-sandwich-takeout-free-suit', 'advance-sandwich-takeout-free-pass',
+  ]);
+  for (const { deals } of RULE_TEST_DEAL_BUCKETS) for (const deal of deals) {
+    const { board } = makeRuleTestBoard(deal);
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, recorded] of deal.practiceAuction.entries()) {
+      const auction = deal.practiceAuction.slice(0, index);
+      const stage = getNextBiddingRuleStage(board.dealer, auction, system);
+      if (stage !== 'advancing' && stage !== 'sandwichAdvancing') continue;
+      const current = evaluateCurrentContextRules(board, auction, system);
+      const relevant = current.ruleDiagnostics.filter(({ rule }) => independentIds.has(rule.id));
+      const renames = relevant.map(({ rule }, i) => ({ id: rule.id, replacement: `renamed-initial-advance-${i}` }));
+      if (renames.length === 0) continue;
+      const normalize = (lines: string[]): string[] => lines.map((line) =>
+        renames.reduce((text, { id, replacement }) => text.replaceAll(id, replacement), line));
+      const status = getBiddingTurnStatus(board, auction, system);
+      const seat = getNextSeat(board.dealer, auction);
+      const handFacts = getHandFacts(board.deal[seat]);
+      const calls = new Set([recorded, 'Pass' as Call, ...relevant.flatMap(({ rule }) => rule.calls ?? [])]);
+      for (const call of calls) {
+        if (!isLegalCall(call, auction)) continue;
+        const result = evaluateUserCall(call, board, auction, system);
+        const renamed = renames.reduce((value, { id, replacement }) =>
+          renameExplanationTestRule(value, id, replacement), result);
+        const request = { title: 'Initial advance', call, status, result, handFacts,
+          auctionLength: auction.length, previewLines: [], seatLabel: seat, recordedUnjudged: false };
+        checks++;
+        if (JSON.stringify(normalize(getBidExplanationLines(request))) !==
+            JSON.stringify(getBidExplanationLines({ ...request, result: renamed }))) {
+          failures++;
+          console.error(`FAIL initial advance explanation depends on rule ID: ${deal.description}, ${auction.join(' ')}, ${call}.`);
+        }
+      }
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Initial advance explanation rule identity: ${checks} checks.\n`);
   return failures;
 }
 
