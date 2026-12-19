@@ -144,6 +144,7 @@ function runAllRuleTests (): void {
     runOpenerOneNtRebidExplanationRuleIdentityTests,
     runOpenerOneLevelNewSuitRebidExplanationRuleIdentityTests,
     runOpenerTwoLevelNewSuitRebidExplanationRuleIdentityTests,
+    runResponderRebidExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5825,6 +5826,61 @@ function runOpenerRebidExplanationRuleIdentityTests (
     }
   }
   console.log(`${failures} ***FAILURES***. Opener rebid after ${response} explanation rule identity: ${checks} checks.\n`);
+  return failures;
+}
+
+/// Rename the responder rebid rules, including declarative continuations and judgment boundaries.
+/// Check assembled feedback and recorded-call substitutions, allowing only attribution changes.
+function runResponderRebidExplanationRuleIdentityTests (): number {
+  let failures = 0;
+  let checks = 0;
+  for (const { deals } of RULE_TEST_DEAL_BUCKETS) for (const deal of deals) {
+    const { board } = makeRuleTestBoard(deal);
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, recorded] of deal.practiceAuction.entries()) {
+      const auction = deal.practiceAuction.slice(0, index);
+      if (getNextBiddingRuleStage(board.dealer, auction, system) !== 'responderRebid') continue;
+      const current = evaluateCurrentContextRules(board, auction, system);
+      const relevant = current.ruleDiagnostics.filter(({ rule }) =>
+        rule.auctionContext?.stage === 'responderRebid');
+      const renames = relevant.map(({ rule }, i) => ({ id: rule.id,
+        replacement: `renamed-responder-rebid-${i}` })).sort((a, b) => b.id.length - a.id.length);
+      if (renames.length === 0) continue;
+      const normalize = (lines: string[]): string[] => lines.map((line) =>
+        renames.reduce((text, { id, replacement }) => text.replaceAll(id, replacement), line));
+      const rename = (result: ReturnType<typeof evaluateUserCall>) => renames.reduce((value, { id, replacement }) =>
+        renameExplanationTestRule(value, id, replacement), result);
+      const status = getBiddingTurnStatus(board, auction, system);
+      const seat = getNextSeat(board.dealer, auction);
+      const handFacts = getHandFacts(board.deal[seat]);
+      const recordedResult = evaluateUserCall(recorded, board, auction, system);
+      const renamedRecorded = rename(recordedResult);
+      const calls = new Set([recorded, 'Pass' as Call, 'Double' as Call,
+        ...relevant.flatMap(({ rule }) => rule.calls ?? [])]);
+      for (const call of calls) {
+        if (!isLegalCall(call, auction)) continue;
+        const result = evaluateUserCall(call, board, auction, system);
+        const renamed = rename(result);
+        const request = { title: 'Responder rebid', call, status, result, handFacts,
+          auctionLength: auction.length, previewLines: [], seatLabel: seat, recordedUnjudged: false };
+        checks++;
+        if (JSON.stringify(normalize(getBidExplanationLines(request))) !==
+            JSON.stringify(getBidExplanationLines({ ...request, result: renamed }))) {
+          failures++;
+          console.error(`FAIL responder rebid explanation depends on rule ID: ${deal.description}, ${auction.join(' ')}, ${call}.`);
+        }
+        checks++;
+        if (JSON.stringify(normalize(getRecordedCallExplanationLines(result, recordedResult,
+              status, handFacts, auction.length))) !==
+            JSON.stringify(getRecordedCallExplanationLines(renamed, renamedRecorded,
+              status, handFacts, auction.length))) {
+          failures++;
+          console.error(`FAIL recorded responder rebid explanation depends on rule ID: ${deal.description}, ${auction.join(' ')}, ${call}.`);
+        }
+      }
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Responder rebid explanation rule identity: ${checks} checks.\n`);
   return failures;
 }
 
