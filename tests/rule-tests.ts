@@ -140,6 +140,7 @@ function runAllRuleTests (): void {
     runInitialResponseExplanationRuleIdentityTests,
     runInitialAdvanceExplanationRuleIdentityTests,
     runCompetitiveAdvanceExplanationRuleIdentityTests,
+    runOvercallerRebidExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5711,6 +5712,50 @@ function runCompetitiveAdvanceExplanationRuleIdentityTests (): number {
     }
   }
   console.log(`${failures} ***FAILURES***. Competitive advance explanation treatment identity: ${checks} checks.\n`);
+  return failures;
+}
+
+/// The rebid evidence and convention agreements identify treatments independently of IDs.
+/// Preserve the two weak-two forcing boundary IDs and the documented jump-reply prefix.
+function runOvercallerRebidExplanationRuleIdentityTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const jumpReplyPrefix = 'overcaller-rebid-jump-new-suit-';
+  for (const { deals } of RULE_TEST_DEAL_BUCKETS) for (const deal of deals) {
+    const { board } = makeRuleTestBoard(deal);
+    const system = { ...defaultBiddingSystem, ...deal.requiredSystem };
+    for (const [index, recorded] of deal.practiceAuction.entries()) {
+      const auction = deal.practiceAuction.slice(0, index);
+      const stage = getNextBiddingRuleStage(board.dealer, auction, system);
+      if (stage !== 'overcallerRebid' && stage !== 'sandwichOvercallerRebid') continue;
+      const current = evaluateCurrentContextRules(board, auction, system);
+      const relevant = current.ruleDiagnostics.filter(({ rule }) => rule.kind === 'overcallerRebid');
+      const renames = relevant.map(({ rule }, i) => ({ id: rule.id,
+        replacement: `${rule.id.startsWith(jumpReplyPrefix) ? jumpReplyPrefix : ''}renamed-rebid-${i}` }));
+      if (renames.length === 0) continue;
+      const normalize = (lines: string[]): string[] => lines.map((line) =>
+        renames.reduce((text, { id, replacement }) => text.replaceAll(id, replacement), line));
+      const status = getBiddingTurnStatus(board, auction, system);
+      const seat = getNextSeat(board.dealer, auction);
+      const handFacts = getHandFacts(board.deal[seat]);
+      const calls = new Set([recorded, 'Pass' as Call, ...relevant.flatMap(({ rule }) => rule.calls ?? [])]);
+      for (const call of calls) {
+        if (!isLegalCall(call, auction)) continue;
+        const result = evaluateUserCall(call, board, auction, system);
+        const renamed = renames.reduce((value, { id, replacement }) =>
+          renameExplanationTestRule(value, id, replacement), result);
+        const request = { title: 'Overcaller rebid', call, status, result, handFacts,
+          auctionLength: auction.length, previewLines: [], seatLabel: seat, recordedUnjudged: false };
+        checks++;
+        if (JSON.stringify(normalize(getBidExplanationLines(request))) !==
+            JSON.stringify(getBidExplanationLines({ ...request, result: renamed }))) {
+          failures++;
+          console.error(`FAIL overcaller rebid explanation depends on rule ID: ${deal.description}, ${auction.join(' ')}, ${call}.`);
+        }
+      }
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Overcaller rebid explanation rule identity: ${checks} checks.\n`);
   return failures;
 }
 
