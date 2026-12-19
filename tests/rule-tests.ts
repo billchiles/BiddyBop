@@ -146,6 +146,7 @@ function runAllRuleTests (): void {
     runOpenerTwoLevelNewSuitRebidExplanationRuleIdentityTests,
     runResponderRebidExplanationRuleIdentityTests,
     runSpecializedOpenerRebidExplanationRuleIdentityTests,
+    runOpenerRaiseAndConventionalRebidExplanationRuleIdentityTests,
     runTwoNtGamePlacementTests,
     runOpenerNaturalOneNtGameTests,
     runFallbackPassSuppressionTests,
@@ -5821,6 +5822,45 @@ function runSpecializedOpenerRebidExplanationRuleIdentityTests (): number {
     'opener-rebid-after-jump-overcall-natural-nt',
   ]);
   return runSelectedOpenerRebidExplanationRuleIdentityTests('specialized response',
+    ({ rule }) => ids.has(rule.id));
+}
+
+/// The original identities select the rules whose explanation dependencies were removed.
+function runOpenerRaiseAndConventionalRebidExplanationRuleIdentityTests (): number {
+  const ids = new Set([
+    'opener-rebid-pass-after-minor-simple-raise',
+    'opener-rebid-raise-to-three-after-minor-simple-raise',
+    'opener-rebid-3nt-after-minor-simple-raise',
+    'opener-rebid-game-minor-after-minor-simple-raise',
+    'opener-rebid-pass-after-minor-limit-raise',
+    'opener-rebid-3nt-after-minor-limit-raise',
+    'opener-rebid-game-minor-after-minor-limit-raise',
+    'opener-rebid-pass-after-major-limit-raise',
+    'opener-rebid-game-raise-after-major-limit-raise',
+    'opener-rebid-pass-after-major-simple-raise',
+    'opener-rebid-invite-three-after-major-simple-raise',
+    'opener-rebid-competitive-three-after-major-simple-raise',
+    'opener-rebid-competitive-three-after-major-simple-raise-double',
+    'opener-rebid-help-suit-game-try-after-major-simple-raise',
+    'opener-rebid-2nt-game-try-after-major-simple-raise',
+    'opener-rebid-game-raise-after-major-simple-raise',
+    'opener-rebid-splinter-after-major-simple-raise',
+    'opener-rebid-shortness-after-major-jacoby-2nt',
+    'opener-rebid-side-suit-after-major-jacoby-2nt',
+    'opener-rebid-game-in-opening-major-after-major-jacoby-2nt',
+    'opener-rebid-3nt-after-major-jacoby-2nt',
+    'opener-rebid-strong-3-major-after-major-jacoby-2nt',
+    'opener-rebid-game-in-opening-major-after-major-splinter',
+    'opener-rebid-control-after-major-splinter',
+    'opener-rebid-pass-after-weak-jump-shift',
+    'opener-rebid-raise-after-strong-jump-shift',
+    'opener-rebid-repeat-opening-suit-after-strong-jump-shift',
+    'opener-rebid-new-suit-after-strong-jump-shift',
+    'opener-rebid-notrump-after-strong-jump-shift',
+    'opener-rebid-fit-after-1nt-interference-double',
+    'opener-rebid-dont-off-fit-after-1nt-interference-double',
+  ]);
+  return runSelectedOpenerRebidExplanationRuleIdentityTests('raise and conventional responses',
     ({ rule }) => ids.has(rule.id));
 }
 
