@@ -339,6 +339,9 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
         : 'Equally ranked supported bidding guidance for comparison (no preference implied by order):');
       appendComparisonExplanations(lines, result, comparisonCandidates, handFacts, auctionLength);
     } else if (reasons.length > 0 && scopeBoundary === undefined) {
+      // These exact IDs identify the shared weak responder Pass treatments, for which a failed
+      // requirement does not necessarily make Pass wrong after competition.  Coordinate the
+      // treatment identities with their declarations in responding-rules.ts.
       const weakPass = result.normalizedCall === 'Pass' && result.ruleDiagnostics.some(
         ({ rule }) => rule.id === 'respond-to-minor-w/-pass-0-5' ||
           rule.id === 'respond-to-major-w/-pass-0-5' ||
@@ -2036,18 +2039,6 @@ function jumpOvercallEvidence(result: BidEvalResult, ruleId: string) {
 //// Responses to one-level minor openings
 ///
 
-const MINOR_NEW_SUIT_ID = 'respond-to-minor-w/-new-suit-one-level-priority';
-const MINOR_STRONG_SUPPORT_ID = 'respond-to-minor-w/-13plus-start-new-suit';
-const MINOR_RAISE_IDS = [
-  'respond-to-minor-w/-raise-to-two', 'respond-to-minor-w/-limit-raise',
-];
-const MINOR_NT_IDS = [
-  'respond-to-minor-w/-1nt', 'respond-to-minor-w/-2nt', 'respond-to-minor-w/-3nt',
-];
-const MINOR_TWO_CLUB_IDS = [
-  'respond-to-1d-w/-2c-standard', 'respond-to-1d-w/-2c-two-over-one',
-];
-
 /// Supply actual hand facts and the relevant selection principle, leaving the full partnership
 /// meaning and forcing obligation to the matching rule's existing meaning and guidance.
 export function getMinorResponseSupportLines(result: BidEvalResult, rule: BidRule): string[] {
@@ -2055,53 +2046,49 @@ export function getMinorResponseSupportLines(result: BidEvalResult, rule: BidRul
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const hcp = minorRequirement(candidate, 'hcp');
-  if (rule.id === MINOR_NEW_SUIT_ID) {
+  const selection = diagnostic?.callEvidence?.minorResponseSelection;
+  if (selection !== undefined) {
     const lines: string[] = [];
     if (hcp !== undefined) {
-      lines.push(`Your ${hcp.actual} HCP meet the 6-HCP minimum for a one-level new-suit response ` +
+      lines.push(`Your ${hcp.actual} HCP meet the ${hcp.min}-HCP minimum for a one-level new-suit response ` +
         `[${rule.id}].`);
     }
-    const selection = diagnostic?.callEvidence?.minorResponseSelection;
-    if (selection !== undefined) {
-      // The strength explanation already identifies the rule when that line is present.
-      const ruleId = lines.length === 0 ? ` [${rule.id}]` : '';
-      lines.push(minorSuitSelectionText(selection, result.normalizedCall) + ruleId);
-    }
+    // The strength explanation already identifies the rule when that line is present.
+    const ruleId = lines.length === 0 ? ` [${rule.id}]` : '';
+    lines.push(minorSuitSelectionText(selection, result.normalizedCall) + ruleId);
     const jumpAlternative = qualifyingResponderJumpShift(result, rule);
     if (jumpAlternative !== null) lines.push(jumpAlternative);
     return lines;
   }
-  if (MINOR_NT_IDS.includes(rule.id) && hcp !== undefined) {
+  if (isOneLevelMinorResponse(rule) && candidate.call.endsWith('NT') &&
+      rule.callCategory?.includes('natural') === true && hcp !== undefined) {
     return [`Your ${hcp.actual} HCP and balanced hand with no four-card major meet the ` +
       `${strengthRange(hcp)} requirements for ${result.normalizedCall} after a minor opening ` +
       `[${rule.id}].`];
   }
-  if (MINOR_TWO_CLUB_IDS.includes(rule.id) && hcp !== undefined) {
+  if (isNaturalTwoClubResponseToOneDiamond(rule) && hcp !== undefined) {
     return [`Your ${hcp.actual} HCP and five-card-or-longer clubs meet the ${strengthRange(hcp)} ` +
-      `requirement for 2C under the selected ${rule.id.endsWith('two-over-one') ?
+      `requirement for 2C under the selected ${rule.callCategory?.includes('gameForcing') === true ?
         'two-over-one game-forcing' : 'Standard forcing'} treatment [${rule.id}].`];
   }
-  if (MINOR_RAISE_IDS.includes(rule.id) && hcp !== undefined) {
-    const support = minorRequirement(candidate, 'minorSupport');
-    if (support !== undefined) {
+  const support = minorRequirement(candidate, 'minorSupport');
+  if (support !== undefined && hcp !== undefined) {
+    if (minorRequirement(candidate, 'noFourCardMajor') !== undefined) {
       return [`Your ${hcp.actual} HCP and ${support.actual}-card ` +
         `${support.suit === 'C' ? 'club' : 'diamond'} support qualify for this ` +
-        `${rule.id === MINOR_RAISE_IDS[0] ? 'minimum' : 'invitational'} minor raise. ` +
+        `${rule.callCategory?.includes('invitational') === true ? 'invitational' : 'minimum'} minor raise. ` +
         `The treatment requires no four-card major. ` +
         minorResponseFitText(support.suit, support.actual) + ` [${rule.id}].`];
     }
-  }
-  if (rule.id === MINOR_STRONG_SUPPORT_ID && hcp !== undefined) {
-    const support = minorRequirement(candidate, 'minorSupport');
     const newSuit = minorRequirement(candidate, 'suitLength');
-    if (support !== undefined && newSuit !== undefined) {
+    if (newSuit !== undefined) {
       return [`With ${hcp.actual} HCP, ${support.actual}-card support for partner's ` +
         `${support.suit === 'C' ? 'clubs' : 'diamonds'}, and a ${newSuit.actual}-card new suit, ` +
         `start with a forcing ${result.normalizedCall} response and show the minor support later. ` +
         minorResponseFitText(support.suit, support.actual) + ` [${rule.id}].`];
     }
   }
-  if (rule.id === 'respond-to-minor-w/-pass-0-5' && hcp !== undefined) {
+  if (isOneLevelMinorResponse(rule) && candidate.call === 'Pass' && hcp !== undefined) {
     return [`With ${hcp.actual} HCP, you are below the 6-HCP minimum for an ordinary ` +
       `response to a minor opening [${rule.id}].`];
   }
@@ -2121,38 +2108,45 @@ export function getMinorResponseFailureLines(result: BidEvalResult): string[] {
   if (result.userCallMatchingRules.length > 0 || result.normalizedCall === null) return [];
   const entered = result.normalizedCall;
   const lines: string[] = [];
-  const newSuit = result.ruleDiagnostics.find(({ rule }) => rule.id === MINOR_NEW_SUIT_ID);
+  const newSuit = result.ruleDiagnostics.find((item) =>
+    item.callEvidence?.minorResponseSelection !== undefined);
   const selection = newSuit?.callEvidence?.minorResponseSelection;
   if (selection !== undefined && newSuit?.rule.calls?.includes(entered)) {
     const considered = selection.considered.find(({ call }) => call === entered);
     if (considered !== undefined && considered.length < 4) {
       lines.push(`A one-level new-suit response requires at least four cards in the bid suit; ` +
-        `you have ${considered.length} [${MINOR_NEW_SUIT_ID}].`);
+        `you have ${considered.length} [${newSuit.rule.id}].`);
     } else if (considered !== undefined && !selection.retainedCalls.includes(entered) &&
                selection.preferredCall !== null) {
       const selected = newSuit.candidates.find(({ call }) => call === selection.preferredCall);
       if (selected?.ruleApplies === true) {
-        lines.push(minorSuitSelectionText(selection, entered) + ` [${MINOR_NEW_SUIT_ID}]`);
+        lines.push(minorSuitSelectionText(selection, entered) + ` [${newSuit.rule.id}]`);
       }
     } else {
       const candidate = newSuit.candidates.find(({ call }) => call === entered);
       const hcp = candidate === undefined ? undefined : minorRequirement(candidate, 'hcp');
       if (hcp?.passed === false) {
-        lines.push(`A one-level new-suit response requires at least 6 HCP; ` +
-          `you have ${hcp.actual} [${MINOR_NEW_SUIT_ID}].`);
+        lines.push(`A one-level new-suit response requires at least ${hcp.min} HCP; ` +
+          `you have ${hcp.actual} [${newSuit.rule.id}].`);
       }
     }
   }
-  const relevantIds = [...MINOR_NT_IDS, ...MINOR_TWO_CLUB_IDS, ...MINOR_RAISE_IDS,
-    'respond-to-minor-w/-pass-0-5'];
-  for (const ruleId of relevantIds) {
-    const { candidate } = findCallDiagnostic(result, ruleId, entered);
+  for (const diagnostic of result.ruleDiagnostics) {
+    const ruleId = diagnostic.rule.id;
+    const candidate = diagnostic.candidates.find((item) => item.call === entered);
     if (candidate?.ruleApplies !== false) continue;
     const hcp = minorRequirement(candidate, 'hcp');
     const support = minorRequirement(candidate, 'minorSupport');
     const noMajor = minorRequirement(candidate, 'noFourCardMajor');
     const balanced = minorRequirement(candidate, 'balanced');
     const suitLength = minorRequirement(candidate, 'suitLength');
+    // Strong minor support via a new suit has separate general guidance.  Diagnose only
+    // natural NT, ordinary raises, Pass, and the direct natural 2C treatments here.
+    const raise = support !== undefined && noMajor !== undefined;
+    const twoClubs = isNaturalTwoClubResponseToOneDiamond(diagnostic.rule);
+    const naturalNt = entered.endsWith('NT') && diagnostic.rule.callCategory?.includes('natural') === true;
+    if (!twoClubs && (!isOneLevelMinorResponse(diagnostic.rule) ||
+        (!raise && !naturalNt && entered !== 'Pass'))) continue;
     if (hcp?.passed === false) {
       lines.push(`${entered} under this treatment requires ${strengthRange(hcp)}; ` +
         `you have ${hcp.actual} HCP [${ruleId}].`);
@@ -2163,18 +2157,30 @@ export function getMinorResponseFailureLines(result: BidEvalResult): string[] {
     }
     if (noMajor?.passed === false) {
       lines.push(`With a four-card major, respond in that major before choosing ` +
-        `${MINOR_RAISE_IDS.includes(ruleId) ? 'a minor raise' : 'notrump'} [${ruleId}].`);
+        `${raise ? 'a minor raise' : 'notrump'} [${ruleId}].`);
     }
     if (balanced?.passed === false) {
       lines.push(`${entered} as a natural notrump response requires a balanced hand ` +
         `[${ruleId}].`);
     }
-    if (suitLength?.passed === false && MINOR_TWO_CLUB_IDS.includes(ruleId)) {
+    if (suitLength?.passed === false && twoClubs) {
       lines.push(`A natural 2C response to 1D requires at least five clubs; ` +
         `you have ${suitLength.actual} [${ruleId}].`);
     }
   }
   return lines;
+}
+
+function isOneLevelMinorResponse (rule: BidRule): boolean {
+  return rule.kind === 'responseBid' && rule.auctionContext?.stage === 'responding' &&
+    rule.auctionContext.openerLevel === 1 && rule.auctionContext.openerStrain === 'minor';
+}
+
+/// The natural 2C response to 1D has distinct Standard and 2/1 strength requirements.
+function isNaturalTwoClubResponseToOneDiamond (rule: BidRule): boolean {
+  return rule.kind === 'responseBid' && rule.auctionContext?.stage === 'responding' &&
+    rule.auctionContext.auction?.length === 1 && rule.auctionContext.auction[0] === '1D' &&
+    rule.calls?.includes('2C') === true && rule.agreement?.setting === 'twoLevelNewSuitResponse';
 }
 
 function minorRequirement<K extends Requirement['kind']>(candidate: CandidateCallMatch,
@@ -2215,6 +2221,10 @@ function minorSuitSelectionText(
 //// Strong support for partner's one-level major
 ///
 
+/// These exact IDs distinguish the two new-suit routes and the specific Jacoby, splinter,
+/// weak game, and exceptional limit-raise treatments.  Coordinate strongMajorSupportLines(),
+/// strongMajorSupportFailureLines(), majorOpeningForResponse(), and getMajorSupportLines()
+/// with those declarations; the failure loop also preserves their teaching order.
 const STRONG_MAJOR_NEW_SUIT_IDS = [
   'respond-to-major-w/-three-card-support-13plus-bid-new-suit-then-raise',
   'respond-to-major-w/-four-card-support-13plus-bid-new-suit-then-raise',
@@ -2331,7 +2341,8 @@ function strongMajorSupportFailureLines(result: BidEvalResult): string[] {
     // A constructive major-game response after a jump overcall needs only three trumps.
     // Do not substitute the separate weak game's five-trump failure for this auction.
     if (ruleId === STRONG_MAJOR_PREEMPT_ID &&
-        findCallDiagnostic(result, CONSTRUCTIVE_MAJOR_GAME_ID).candidate !== undefined) continue;
+        result.ruleDiagnostics.some(({ rule, candidates }) => isNaturalJumpOvercallResponse(rule) &&
+          candidates.some((item) => item.call === entered && item.call[0] === '4'))) continue;
     const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
     if (diagnostic === undefined || !diagnostic.rule.calls?.includes(entered)) continue;
     // The narrow 13-point fallback only describes direct 3M, never an unrelated 3M splinter.
@@ -2398,14 +2409,14 @@ function strongMajorSupportFailureLines(result: BidEvalResult): string[] {
     }
     if (candidate?.ruleApplies !== false) continue;
     if (support?.passed === false) {
-      const amount = STRONG_MAJOR_NEW_SUIT_IDS.includes(ruleId) &&
-        ruleId === STRONG_MAJOR_NEW_SUIT_IDS[0] ? 'exactly three trumps' :
-        ruleId === STRONG_MAJOR_PREEMPT_ID ? 'at least five trumps' : 'at least four trumps';
+      const count = support.min === 3 ? 'three' : support.min === 4 ? 'four' :
+        support.min === 5 ? 'five' : `${support.min}`;
+      const amount = `${support.min === support.max ? 'exactly' : 'at least'} ${count} trumps`;
       lines.push(`${entered} under this support treatment requires ${amount}; ` +
         `you have ${support.actual} [${ruleId}].`);
     } else if (points?.passed === false) {
-      const amount = ruleId === STRONG_MAJOR_PREEMPT_ID ? 'at most 9' :
-        ruleId === STRONG_MAJOR_SPLINTER_ID ? '13–15' : 'at least 13';
+      const amount = points.min === undefined ? `at most ${points.max}` :
+        points.max === undefined ? `at least ${points.min}` : `${points.min}–${points.max}`;
       lines.push(`${entered} under this treatment requires ${amount} support points; ` +
         `you have ${points.actual} [${ruleId}].`);
     } else if (short?.passed === false && ruleId === STRONG_MAJOR_SPLINTER_ID) {
@@ -2435,6 +2446,9 @@ function majorOpeningForResponse(result: BidEvalResult): '1H' | '1S' | null {
 //// Responses supporting partner's one-level major
 ///
 
+/// These IDs select the ordinary major-support routes and the separate weak no-fit Pass.
+/// Coordinate getMajorSupportLines() and getMajorSupportFailureLines() with their declarations;
+/// the three-card routes distinguish forcing 1NT, nonforcing 1NT, and showing spades first.
 const BASIC_MAJOR_SUPPORT_IDS = [
   'respond-to-major-w/-support-pass-0-5',
   'respond-to-major-w/-pass-0-5',
@@ -2556,6 +2570,8 @@ export function getMajorSupportFailureLines(result: BidEvalResult): string[] {
 
 /// Explain direct 3NT after a major opening using the evaluated flat-hand checks.
 /// An alternative new-suit route is mentioned only if it actually qualifies.
+/// The exact direct-3NT and three-card new-suit route IDs select the intended comparison,
+/// not every natural game bid or every game-forcing suit response.
 export function getMajorDirectThreeNtLines(result: BidEvalResult, rule: BidRule): string[] {
   if (rule.id !== 'respond-to-major-w/-3nt-flat-13-15') return [];
   const { candidate } = findCallDiagnostic(result, rule.id);
@@ -2582,6 +2598,7 @@ export function getMajorDirectThreeNtLines(result: BidEvalResult, rule: BidRule)
 
 /// Explain only failed requirements of an attempted direct 3NT after a major opening.
 /// Shape and support decisions are preserved by the bidding rule, not redone here.
+/// The exact direct-3NT and Jacoby IDs identify this specific flat-hand/fit comparison.
 export function getMajorDirectThreeNtFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall !== '3NT' || result.userCallMatchingRules.length > 0) return [];
   const ruleId = 'respond-to-major-w/-3nt-flat-13-15';
@@ -2621,6 +2638,9 @@ export function getMajorDirectThreeNtFailureLines(result: BidEvalResult): string
 //// Responses to a major opening without support
 ///
 
+/// These exact IDs limit the feedback to the six ordinary no-fit responses, excluding
+/// jump shifts and fit-showing routes.  Coordinate getMajorNoSupportLines() and
+/// getMajorNoSupportFailureLines() with the declarations and their failure order.
 const MAJOR_NO_SUPPORT_IDS = [
   'respond-to-major-w/o-support-new-suit-one-level',
   'respond-to-major-w/o-support-new-suit-two-level-standard',
@@ -2646,7 +2666,7 @@ export function getMajorNoSupportLines(result: BidEvalResult, rule: BidRule): st
   const support = minorRequirement(candidate, 'partnerSupport');
   if (hcp === undefined || support === undefined) return [];
   const entered = result.normalizedCall;
-  if (rule.id === MAJOR_NO_SUPPORT_IDS[0]) {
+  if (entered === '1S') {
     const suit = minorRequirement(candidate, 'suitLength');
     if (suit === undefined) return [];
     const suppressedOneNt = result.ruleDiagnostics.find((item) =>
@@ -2661,10 +2681,10 @@ export function getMajorNoSupportLines(result: BidEvalResult, rule: BidRule): st
     if (jumpAlternative !== null) lines.push(jumpAlternative);
     return lines;
   }
-  if (rule.id === MAJOR_NO_SUPPORT_IDS[1] || rule.id === MAJOR_NO_SUPPORT_IDS[2]) {
+  if (entered !== null && entered[0] === '2') {
     const suit = minorRequirement(candidate, 'suitLength');
     if (suit === undefined) return [];
-    const gameForce = rule.id === MAJOR_NO_SUPPORT_IDS[2];
+    const gameForce = rule.callCategory?.includes('gameForcing') === true;
     const lines = [`With ${hcp.actual} HCP, ${suit.actual} cards in your new suit, ` +
       `and no fit for opener's major, ${entered} meets the ` +
       `${gameForce ? '2/1 game-forcing' : 'Standard'} natural two-level response requirements. ` +
@@ -2676,9 +2696,9 @@ export function getMajorNoSupportLines(result: BidEvalResult, rule: BidRule): st
     if (preference !== null) lines.push(`${preference} [${rule.id}].`);
     return lines;
   }
-  const passedHand = rule.id === MAJOR_NO_SUPPORT_IDS[4];
-  const forcing = rule.id === MAJOR_NO_SUPPORT_IDS[3];
-  const semiForcing = rule.id === MAJOR_NO_SUPPORT_IDS[5] && hcp.max === 12;
+  const passedHand = minorRequirement(candidate, 'responderPreviouslyPassed')?.required === true;
+  const forcing = rule.callCategory?.includes('forcing') === true;
+  const semiForcing = !passedHand && !forcing && hcp.max === 12;
   const treatment = passedHand ? 'previously passed hand' : forcing ? 'forcing 1NT' :
     semiForcing ? '2/1 semi-forcing 1NT' : 'Standard nonforcing 1NT';
   const obligation = forcing
@@ -2712,9 +2732,9 @@ export function getMajorNoSupportFailureLines(result: BidEvalResult): string[] {
     const unpassed = minorRequirement(candidate, 'responderPreviouslyPassed');
     // Three or more trumps belongs to the separate major-support response families.
     if (support?.actual !== undefined && support.actual > 2) continue;
-    if (ruleId === MAJOR_NO_SUPPORT_IDS[4] && unpassed?.passed === false) continue;
+    if (unpassed?.required === true && !unpassed.passed) continue;
     if (unpassed?.passed === false) {
-      lines.push(ruleId === MAJOR_NO_SUPPORT_IDS[2]
+      lines.push(diagnostic.rule.callCategory?.includes('gameForcing') === true
         ? `A previously passed responder cannot establish a 2/1 game force with ${entered}. ` +
           `That natural response needs a different passed-hand judgment [${ruleId}].`
         : `Because you Passed before partner opened, 1NT is not forcing. ` +
@@ -2726,7 +2746,7 @@ export function getMajorNoSupportFailureLines(result: BidEvalResult): string[] {
         `${suit.min} cards in the bid suit; you have ${suit.actual} [${ruleId}].`);
     } else if (hcp?.passed === false) {
       const range = hcp.max === undefined ? `${hcp.min}+` : `${hcp.min}–${hcp.max}`;
-      const alternative = ruleId === MAJOR_NO_SUPPORT_IDS[2] && hcp.actual >= 6 &&
+      const alternative = diagnostic.rule.callCategory?.includes('gameForcing') === true && hcp.actual >= 6 &&
         hcp.actual <= 12
         ? ' A qualifying 1NT response may describe this lower-strength hand under the selected agreement.'
         : '';
@@ -2770,28 +2790,27 @@ function twoLevelNewSuitPreference(result: BidEvalResult, ruleId: string): strin
 /// positive suit and balanced responses. Check only facts supplied by the evaluator.
 ///
 export function getStrongTwoCResponseLines(result: BidEvalResult, rule: BidRule): string[] {
-  const waitingId = 'respond-to-2c-w/-2d-waiting';
-  if (rule.id !== waitingId && rule.id !== 'respond-to-2c-w/-positive-suit' &&
-      rule.id !== 'respond-to-2c-w/-2nt-positive-balanced') return [];
+  if (!isStrongTwoCResponse(rule)) return [];
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true || result.normalizedCall === null) return [];
   const hcp = minorRequirement(candidate, 'hcp');
-  if (rule.id === waitingId) {
+  if (candidate.call === '2D') {
     const positives = result.ruleDiagnostics
-      .filter(({ rule: item }) => item.id === 'respond-to-2c-w/-positive-suit' ||
-        item.id === 'respond-to-2c-w/-2nt-positive-balanced')
+      .filter(({ rule: item }) => isStrongTwoCResponse(item) &&
+        item.callCategory?.includes('gameForcing') === true)
       .flatMap(({ rule: item, candidates, callEvidence }) =>
         candidates.filter((item) => item.ruleApplies)
           .map((candidate) => ({ rule: item, candidate, evidence: callEvidence })));
     if (positives.length === 0) {
-      const positiveSuit = result.ruleDiagnostics.find(({ rule: item }) =>
-        item.id === 'respond-to-2c-w/-positive-suit');
-      const { candidate: positiveNt } = findCallDiagnostic(result,
-        'respond-to-2c-w/-2nt-positive-balanced', '2NT');
+      const positiveSuit = result.ruleDiagnostics.find((item) =>
+        item.callEvidence?.strongTwoCPositiveSuit !== undefined);
+      const positiveNt = result.ruleDiagnostics.find(({ rule: item }) =>
+        isStrongTwoCResponse(item) && item.calls?.includes('2NT') === true)
+        ?.candidates.find((item) => item.call === '2NT');
       const ntHcp = positiveNt === undefined ? undefined : minorRequirement(positiveNt, 'hcp');
       const balanced = positiveNt === undefined ? undefined : minorRequirement(positiveNt, 'balanced');
       const suitChecks = positiveSuit?.callEvidence?.strongTwoCPositiveSuit?.considered;
-      if (ntHcp === undefined || ntHcp.actual < 8 || balanced?.passed !== false ||
+      if (ntHcp === undefined || ntHcp.passed === false || balanced?.passed !== false ||
           suitChecks === undefined || suitChecks.length === 0 ||
           positiveSuit?.candidates.some((item) => item.ruleApplies) === true) return [];
       return [`With ${ntHcp.actual} HCP but no qualifying positive suit response and ` +
@@ -2803,8 +2822,8 @@ export function getStrongTwoCResponseLines(result: BidEvalResult, rule: BidRule)
     const highestRank = Math.max(...positives.map(({ rule: item }) => item.priority?.rank ?? 0));
     const preferred = positives.filter(({ rule: item }) =>
       (item.priority?.rank ?? 0) === highestRank);
-    const positiveSuits = preferred.filter(({ rule: item }) =>
-      item.id === 'respond-to-2c-w/-positive-suit').flatMap(({ candidate: item, evidence }) => {
+    const positiveSuits = preferred.filter(({ evidence }) =>
+      evidence?.strongTwoCPositiveSuit !== undefined).flatMap(({ candidate: item, evidence }) => {
         const holding = evidence?.strongTwoCPositiveSuit?.considered.find(
           ({ call }) => call === item.call);
         return holding === undefined ? [] :
@@ -2818,20 +2837,20 @@ export function getStrongTwoCResponseLines(result: BidEvalResult, rule: BidRule)
         `${positiveSuits.length === 1 ? 'also qualifies as a positive response' :
           'also qualify as positive responses'}. Positive suit responses rank ahead because ` +
         `they show good suits and game-going values immediately.${alternatives} ` +
-        `[respond-to-2c-w/-positive-suit].`];
+        `[${preferred.find(({ evidence }) => evidence?.strongTwoCPositiveSuit !== undefined)!.rule.id}].`];
     }
-    if (!preferred.some(({ rule: item }) =>
-      item.id === 'respond-to-2c-w/-2nt-positive-balanced')) return [];
+    const preferredNt = preferred.find(({ candidate: item }) => item.call === '2NT');
+    if (preferredNt === undefined) return [];
     return [`The artificial 2D waiting response is supported, but positive 2NT also qualifies ` +
       `with your balanced hand. The higher-priority 2NT immediately shows your ` +
-      `game-going values [respond-to-2c-w/-2nt-positive-balanced].`];
+      `game-going values [${preferredNt.rule.id}].`];
   }
   if (hcp === undefined) return [];
-  if (rule.id === 'respond-to-2c-w/-2nt-positive-balanced') {
+  if (candidate.call === '2NT') {
     const balanced = minorRequirement(candidate, 'balanced');
     if (balanced?.passed !== true) return [];
-    const positiveSuit = result.ruleDiagnostics.find(({ rule: item }) =>
-      item.id === 'respond-to-2c-w/-positive-suit');
+    const positiveSuit = result.ruleDiagnostics.find((item) =>
+      item.callEvidence?.strongTwoCPositiveSuit !== undefined);
     const otherSuits = positiveSuit?.candidates.filter((item) => item.ruleApplies)
       .map((item) => item.call) ?? [];
     const lines = [`With ${hcp.actual} HCP and balanced distribution, 2NT is a natural positive
@@ -2842,7 +2861,7 @@ export function getStrongTwoCResponseLines(result: BidEvalResult, rule: BidRule)
         'qualifies' : 'qualify'}, immediately showing a good five-card-or-longer suit. ` +
         'This treatment ranks the descriptive suit response higher, while 2NT ' +
         `emphasizes balanced distribution; both are supported choices ` +
-        '[respond-to-2c-w/-positive-suit].');
+        `[${positiveSuit!.rule.id}].`);
     }
     return lines;
   }
@@ -2860,7 +2879,7 @@ export function getStrongTwoCResponseLines(result: BidEvalResult, rule: BidRule)
       'Choose among these suits using length, quality, and judgment; their ' +
       'listing order does not imply a preference.' : '';
   const positiveNt = result.ruleDiagnostics.find(({ rule: item }) =>
-    item.id === 'respond-to-2c-w/-2nt-positive-balanced')
+    isStrongTwoCResponse(item) && item.calls?.includes('2NT') === true)
     ?.candidates.some((item) => item.call === '2NT' && item.ruleApplies);
   const balancedAlternative = positiveNt === true
     ? ' Positive 2NT also qualifies with this balanced hand, but the natural suit ' +
@@ -2876,12 +2895,12 @@ export function getStrongTwoCResponseLines(result: BidEvalResult, rule: BidRule)
 export function getStrongTwoCResponseFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const call = result.normalizedCall;
-  const diagnostic = result.ruleDiagnostics.find(({ rule }) =>
-    rule.id === 'respond-to-2c-w/-positive-suit');
+  const diagnostic = result.ruleDiagnostics.find((item) =>
+    item.callEvidence?.strongTwoCPositiveSuit !== undefined);
   const suit = diagnostic?.callEvidence?.strongTwoCPositiveSuit?.considered.find(
     ({ call: tested }) => tested === call);
-  const id = '[respond-to-2c-w/-positive-suit]';
-  if (suit !== undefined) {
+  if (suit !== undefined && diagnostic !== undefined) {
+    const id = `[${diagnostic.rule.id}]`;
     if (suit.length < 5) return [`A positive natural ${call} response to strong 2C
       requires at least five ${suitPlural(call)}; you have ${suit.length}.
       Artificial 2D remains a waiting response ${id}.`.replace(/\s+/g, ' ')];
@@ -2893,41 +2912,42 @@ export function getStrongTwoCResponseFailureLines(result: BidEvalResult): string
     const check = hcp === undefined ? undefined : minorRequirement(hcp, 'hcp');
     if (check !== undefined && !check.passed) {
       return [`A positive natural ${call} response to strong 2C requires
-        at least 8 HCP; you have ${check.actual}. The artificial 2D waiting
+        at least ${check.min} HCP; you have ${check.actual}. The artificial 2D waiting
         bid remains available ${id}.`.replace(/\s+/g, ' ')];
     }
   }
   const twoNt = call === '2NT' ?
-    findCallDiagnostic(result, 'respond-to-2c-w/-2nt-positive-balanced', call).candidate : undefined;
+    result.ruleDiagnostics.find(({ rule }) => isStrongTwoCResponse(rule) &&
+      rule.calls?.includes('2NT') === true)?.candidates.find((item) => item.call === call) : undefined;
   if (twoNt === undefined || twoNt.ruleApplies) return [];
   const strength = minorRequirement(twoNt, 'hcp');
   if (strength !== undefined && !strength.passed) {
-    return [`The positive 2NT response to strong 2C needs at least 8 HCP;
-      you have ${strength.actual} [respond-to-2c-w/-2nt-positive-balanced].`.replace(/\s+/g, ' ')];
+    return [`The positive 2NT response to strong 2C needs at least ${strength.min} HCP;
+      you have ${strength.actual} [${twoNt.rule.id}].`.replace(/\s+/g, ' ')];
   }
   const balanced = minorRequirement(twoNt, 'balanced');
   if (balanced !== undefined && !balanced.passed) {
     return ['The positive 2NT response to strong 2C requires balanced distribution ' +
-      '[respond-to-2c-w/-2nt-positive-balanced].'];
+      `[${twoNt.rule.id}].`];
   }
   return [];
+}
+
+function isStrongTwoCResponse (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return rule.kind === 'responseBid' && context?.stage === 'responding' &&
+    context.interference === 'none' && context.openerCalls?.length === 1 &&
+    context.openerCalls[0] === '2C';
 }
 
 ///
 //// Weak and strong responder jump shifts
 ///
 
-const RESPONDER_JUMP_SHIFT_IDS = [
-  'respond-to-minor-w/-weak-jump-shift-modern',
-  'respond-to-major-w-weak-jump-shift-modern',
-  'respond-to-minor-w/-strong-jump-shift-classic',
-  'respond-to-major-w/-strong-jump-shift-classic',
-];
-
 /// Explain a qualifying jump shift using the evaluator's refinement and strength decisions.
 /// The chosen agreement defines whether the jump is preemptive or a game force.
 export function getResponderJumpShiftLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (!RESPONDER_JUMP_SHIFT_IDS.includes(rule.id) || result.normalizedCall === null) return [];
+  if (result.normalizedCall === null || !isQuietResponderJumpShift(rule)) return [];
   const { selection, candidate, hcp, suit } = jumpShiftDiagnostic(result, rule.id);
   if (selection?.selectedCall !== result.normalizedCall || candidate?.ruleApplies !== true ||
       hcp?.passed !== true || suit === undefined) return [];
@@ -2973,8 +2993,8 @@ export function getResponderJumpShiftLines(result: BidEvalResult, rule: BidRule)
 function qualifyingResponderJumpShift(result: BidEvalResult, ordinaryRule: BidRule): string | null {
   const ordinaryCall = result.normalizedCall;
   if (ordinaryCall === null) return null;
-  for (const ruleId of RESPONDER_JUMP_SHIFT_IDS) {
-    const diagnostic = result.ruleDiagnostics.find((item) => item.rule.id === ruleId);
+  for (const diagnostic of result.ruleDiagnostics) {
+    if (!isQuietResponderJumpShift(diagnostic.rule)) continue;
     const selection = diagnostic?.callEvidence?.jumpShift;
     if (selection?.ordinaryCall !== ordinaryCall || selection.selectedCall === null ||
         (diagnostic?.rule.priority?.rank ?? 0) <= (ordinaryRule.priority?.rank ?? 0)) continue;
@@ -2998,7 +3018,9 @@ function qualifyingResponderJumpShift(result: BidEvalResult, ordinaryRule: BidRu
 export function getResponderJumpShiftFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const entered = result.normalizedCall;
-  for (const ruleId of RESPONDER_JUMP_SHIFT_IDS) {
+  for (const diagnostic of result.ruleDiagnostics) {
+    if (!isQuietResponderJumpShift(diagnostic.rule)) continue;
+    const ruleId = diagnostic.rule.id;
     const { selection, candidate, hcp, support, suit } = jumpShiftDiagnostic(result, ruleId);
     if (selection === undefined || suit === undefined) continue;
     const weak = selection.treatment === 'weak';
@@ -3006,7 +3028,7 @@ export function getResponderJumpShiftFailureLines(result: BidEvalResult): string
     const minLength = weak ? 6 : 5;
     // A candidate's HCP requirement was actually evaluated only after refinement retained it.
     if (hcp?.passed === false) {
-      const range = weak ? '4–7' : 'at least 17';
+      const range = hcp.max === undefined ? `at least ${hcp.min}` : `${hcp.min}–${hcp.max}`;
       return [`A ${kind} jump shift to ${entered} requires ${range} HCP; ` +
         `you have ${hcp.actual} [${ruleId}].`];
     }
@@ -3047,6 +3069,12 @@ export function getResponderJumpShiftFailureLines(result: BidEvalResult): string
 
 
 
+
+/// Only quiet jump shifts use the selected jump-shift agreement; competition has separate instruction.
+function isQuietResponderJumpShift (rule: BidRule): boolean {
+  return rule.kind === 'responseBid' && rule.auctionContext?.stage === 'responding' &&
+    rule.auctionContext.interference === 'none' && rule.agreement?.setting === 'jumpShift';
+}
 
 function jumpShiftDiagnostic(result: BidEvalResult, ruleId: string) {
   const { diagnostic, candidate } = findCallDiagnostic(result, ruleId);
@@ -3465,33 +3493,17 @@ function getSandwichSuitAdvanceFailureLines(result: BidEvalResult): string[] {
 
 //// Competitive responder's first action after interference
 ///
-const COMPETITIVE_RESPONSE_RULES = [
-  'respond-over-suit-negative-double',
-  'respond-over-jump-negative-double',
-  'respond-over-suit-support-cuebid',
-  'respond-over-suit-natural-notrump',
-  'respond-over-jump-support-cuebid-major',
-  'respond-after-double-jordan-2nt-support',
-  'respond-after-double-redouble-values',
-  'respond-after-double-natural-1nt',
-  'respond-after-double-new-suit-one-level',
-  'respond-after-double-new-suit-two-level',
-  'respond-over-1nt-new-suit-two-level',
-  'respond-after-double-weak-jump-shift',
-  'respond-over-suit-preemptive-jump-raise',
-  'respond-after-double-weak-jump-raise',
-  'respond-over-1nt-preemptive-jump-raise',
-];
-
 /// Explain a qualifying response after interference from recorded suit and
 /// strength promises, especially artificial Doubles, Jordan 2NT, and Redouble.
 export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (!COMPETITIVE_RESPONSE_RULES.includes(rule.id)) return [];
+  if (!isCompetitiveResponderRule(rule)) return [];
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const facts = candidate.callEvidence?.competitiveResponse;
   const id = `[${rule.id}]`;
-  if (rule.id === 'respond-after-double-natural-1nt') {
+  const interference = rule.auctionContext?.interference;
+  const natural = rule.callCategory?.includes('natural') === true;
+  if (interference === 'takeoutDouble' && candidate.call === '1NT' && natural) {
     const hcp = minorRequirement(candidate, 'hcp');
     const balanced = minorRequirement(candidate, 'balanced');
     if (hcp?.kind !== 'hcp' || !hcp.passed || balanced?.passed !== true) return [];
@@ -3499,7 +3511,8 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
       `range for natural, nonforcing 1NT. Their takeout Double named no suit, so no ` +
       `opponent-suit stopper is required ${id}.`];
   }
-  if (rule.id === 'respond-after-double-new-suit-one-level') {
+  if (interference === 'takeoutDouble' && candidate.call[0] === '1' &&
+      natural && rule.callCategory?.includes('forcing') === true) {
     const hcp = minorRequirement(candidate, 'hcp');
     const length = minorRequirement(candidate, 'suitLength');
     if (hcp?.kind !== 'hcp' || !hcp.passed || hcp.min === undefined ||
@@ -3509,17 +3522,15 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
       `${length.actual} ${suitPlural(candidate.call)} meet the ${length.min}-card ` +
       `new-suit requirement. Natural ${candidate.call} forces opener to bid again ${id}.`];
   }
-  if (rule.id === 'respond-after-double-new-suit-two-level') {
-    const value = candidate.callEvidence?.competitiveTwoLevelNewSuit;
-    if (value === undefined) return [];
+  const value = candidate.callEvidence?.competitiveTwoLevelNewSuit;
+  if (interference === 'takeoutDouble' && value !== undefined) {
     const honors = value.honors.length > 0 ? ` (headed by ${value.honors.join('-')})` : '';
     return [`Your ${value.hcp} HCP are within the ${value.minHcp}–${value.maxHcp} HCP range. ` +
       `Your ${value.length} ${suitPlural(candidate.call)}${honors} satisfy the ` +
       `six-card and suit-quality requirements. Natural ${candidate.call} is nonforcing ${id}.`];
   }
-  if (rule.id === 'respond-over-1nt-new-suit-two-level') {
-    const value = candidate.callEvidence?.competitiveTwoLevelNewSuit;
-    if (value === undefined || !value.quality || value.qualityStandard === null) return [];
+  if (interference === 'notrumpOvercall' && value !== undefined) {
+    if (!value.quality || value.qualityStandard === null) return [];
     const honors = value.honors.map((rank) => rank === 'T' ? '10' : rank).join('-');
     const standard = value.qualityStandard === 'twoTopThree'
       ? 'two of A/K/Q' : 'three of A/K/Q/J/10';
@@ -3528,7 +3539,7 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
       `the requirement for ${standard}. Natural ${candidate.call} is nonforcing ` +
       `after the opponent's 1NT overcall ${id}.`];
   }
-  if (rule.id === 'respond-after-double-weak-jump-shift') {
+  if (interference === 'takeoutDouble' && diagnostic?.callEvidence?.jumpShift !== undefined) {
     const selected = diagnostic?.callEvidence?.jumpShift;
     const chosen = selected?.considered.find((item) => item.call === candidate.call);
     const hcp = minorRequirement(candidate, 'hcp');
@@ -3539,7 +3550,7 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
       `The jump to ${candidate.call} is weak and nonforcing, not the uncontested ` +
       `strong jump-shift treatment ${id}.`];
   }
-  if (rule.id === 'respond-over-suit-preemptive-jump-raise') {
+  if (interference === 'suitOvercall' && natural && rule.callCategory?.includes('signoff') === true) {
     const support = minorRequirement(candidate, 'partnerSupport');
     const points = minorRequirement(candidate, 'totalPoints');
     if (support?.kind !== 'partnerSupport' || support.actual === undefined ||
@@ -3549,8 +3560,8 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
       `for a weak preemptive raise. ${candidate.call} takes away bidding room without ` +
       `inviting game ${id}.`];
   }
-  if (rule.id === 'respond-after-double-weak-jump-raise' ||
-      rule.id === 'respond-over-1nt-preemptive-jump-raise') {
+  if ((interference === 'takeoutDouble' || interference === 'notrumpOvercall') &&
+      natural && rule.callCategory?.includes('signoff') === true && facts?.maxSupportPoints !== undefined) {
     if (facts?.partnerSuit === undefined || facts.partnerSupport === undefined ||
         facts.supportPoints === undefined || facts.minPartnerSupport === undefined) return [];
     const points = `${facts.supportPoints} total ${facts.supportPoints === 1 ? 'point' : 'points'} ` +
@@ -3561,7 +3572,7 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
       `${pointsVerb} the weak-raise limits (0–6 HCP, at most nine support points). ` +
       `${candidate.call} is a nonforcing preemptive raise, not an invitation ${id}.`];
   }
-  if (rule.id === 'respond-over-suit-natural-notrump') {
+  if (interference === 'suitOvercall' && natural && candidate.call.endsWith('NT')) {
     const hcp = minorRequirement(candidate, 'hcp');
     const balanced = minorRequirement(candidate, 'balanced');
     const stopper = minorRequirement(candidate, 'stopper');
@@ -3574,7 +3585,7 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
       `${suitPlural(`1${stopper.suit}` as Call)}, meeting the ${hcpRangeText(hcp)} ` +
       `requirement for natural ${call}. This bid is ${meaning} ${id}.`];
   }
-  if (rule.id.endsWith('-negative-double')) {
+  if (candidate.call === 'Double') {
     if (facts?.unbidSuits === undefined || facts.minHcp === undefined) return [];
     const suits = facts.unbidSuits.map(({ suit, length, exact }) =>
       `${length} ${suitPlural(`1${suit}` as Call)}${exact === undefined ? '' : ' (exactly four required)'}`);
@@ -3589,11 +3600,12 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
       `${facts.minHcp}-HCP requirement and promises ${promised}. It is a negative, ` +
       `not a penalty, Double ${id}.`];
   }
-  if (rule.id === 'respond-after-double-redouble-values') {
+  if (candidate.call === 'Redouble') {
     const hcp = candidate.callEvidence?.requirements?.find((item) => item.kind === 'hcp');
     if (hcp?.kind !== 'hcp') return [];
     const jordan = result.ruleDiagnostics.find((entry) =>
-      entry.rule.id === 'respond-after-double-jordan-2nt-support')
+      entry.rule.auctionContext?.interference === 'takeoutDouble' &&
+      entry.rule.callCategory?.includes('conventional') === true && entry.rule.calls?.includes('2NT') === true)
       ?.candidates.some((item) => item.ruleApplies === true);
     return [`With ${hcp.actual} HCP, Redouble shows strength without promising or ` +
       'denying support and may lead to penalizing the opponents if they bid. ' +
@@ -3603,12 +3615,12 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
         : '') +
       `If the next opponent Passes, opener may Pass too, leaving the original doubler to act ${id}.`];
   }
-  if (facts?.supportPoints === undefined || facts.partnerSupport === undefined ||
-      facts.partnerSuit === undefined) return [];
+  if (rule.callCategory?.includes('conventional') !== true || facts?.supportPoints === undefined ||
+      facts.partnerSupport === undefined || facts.partnerSuit === undefined) return [];
   const suit = suitPlural(`1${facts.partnerSuit}` as Call);
-  if (rule.id === 'respond-after-double-jordan-2nt-support') {
+  if (candidate.call === '2NT' && rule.callCategory?.includes('conventional') === true) {
     const redouble = result.ruleDiagnostics.find((entry) =>
-      entry.rule.id === 'respond-after-double-redouble-values')
+      entry.rule.auctionContext?.interference === 'takeoutDouble' && entry.rule.calls?.includes('Redouble') === true)
       ?.candidates.some((item) => item.ruleApplies === true);
     return [`With ${facts.supportPoints} total points with shortage (${facts.hcp} HCP) ` +
       `and ${facts.partnerSupport} ${suit}, Jordan 2NT is an artificial limit-raise-or-better ` +
@@ -3621,14 +3633,18 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
     `not a natural suit. Partner must bid again ${id}.`];
 }
 
+/// Only direct interference after a one-level suit opening belongs to these explanations.
+function isCompetitiveResponderRule (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return rule.kind === 'responseBid' && context?.stage === 'responding' && context.openerLevel === 1 &&
+    (context.interference === 'takeoutDouble' || context.interference === 'suitOvercall' ||
+      context.interference === 'jumpSuitOvercall' || context.interference === 'notrumpOvercall');
+}
+
 /// Explain a qualifying natural new-suit response after a non-jump suit overcall.
 /// HCP comes from the candidate's actual requirement check; length and the special
 /// four-card exception come from the rule's recorded refinement, not a second test.
 export function getNaturalNewSuitOvercallLines(result: BidEvalResult, rule: BidRule): string[] {
-  const oneId = 'respond-over-suit-new-suit-one-level';
-  const twoId = 'respond-over-suit-new-suit-two-level';
-  const threeId = 'respond-over-suit-new-suit-three-level';
-  if (rule.id !== oneId && rule.id !== twoId && rule.id !== threeId) return [];
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const hcp = minorRequirement(candidate, 'hcp');
@@ -3639,7 +3655,7 @@ export function getNaturalNewSuitOvercallLines(result: BidEvalResult, rule: BidR
   const strength = `Your ${hcp.actual} HCP meet the ${hcp.min}-HCP minimum`;
   const length = `${considered.length} ${suitPlural(candidate.call)}`;
   const id = `[${rule.id}]`;
-  if (rule.id === oneId && considered.minimum === 4) {
+  if (candidate.call[0] === '1' && considered.minimum === 4) {
     const fit = considered.length === 4 ? 'meet' : 'exceed';
     return [`${strength}, and your ${length} ${fit} the four-card major minimum ` +
       `allowed after a 1D overcall of partner's minor. Natural ${candidate.call} ` +
@@ -3647,10 +3663,10 @@ export function getNaturalNewSuitOvercallLines(result: BidEvalResult, rule: BidR
   }
   const description = `${strength}, and your ${length} meet the ` +
     `${considered.minimum}-card new-suit requirement for ${candidate.call}.`;
-  if (rule.id === threeId) {
+  if (rule.callCategory?.includes('gameForcing') === true) {
     return [`${description} This natural three-level response forces to game ${id}.`];
   }
-  if (rule.id === twoId) {
+  if (candidate.call[0] === '2') {
     return [`${description} This natural response forces one round, but does not ` +
       `establish a game force even with a 2/1 agreement ${id}.`];
   }
@@ -3663,6 +3679,9 @@ export function getNaturalNewSuitOvercallLines(result: BidEvalResult, rule: BidR
 
 /// Explain selected genuine overlaps in competitive responder's first action.
 /// The bidding evaluator supplies the qualified alternatives; this adds no new rules.
+/// The exact IDs below identify deliberately compared competitive treatments; the
+/// jump-overcall examples also depend on the specific call/ID pairs.  Coordinate changes
+/// to those treatment identities with the corresponding declarations in responding-rules.ts.
 export function getCompetitiveResponseAlternativeLines(result: BidEvalResult, rule: BidRule): string[] {
   const call = result.normalizedCall;
   if (call === null || !result.userCallMatchingRules.some((item) => item.id === rule.id)) return [];
@@ -3793,6 +3812,9 @@ export function getCompetitiveResponseAlternativeLines(result: BidEvalResult, ru
 
 /// Add only evaluator-confirmed alternatives omitted from existing competitive comparisons.
 /// Keep the earlier Redouble and three-way jump-overcall messages unchanged.
+/// The exact IDs select particular cuebid, natural suit, Jordan, NT, and simple-raise
+/// alternatives rather than generic calls with the same printed bid.  Coordinate their
+/// identities with the declarations in responding-rules.ts.
 export function getStage6BCompetitiveAlternativeLines(result: BidEvalResult, rule: BidRule): string[] {
   const call = result.normalizedCall;
   if (call === null || !result.userCallMatchingRules.some((item) => item.id === rule.id)) return [];
@@ -3864,6 +3886,9 @@ export function getStage6BCompetitiveAlternativeLines(result: BidEvalResult, rul
   return [];
 }
 
+/// The remaining exact IDs select particular failed competitive routes in teaching order;
+/// coordinate them with the corresponding declarations.  General negative Double,
+/// Redouble, and artificial support failures use the actual call and evaluated evidence.
 export function getCompetitiveResponseFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   if (result.normalizedCall === '1NT') {
@@ -4005,12 +4030,14 @@ export function getCompetitiveResponseFailureLines(result: BidEvalResult): strin
       `you have ${checked.length}. Negative Double instead shows the required unbid-suit holdings ` +
       `[${newSuit!.rule.id}].`];
   }
-  for (const id of COMPETITIVE_RESPONSE_RULES) {
-    const { candidate } = findCallDiagnostic(result, id);
+  for (const diagnostic of result.ruleDiagnostics) {
+    if (!isCompetitiveResponderRule(diagnostic.rule)) continue;
+    const id = diagnostic.rule.id;
+    const candidate = diagnostic.candidates.find((item) => item.call === result.normalizedCall);
     if (candidate === undefined || candidate.ruleApplies) continue;
     const facts = candidate.callEvidence?.competitiveResponse;
     const entered = result.normalizedCall;
-    if (id.endsWith('-negative-double') && entered === 'Double' && facts !== undefined) {
+    if (candidate.call === 'Double' && entered === 'Double' && facts !== undefined) {
       if (facts.minHcp !== undefined && facts.hcp < facts.minHcp) {
         return [`Negative Double requires at least ${facts.minHcp} HCP; you have ${facts.hcp} [${id}].`];
       }
@@ -4022,13 +4049,14 @@ export function getCompetitiveResponseFailureLines(result: BidEvalResult): strin
         }
       }
     }
-    if (id === 'respond-after-double-redouble-values' && entered === 'Redouble') {
+    if (candidate.call === 'Redouble' && entered === 'Redouble') {
       const hcp = candidate.callEvidence?.requirements?.find((item) => item.kind === 'hcp');
       if (hcp?.kind === 'hcp' && !hcp.passed) {
-        return [`Strength-showing Redouble requires at least 10 HCP; you have ${hcp.actual} [${id}].`];
+        return [`Strength-showing Redouble requires at least ${hcp.min} HCP; you have ${hcp.actual} [${id}].`];
       }
     }
-    if (facts !== undefined && (id.includes('support-cuebid') || id.includes('jordan-2nt'))) {
+    if (facts !== undefined && candidate.rule.callCategory?.includes('conventional') === true &&
+        candidate.call !== 'Double' && candidate.call !== 'Redouble') {
       if (facts.minPartnerSupport !== undefined && facts.partnerSupport !== undefined &&
           facts.partnerSupport < facts.minPartnerSupport) {
         return [`This artificial support bid requires at least ${facts.minPartnerSupport} ` +
@@ -4055,33 +4083,25 @@ function qualifiedResponse(result: BidEvalResult, ruleId: string, call: Call): b
 ///
 //// Responses to a weak-two opening: strength and suit choices
 ///
-const WEAK_TWO_RESPONSE_IDS = [
-  'respond-to-weak-two-w/-pass',
-  'respond-to-weak-two-w/-raise-to-three',
-  'respond-to-weak-two-w/-raise-to-four',
-  'respond-to-weak-two-w/-2nt-inquiry',
-  'respond-to-weak-two-w/-new-suit-forcing',
-];
-
 /// Explain Pass, raises, inquiries, and new suits over partner's weak two
 /// from the evaluated fit and Guideline-of-17 evidence.
 export function getWeakTwoResponseLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (!WEAK_TWO_RESPONSE_IDS.includes(rule.id)) return [];
+  if (!isWeakTwoResponse(rule)) return [];
   const { entry, candidate, facts } = weakTwoResponseDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true || facts === undefined) return [];
   const id = `[${rule.id}]`;
   const suit = suitPlural(`1${facts.openingSuit}` as Call);
-  if (rule.id.endsWith('/-pass')) {
+  if (candidate.call === 'Pass') {
     return [`You have ${facts.support} ${suit}. ${guidelineOf17Explanation(facts)}, ` +
       `below 17. Pass leaves the weak two in place; unusual playing strength still calls ` +
       `for judgment ${id}.`];
   }
-  if (rule.id.endsWith('/-raise-to-three')) {
+  if (candidate.call[0] === '3' && rule.callCategory?.includes('signoff') === true) {
     return [`With exactly three ${suit}, your partnership has at least nine trumps. ` +
       `${guidelineOf17Explanation(facts)}, below 17. This raise furthers the preempt; ` +
       `it is nonforcing and opener normally Passes ${id}.`];
   }
-  if (rule.id.endsWith('/-raise-to-four')) {
+  if (candidate.call[0] === '4' && rule.callCategory?.includes('signoff') === true) {
     const major = facts.openingSuit === 'H' || facts.openingSuit === 'S';
     return [`Your ${facts.support} ${suit} give the partnership at least ten trumps. ` +
       (major
@@ -4089,18 +4109,19 @@ export function getWeakTwoResponseLines(result: BidEvalResult, rule: BidRule): s
         : 'This is a further preempt, not a game contract in a minor. ') +
       `Opener is not required to bid again ${id}.`];
   }
-  if (rule.id.endsWith('/-2nt-inquiry')) {
-    const newSuit = result.ruleDiagnostics.find(({ rule: other }) =>
-      other.id === 'respond-to-weak-two-w/-new-suit-forcing')
-      ?.candidates.find((item) => item.ruleApplies)?.call;
+  if (candidate.call === '2NT') {
+    const newSuitEntry = result.ruleDiagnostics.find(({ rule: other }) =>
+      isWeakTwoResponse(other) && other.callCategory?.includes('natural') === true &&
+      other.callCategory.includes('forcing'));
+    const newSuit = newSuitEntry?.candidates.find((item) => item.ruleApplies);
     return [`${guidelineOf17Explanation(facts)}, meeting 17. ` +
       `Artificial 2NT investigates game by asking opener about strength and features; ` +
       `it is not an offer to play in notrump ${id}.`,
     ...(newSuit === undefined ? [] : [
-      `Natural ${newSuit} also qualifies as a forcing response, describing your good ` +
-      `five-card-or-longer ${suitPlural(newSuit)} immediately. Both calls are supported: ` +
-      `2NT asks about opener's hand, while ${newSuit} describes your suit ` +
-      '[respond-to-weak-two-w/-new-suit-forcing].'])];
+      `Natural ${newSuit.call} also qualifies as a forcing response, describing your good ` +
+      `five-card-or-longer ${suitPlural(newSuit.call)} immediately. Both calls are supported: ` +
+      `2NT asks about opener's hand, while ${newSuit.call} describes your suit ` +
+      `[${newSuit.rule.id}].`])];
   }
   const selection = entry?.callEvidence?.weakTwoNewSuit;
   const chosen = selection?.considered.find((item) => item.call === result.normalizedCall);
@@ -4110,7 +4131,7 @@ export function getWeakTwoResponseLines(result: BidEvalResult, rule: BidRule): s
   const standard = chosen.qualityStandard === 'twoTopThree'
     ? 'two of A/K/Q' : 'three of A/K/Q/J/10';
   const twoNt = result.ruleDiagnostics.find(({ rule: other }) =>
-    other.id === 'respond-to-weak-two-w/-2nt-inquiry')
+    isWeakTwoResponse(other) && other.calls?.includes('2NT') === true)
     ?.candidates.some(({ ruleApplies }) => ruleApplies);
   return [`${guidelineOf17Explanation(facts)}, meeting 17. Your ${chosen.length} ` +
     `${suitPlural(result.normalizedCall!)} contain ${honors}, satisfying the ` +
@@ -4125,9 +4146,11 @@ export function getWeakTwoResponseLines(result: BidEvalResult, rule: BidRule): s
 export function getWeakTwoResponseFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const call = result.normalizedCall;
-  for (const id of WEAK_TWO_RESPONSE_IDS) {
-    const { entry, candidate, facts } = weakTwoResponseDiagnostic(result, id);
-    if (id.endsWith('/-new-suit-forcing')) {
+  for (const entry of result.ruleDiagnostics) {
+    if (!isWeakTwoResponse(entry.rule)) continue;
+    const id = entry.rule.id;
+    const { candidate, facts } = weakTwoResponseDiagnostic(result, id);
+    if (entry.callEvidence?.weakTwoNewSuit !== undefined) {
       const choice = entry?.callEvidence?.weakTwoNewSuit;
       const checked = choice?.considered.find((item) => item.call === call);
       if (checked === undefined) continue;
@@ -4143,27 +4166,29 @@ export function getWeakTwoResponseFailureLines(result: BidEvalResult): string[] 
       }
     }
     if (candidate === undefined || candidate.ruleApplies || facts === undefined) continue;
-    if (id.endsWith('/-pass') && call === 'Pass') {
+    if (candidate.call === 'Pass' && call === 'Pass') {
       if (facts.support > 2) return [`The weak-two Pass requires at most two ` +
         `${suitPlural(`1${facts.openingSuit}` as Call)}; you have ${facts.support} [${id}].`];
       if (facts.guideline >= 17) return [`${guidelineOf17Explanation(facts)}, reaching ` +
         `the threshold for investigating game rather than automatically Passing [${id}].`];
     }
-    if (id.endsWith('/-raise-to-three') && call === candidate.call) {
+    if (candidate.call[0] === '3' && entry.rule.callCategory?.includes('signoff') === true &&
+        call === candidate.call) {
       if (facts.support !== 3) return [`This preemptive raise needs exactly three trumps; ` +
         `you have ${facts.support} [${id}].`];
       if (facts.guideline >= 17) return [`${guidelineOf17Explanation(facts)}, ` +
         `so a game investigation may be more suitable than this weak raise [${id}].`];
     }
-    if (id.endsWith('/-raise-to-four') && call === candidate.call && facts.support < 4) {
+    if (candidate.call[0] === '4' && entry.rule.callCategory?.includes('signoff') === true &&
+        call === candidate.call && facts.support < 4) {
       return [`The four-level raise needs at least four trumps; you have ` +
         `${facts.support} [${id}].`];
     }
-    if (id.endsWith('/-2nt-inquiry') && call === '2NT' && facts.guideline < 17) {
+    if (candidate.call === '2NT' && call === '2NT' && facts.guideline < 17) {
       return [`${guidelineOf17Explanation(facts)}, below the 17 required for ` +
         `the forcing 2NT inquiry [${id}].`];
     }
-    if (id.endsWith('/-new-suit-forcing') && call === candidate.call && facts.guideline < 17) {
+    if (entry.callEvidence?.weakTwoNewSuit !== undefined && call === candidate.call && facts.guideline < 17) {
       return [`${guidelineOf17Explanation(facts)}, below the 17 required for ` +
         `this forcing new-suit response [${id}].`];
     }
@@ -4171,38 +4196,40 @@ export function getWeakTwoResponseFailureLines(result: BidEvalResult): string[] 
   return [];
 }
 
+/// Quiet responses to any weak two share the same declared opening-call set.
+function isWeakTwoResponse (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return rule.kind === 'responseBid' && context?.stage === 'responding' &&
+    context.interference === 'none' && context.openerCalls?.every((call) =>
+      call === '2D' || call === '2H' || call === '2S') === true && context.openerCalls.length > 0;
+}
+
 ///
 //// Responses to partner's three-level preempt
 ///
-const THREE_LEVEL_PREEMPT_RESPONSE_IDS = [
-  'respond-to-three-level-preempt-w/-pass',
-  'respond-to-three-level-preempt-w/-raise-to-four',
-  'respond-to-three-level-preempt-w/-new-suit-forcing',
-];
-
 /// Describe the actual trump fit or good new suit, and identify a supported alternative
 /// without claiming that the structural checks estimate how many tricks can be taken.
 export function getThreeLevelPreemptResponseLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (!THREE_LEVEL_PREEMPT_RESPONSE_IDS.includes(rule.id) || result.normalizedCall === null)
+  if (!isThreeLevelPreemptResponse(rule) || result.normalizedCall === null)
     return [];
   const { diagnostic: entry, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const id = `[${rule.id}]`;
   const fit = candidate.callEvidence?.threeLevelPreemptResponse;
-  if (rule.id.endsWith('/-pass') && fit !== undefined) {
-    const newSuit = result.ruleDiagnostics.find(({ rule: other }) =>
-      other.id === 'respond-to-three-level-preempt-w/-new-suit-forcing')
-      ?.candidates.find((item) => item.ruleApplies)?.call;
+  if (candidate.call === 'Pass' && fit !== undefined) {
+    const newSuitEntry = result.ruleDiagnostics.find((item) =>
+      item.callEvidence?.threeLevelPreemptNewSuit !== undefined);
+    const newSuit = newSuitEntry?.candidates.find((item) => item.ruleApplies);
     return [`You have ${fit.support} ${suitPlural(`1${fit.openingSuit}` as Call)} ` +
       `opposite opener's promised seven-card suit. Pass qualifies structurally with ` +
       `two or fewer trumps, but this does not establish that game is unlikely ${id}.`,
     ...(newSuit === undefined ? [] : [
-      `Natural ${newSuit} also qualifies, showing your good long suit and forcing ` +
-      `one round. Pass and ${newSuit} are both supported for your hand; ` +
+      `Natural ${newSuit.call} also qualifies, showing your good long suit and forcing ` +
+      `one round. Pass and ${newSuit.call} are both supported for your hand; ` +
       `deciding whether to pursue game requires playing-trick judgment ` +
-      '[respond-to-three-level-preempt-w/-new-suit-forcing].'])];
+      `[${newSuit.rule.id}].`])];
   }
-  if (rule.id.endsWith('/-raise-to-four') && fit !== undefined) {
+  if (candidate.call[0] === '4' && fit !== undefined) {
     return [`Your ${fit.support} ${suitPlural(`1${fit.openingSuit}` as Call)} ` +
       `combine with opener's promised seven to give at least ${fit.support + 7} ` +
       `trumps. Raising to ${result.normalizedCall} is nonforcing; in a major it ` +
@@ -4217,48 +4244,49 @@ export function getThreeLevelPreemptResponseLines(result: BidEvalResult, rule: B
   const standard = chosen.qualityStandard === 'twoTopThree'
     ? 'two of A/K/Q' : 'three of A/K/Q/J/10';
   const pass = result.ruleDiagnostics.find(({ rule: other }) =>
-    other.id === 'respond-to-three-level-preempt-w/-pass')
-    ?.candidates.some((item) => item.call === 'Pass' && item.ruleApplies) === true;
+    isThreeLevelPreemptResponse(other) && other.calls?.includes('Pass') === true)
+    ?.candidates.find((item) => item.call === 'Pass' && item.ruleApplies);
   return [`Your ${chosen.length} ${suitPlural(result.normalizedCall)} contain ${honors}, ` +
     `meeting the ${standard} honor requirement for this ${chosen.minLength}-card-minimum ` +
     `response. Natural ${result.normalizedCall} is forcing one round, showing game ` +
     `interest; actual game prospects require playing-trick judgment ${id}.`,
-  ...(pass ? [
+  ...(pass !== undefined ? [
     `Pass also qualifies under the two-or-fewer-trumps structural check, but ` +
     `${result.normalizedCall} describes your good long suit. That Pass check alone ` +
     `does not establish Pass as the better choice ` +
-    '[respond-to-three-level-preempt-w/-pass].'] : [])];
+    `[${pass.rule.id}].`] : [])];
 }
 
 /// Explain only an attempted three-level-preempt response that failed its evaluated checks.
 export function getThreeLevelPreemptResponseFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const call = result.normalizedCall;
-  const { candidate: passCandidate } = findCallDiagnostic(result,
-    'respond-to-three-level-preempt-w/-pass', call);
+  const candidates = result.ruleDiagnostics.filter(({ rule }) => isThreeLevelPreemptResponse(rule))
+    .flatMap(({ candidates }) => candidates.filter((item) => item.call === call));
+  const passCandidate = candidates.find((item) => item.call === 'Pass');
   const passFacts = passCandidate?.callEvidence?.threeLevelPreemptResponse;
   if (call === 'Pass' && passFacts !== undefined && passFacts.support > 2 &&
       passCandidate?.ruleApplies === false) {
     return [`This structural Pass treatment requires at most two ` +
       `${suitPlural(`1${passFacts.openingSuit}` as Call)}; you have ` +
-      `${passFacts.support} [respond-to-three-level-preempt-w/-pass].`];
+      `${passFacts.support} [${passCandidate.rule.id}].`];
   }
-  const { candidate: raiseCandidate } = findCallDiagnostic(result,
-    'respond-to-three-level-preempt-w/-raise-to-four', call);
+  const raiseCandidate = candidates.find((item) => item.call[0] === '4' &&
+    item.callEvidence?.threeLevelPreemptResponse !== undefined);
   const raiseFacts = raiseCandidate?.callEvidence?.threeLevelPreemptResponse;
   if (raiseFacts !== undefined && raiseFacts.support < 3 &&
       raiseCandidate?.ruleApplies === false) {
     return [`Raising partner's three-level preempt to ${call} needs at least ` +
       `three ${suitPlural(`1${raiseFacts.openingSuit}` as Call)} opposite the ` +
       `promised seven-card suit; you have ${raiseFacts.support} ` +
-      '[respond-to-three-level-preempt-w/-raise-to-four].'];
+      `[${raiseCandidate.rule.id}].`];
   }
-  const entry = result.ruleDiagnostics.find(({ rule }) =>
-    rule.id === 'respond-to-three-level-preempt-w/-new-suit-forcing');
+  const entry = result.ruleDiagnostics.find((item) =>
+    item.callEvidence?.threeLevelPreemptNewSuit !== undefined);
   const selection = entry?.callEvidence?.threeLevelPreemptNewSuit;
   const chosen = selection?.considered.find((item) => item.call === call);
-  if (chosen === undefined) return [];
-  const id = '[respond-to-three-level-preempt-w/-new-suit-forcing]';
+  if (chosen === undefined || entry === undefined) return [];
+  const id = `[${entry.rule.id}]`;
   if (!chosen.economical) return [`${call} is not the cheapest legal bid in that ` +
     `new suit after opener's three-level preempt ${id}.`];
   if (!chosen.belowGame) return [`${call} reaches game in that suit. This treatment ` +
@@ -4275,25 +4303,21 @@ export function getThreeLevelPreemptResponseFailureLines(result: BidEvalResult):
   return [];
 }
 
+function isThreeLevelPreemptResponse (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return rule.kind === 'responseBid' && context?.stage === 'responding' &&
+    context.interference === 'none' && context.openerLevel === 3 && context.openerStrain === 'suit';
+}
+
 ///
 /// Responder's natural choices when an opponent makes a preemptive jump overcall.
 ///
-const CONSTRUCTIVE_MAJOR_GAME_ID = 'respond-over-jump-major-game-constructive';
-
-const JUMP_RESPONSE_IDS = [
-  CONSTRUCTIVE_MAJOR_GAME_ID,
-  'respond-over-jump-raise-cheapest-to-three',
-  'respond-over-jump-new-suit-two-level',
-  'respond-over-jump-new-suit-three-level',
-  'respond-over-jump-natural-notrump',
-];
-
 export function getJumpResponseLines(result: BidEvalResult, rule: BidRule): string[] {
-  if (!JUMP_RESPONSE_IDS.includes(rule.id) || result.normalizedCall === null) return [];
+  if (!isNaturalJumpOvercallResponse(rule) || result.normalizedCall === null) return [];
   const { candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const id = `[${rule.id}]`;
-  if (rule.id === CONSTRUCTIVE_MAJOR_GAME_ID) {
+  if (candidate.call[0] === '4') {
     const points = minorRequirement(candidate, 'totalPoints');
     const support = minorRequirement(candidate, 'partnerSupport');
     if (points?.kind !== 'totalPoints' || !points.passed || points.min === undefined ||
@@ -4304,19 +4328,18 @@ export function getJumpResponseLines(result: BidEvalResult, rule: BidRule): stri
       `${support.min}-card support requirement. ${result.normalizedCall} bids game ` +
       `constructively, rather than as a weak preemptive game raise ${id}.`];
   }
-  if (rule.id.endsWith('natural-notrump')) {
-    const facts = candidate.callEvidence?.jumpResponseNotrump;
-    if (facts === undefined) return [];
+  const facts = candidate.callEvidence?.jumpResponseNotrump;
+  if (facts !== undefined) {
     const description = result.normalizedCall === '2NT'
       ? 'a natural, invitational 2NT' : 'natural 3NT at game';
     return [`With ${facts.hcp} HCP, balanced distribution, and a stopper in ` +
       `${suitPlural(`1${facts.opponentSuit}` as Call)}, this is ${description}. ` +
       `It is not an artificial support raise ${id}.`];
   }
-  if (rule.id.endsWith('raise-cheapest-to-three')) {
+  const support = minorRequirement(candidate, 'partnerSupport');
+  if (support !== undefined) {
     const points = minorRequirement(candidate, 'totalPoints');
-    const support = minorRequirement(candidate, 'partnerSupport');
-    if (points === undefined || support === undefined) return [];
+    if (points === undefined) return [];
     return [`With ${points.actual} total points with shortage and ` +
       `${support.actual} ${suitPlural(`1${support.suit}` as Call)}, this is the cheapest ` +
       `available raise after the opponent's preempt. It is nonforcing, not a ` +
@@ -4325,7 +4348,7 @@ export function getJumpResponseLines(result: BidEvalResult, rule: BidRule): stri
   const hcp = minorRequirement(candidate, 'hcp');
   const length = minorRequirement(candidate, 'suitLength');
   if (hcp === undefined || length === undefined) return [];
-  const three = rule.id.endsWith('new-suit-three-level');
+  const three = rule.callCategory?.includes('gameForcing') === true;
   return [`With ${hcp.actual} HCP and ${length.actual} ${suitPlural(result.normalizedCall)}, ` +
     `${result.normalizedCall} is a natural new suit at the cheapest available level. ` +
     (three ? 'At the three level it forces to game. ' : 'At the two level it forces one round. ') +
@@ -4334,10 +4357,12 @@ export function getJumpResponseLines(result: BidEvalResult, rule: BidRule): stri
 
 export function getJumpResponseFailureLines(result: BidEvalResult): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
-  for (const id of JUMP_RESPONSE_IDS) {
-    const { candidate } = findCallDiagnostic(result, id);
+  for (const diagnostic of result.ruleDiagnostics) {
+    if (!isNaturalJumpOvercallResponse(diagnostic.rule)) continue;
+    const id = diagnostic.rule.id;
+    const candidate = diagnostic.candidates.find((item) => item.call === result.normalizedCall);
     if (candidate === undefined || candidate.ruleApplies) continue;
-    if (id === CONSTRUCTIVE_MAJOR_GAME_ID) {
+    if (candidate.call[0] === '4') {
       const points = minorRequirement(candidate, 'totalPoints');
       const support = minorRequirement(candidate, 'partnerSupport');
       const failed: string[] = [];
@@ -4352,9 +4377,8 @@ export function getJumpResponseFailureLines(result: BidEvalResult): string[] {
       if (failed.length > 0) return failed;
       continue;
     }
-    if (id.endsWith('natural-notrump')) {
-      const facts = candidate.callEvidence?.jumpResponseNotrump;
-      if (facts === undefined) continue;
+    const facts = candidate.callEvidence?.jumpResponseNotrump;
+    if (facts !== undefined) {
       if (facts.hcp < facts.minHcp || facts.hcp > facts.maxHcp) {
         return [`Natural ${result.normalizedCall} requires ${facts.minHcp}–${facts.maxHcp} HCP; ` +
           `you have ${facts.hcp} [${id}].`];
@@ -4378,7 +4402,7 @@ export function getJumpResponseFailureLines(result: BidEvalResult): string[] {
         `${suitPlural(result.normalizedCall)}; you have ${length.actual} [${id}].`];
     }
     if (points !== undefined && !points.passed) {
-      return [`The nonforcing three-level raise requires 8–10 total points with shortage; ` +
+      return [`The nonforcing three-level raise requires ${strengthRange(points, 'shortage')}; ` +
         `you have ${points.actual} [${id}].`];
     }
     if (support !== undefined && !support.passed) {
@@ -4389,9 +4413,12 @@ export function getJumpResponseFailureLines(result: BidEvalResult): string[] {
   return [];
 }
 
-
-
-
+/// Natural responses to a jump overcall exclude the artificial cuebid, Double, and Pass.
+function isNaturalJumpOvercallResponse (rule: BidRule): boolean {
+  return rule.kind === 'responseBid' && rule.auctionContext?.stage === 'responding' &&
+    rule.auctionContext.interference === 'jumpSuitOvercall' &&
+    rule.callCategory?.includes('natural') === true;
+}
 
 function weakTwoResponseDiagnostic(result: BidEvalResult, id: string) {
   const { diagnostic: entry, candidate } = findCallDiagnostic(result, id);
