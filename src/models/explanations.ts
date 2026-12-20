@@ -9265,23 +9265,22 @@ export function getOpenerGameResponseRebidFailureLines(result: BidEvalResult): s
 //// Competitive opener rebids after responder's negative Double
 ///
 
-const OPENER_NEGATIVE_DOUBLE_IDS = [
-  'opener-rebid-implied-suit-after-negative-double-minimum',
-  'opener-rebid-jump-implied-suit-after-negative-double-medium',
-  'opener-rebid-game-implied-major-after-negative-double-medium',
-  'opener-rebid-game-major-after-negative-double-maximum',
-  'opener-rebid-jump-implied-minor-after-negative-double-maximum',
-  'opener-rebid-implied-suit-after-negative-double-competition-minimum',
-  'opener-rebid-implied-suit-after-negative-double-competition-medium',
-  'opener-rebid-repeat-opening-suit-after-negative-double',
-  'opener-rebid-natural-nt-after-negative-double',
-  'opener-rebid-pass-after-negative-double-competition-minimum',
-];
+/// Negative Double responses to a natural suit overcall, not doubles of NT interference.
+function isOpenerNegativeDoubleContext (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return context?.stage === 'openerRebid' && context.openerLevel === 1 &&
+    context.openerStrain === 'suit' && context.interference === 'suitOvercall' &&
+    context.sandwichInterference === 'none' && context.responderCall?.kind === 'double';
+}
+
+function isOpenerNegativeDoubleRule (rule: BidRule): boolean {
+  return rule.kind === 'openerRebid' && isOpenerNegativeDoubleContext(rule);
+}
 
 /// The candidate was already qualified by the auction context, refiner, and hand tests.
 export function getOpenerNegativeDoubleRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!OPENER_NEGATIVE_DOUBLE_IDS.includes(rule.id)) return [];
+  if (!isOpenerNegativeDoubleRule(rule)) return [];
   const match = result.ruleDiagnostics.find((entry) => entry.rule.id === rule.id)
     ?.candidates.find((entry) => entry.ruleApplies && entry.call === result.normalizedCall);
   if (match === undefined) return [];
@@ -9292,61 +9291,53 @@ export function getOpenerNegativeDoubleRebidLines(
   const isSuit = /^[1-7][CDHS]$/.test(call);
   const suit = isSuit ? call.slice(-1) as 'C' | 'D' | 'H' | 'S' : null;
   const length = suit === null ? 0 : facts.lengths[suit];
+  const categories = rule.callCategory ?? [];
+  const points = typeof rule.appliesWhen === 'function' ? undefined : rule.appliesWhen?.totalPoints;
+  const quiet = rule.auctionContext?.advancerCall?.kind === 'pass';
   let reason: string;
-  switch (rule.id) {
-    case 'opener-rebid-implied-suit-after-negative-double-minimum':
-      reason = `Your ${supportLine} With ${length} ${suitPlural(call)}, ` +
-        'show the four-card-or-longer suit implied by the negative Double ' +
-        'as cheaply as possible. Responder asked about unbid suits, not penalties.';
-      break;
-    case 'opener-rebid-jump-implied-suit-after-negative-double-medium':
-      reason = `Your ${supportLine} With ${length} ${suitPlural(call)}, ` +
-        'the 17–18-point jump below game invites responder to consider game. ' +
-        'This differs from the minimum economical fit bid.';
-      break;
-    case 'opener-rebid-game-implied-major-after-negative-double-medium':
-      reason = `Your ${supportLine} With ${length} trumps in the implied major, ` +
-        `${call} reaches game after the higher overcall consumed the lower jump. ` +
-        'It is a game bid, not an invitation asking partner to bid game.';
-      break;
-    case 'opener-rebid-game-major-after-negative-double-maximum':
-      reason = `Your ${supportLine} The ${length}-card implied-major fit ` +
-        'and 19+ support points justify bidding major-suit game. This can remain ' +
-        'the selected game action when advancer competes further.';
-      break;
-    case 'opener-rebid-jump-implied-minor-after-negative-double-maximum':
-      reason = `Your ${supportLine} With ${length} cards in the implied minor, ` +
-        'the jump shows strong support while staying below the four level. ' +
-        'It does not assume eleven tricks are available for five of a minor.';
-      break;
-    case 'opener-rebid-implied-suit-after-negative-double-competition-minimum':
-    case 'opener-rebid-implied-suit-after-negative-double-competition-medium':
-      reason = `Your ${supportLine} With ${length} ${suitPlural(call)}, ` +
-        'this is the cheapest still-descriptive bid after advancer acted. ' +
-        'Competition consumed bidding space; a three-level rebid need not have ' +
-        'the invitational meaning of an uncontested jump.';
-      break;
-    case 'opener-rebid-repeat-opening-suit-after-negative-double':
-      reason = `Your ${facts.totalPointsWLength} length-adjusted points include ` +
-        `${facts.hcp} HCP; your ${length}-card opening suit can be repeated ` +
-        'when no four-card implied-suit fit qualifies. The app uses the ' +
-        'cheapest available repeat below game.';
-      break;
-    case 'opener-rebid-natural-nt-after-negative-double':
-      reason = `Your balanced ${facts.hcp}-HCP hand qualifies for natural ${call}. ` +
-        'The normal 1NT (12–14 HCP) or 2NT (18–19 HCP) level must still be ' +
-        'available, and the app requires basic stoppers in all suits the ' +
-        'opponents have bid naturally. No implied four-card fit or six-card ' +
-        'opening-suit repeat takes precedence.';
-      break;
-    case 'opener-rebid-pass-after-negative-double-competition-minimum':
-      reason = `Your ${supportLine} Advancer has intervened, and no selected ` +
-        'implied-suit fit, six-card repeat, or natural notrump rebid remains. ' +
-        'Pass is a practical minimum action; responder has another turn. ' +
-        'This does not turn the negative Double into a penalty Double.';
-      break;
-    default:
-      return [];
+  if (isSuit && quiet && points?.valuation === 'shortage' && !categories.includes('invitational') && !categories.includes('signoff') && !categories.includes('forcing')) {
+    reason = `Your ${supportLine} With ${length} ${suitPlural(call)}, ` +
+      'show the four-card-or-longer suit implied by the negative Double ' +
+      'as cheaply as possible. Responder asked about unbid suits, not penalties.';
+  } else if (categories.includes('invitational')) {
+    reason = `Your ${supportLine} With ${length} ${suitPlural(call)}, ` +
+      'the 17–18-point jump below game invites responder to consider game. ' +
+      'This differs from the minimum economical fit bid.';
+  } else if (categories.includes('signoff') && points?.max !== undefined) {
+    reason = `Your ${supportLine} With ${length} trumps in the implied major, ` +
+      `${call} reaches game after the higher overcall consumed the lower jump. ` +
+      'It is a game bid, not an invitation asking partner to bid game.';
+  } else if (categories.includes('signoff')) {
+    reason = `Your ${supportLine} The ${length}-card implied-major fit ` +
+      'and 19+ support points justify bidding major-suit game. This can remain ' +
+      'the selected game action when advancer competes further.';
+  } else if (categories.includes('forcing')) {
+    reason = `Your ${supportLine} With ${length} cards in the implied minor, ` +
+      'the jump shows strong support while staying below the four level. ' +
+      'It does not assume eleven tricks are available for five of a minor.';
+  } else if (isSuit && !quiet && points?.valuation === 'shortage') {
+    reason = `Your ${supportLine} With ${length} ${suitPlural(call)}, ` +
+      'this is the cheapest still-descriptive bid after advancer acted. ' +
+      'Competition consumed bidding space; a three-level rebid need not have ' +
+      'the invitational meaning of an uncontested jump.';
+  } else if (isSuit) {
+    reason = `Your ${facts.totalPointsWLength} length-adjusted points include ` +
+      `${facts.hcp} HCP; your ${length}-card opening suit can be repeated ` +
+      'when no four-card implied-suit fit qualifies. The app uses the ' +
+      'cheapest available repeat below game.';
+  } else if (call.endsWith('NT')) {
+    reason = `Your balanced ${facts.hcp}-HCP hand qualifies for natural ${call}. ` +
+      'The normal 1NT (12–14 HCP) or 2NT (18–19 HCP) level must still be ' +
+      'available, and the app requires basic stoppers in all suits the ' +
+      'opponents have bid naturally. No implied four-card fit or six-card ' +
+      'opening-suit repeat takes precedence.';
+  } else if (call === 'Pass') {
+    reason = `Your ${supportLine} Advancer has intervened, and no selected ` +
+      'implied-suit fit, six-card repeat, or natural notrump rebid remains. ' +
+      'Pass is a practical minimum action; responder has another turn. ' +
+      'This does not turn the negative Double into a penalty Double.';
+  } else {
+    return [];
   }
   return [`${reason} [${rule.id}]`];
 }
@@ -9357,12 +9348,15 @@ export function getOpenerNegativeDoubleRebidFailureLines(
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const call = result.normalizedCall;
   const negativeDoubleRules = result.ruleDiagnostics.filter((entry) =>
-    OPENER_NEGATIVE_DOUBLE_IDS.includes(entry.rule.id));
+    isOpenerNegativeDoubleRule(entry.rule));
   if (call === 'Pass' && result.ruleDiagnostics.some((entry) =>
-      entry.rule.id === 'opener-rebid-scope-boundary-after-negative-double-advancer-pass' ||
-      entry.rule.id === 'opener-rebid-implied-suit-after-negative-double-minimum')) {
+      isOpenerNegativeDoubleContext(entry.rule) && entry.rule.auctionContext?.advancerCall?.kind === 'pass' &&
+      (entry.rule.kind === 'scopeBoundary' || (entry.rule.kind === 'openerRebid' &&
+       entry.rule.callCategory?.includes('invitational') !== true &&
+       entry.rule.callCategory?.includes('signoff') !== true &&
+       entry.rule.callCategory?.includes('forcing') !== true)))) {
     const selected = getApplicableCandidateCalls(result).filter((item) =>
-      item.call !== 'Pass' && OPENER_NEGATIVE_DOUBLE_IDS.includes(item.rule.id));
+      item.call !== 'Pass' && isOpenerNegativeDoubleRule(item.rule));
     const first = selected[0];
     if (first !== undefined) {
       const calls = [...new Set(selected.map((item) => item.call))];
@@ -9402,15 +9396,17 @@ export function getOpenerNegativeDoubleRebidFailureLines(
 //// Opener after a competitive game-forcing three-level new suit
 ///
 
-const OPENER_THREE_LEVEL_GAME_FORCE_IDS = [
-  'opener-rebid-game-major-after-overcall-three-level-forcing-response',
-  'opener-rebid-own-major-game-after-overcall-three-level-forcing-competition',
-  'opener-rebid-3nt-after-overcall-three-level-forcing-response',
-];
+/// The dedicated competitive three-level game force, including its judgment boundary.
+function isOpenerThreeLevelGameForceContext (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return context?.stage === 'openerRebid' && context.openerLevel === 1 &&
+    context.sandwichInterference === 'none' && context.interference === 'suitOvercall' &&
+    context.responderCall?.kind === 'newSuit' && context.responderCall.level === 3 &&
+    context.responderCall.opponentSuit === false;
+}
 
 export function getOpenerThreeLevelGameForceRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!OPENER_THREE_LEVEL_GAME_FORCE_IDS.includes(rule.id)) return [];
   const candidate = result.ruleDiagnostics.find((entry) => entry.rule.id === rule.id)
     ?.candidates.find((item) => item.ruleApplies && item.call === result.normalizedCall);
   const info = candidate?.callEvidence?.openerThreeLevelGameForceRebid;
@@ -9425,26 +9421,22 @@ export function getOpenerThreeLevelGameForceRebidLines(
   const promise = `Partner's natural three-level ${responseSuit} response promises ` +
     `at least five ${responseSuit} and 13+ HCP; it is game forcing.${opponentAction}`;
   let decision: string;
-  switch (rule.id) {
-    case 'opener-rebid-game-major-after-overcall-three-level-forcing-response':
-      decision = `Your ${info.responseSupport} ${responseSuit} give at least the ` +
-        `required three-card support for partner's five-card-or-longer major. ` +
-        `${candidate.call} places the partnership in its known major-suit game.`;
-      break;
-    case 'opener-rebid-own-major-game-after-overcall-three-level-forcing-competition':
-      decision = `Your ${info.openingLength} ${openingSuit} and ${facts.hcp} HCP + ` +
-        `${facts.lengthPoints} length points = ${facts.totalPointsWLength} meet the ` +
-        'six-card and 15-point tests for game in your opening major after further ' +
-        `opponent competition. The rule does not separately test ${openingSuit} honor quality.`;
-      break;
-    case 'opener-rebid-3nt-after-overcall-three-level-forcing-response':
-      decision = `Your ${facts.balanced ? 'balanced' : 'semi-balanced'} shape and ` +
-        `a stopper in the opponent's ${opponentSuitDescription} support 3NT. ` +
-        `With ${info.responseSupport} ${responseSuit}, there is no selected major-fit ` +
-        'route ahead of 3NT; a minor fit need not displace a stopped notrump game.';
-      break;
-    default:
-      return [];
+  if (candidate.call === `4${info.responderSuit}`) {
+    decision = `Your ${info.responseSupport} ${responseSuit} give at least the ` +
+      `required three-card support for partner's five-card-or-longer major. ` +
+      `${candidate.call} places the partnership in its known major-suit game.`;
+  } else if (candidate.call === `4${info.openingSuit}`) {
+    decision = `Your ${info.openingLength} ${openingSuit} and ${facts.hcp} HCP + ` +
+      `${facts.lengthPoints} length points = ${facts.totalPointsWLength} meet the ` +
+      'six-card and 15-point tests for game in your opening major after further ' +
+      `opponent competition. The rule does not separately test ${openingSuit} honor quality.`;
+  } else if (candidate.call === '3NT') {
+    decision = `Your ${facts.balanced ? 'balanced' : 'semi-balanced'} shape and ` +
+      `a stopper in the opponent's ${opponentSuitDescription} support 3NT. ` +
+      `With ${info.responseSupport} ${responseSuit}, there is no selected major-fit ` +
+      'route ahead of 3NT; a minor fit need not displace a stopped notrump game.';
+  } else {
+    return [];
   }
   return [`${promise} ${decision} [${rule.id}]`];
 }
@@ -9455,10 +9447,11 @@ export function getOpenerThreeLevelGameForceRebidFailureLines(result: BidEvalRes
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const call = result.normalizedCall;
   const isFamily = result.ruleDiagnostics.some((entry) =>
-    entry.rule.id === 'opener-rebid-scope-boundary-after-overcall-three-level-forcing-response');
+    entry.rule.kind === 'scopeBoundary' && isOpenerThreeLevelGameForceContext(entry.rule));
   if (!isFamily) return [];
   const diagnostic = result.ruleDiagnostics.find((entry) =>
-    entry.rule.id === 'opener-rebid-3nt-after-overcall-three-level-forcing-response');
+    entry.rule.kind === 'openerRebid' && isOpenerThreeLevelGameForceContext(entry.rule) &&
+    entry.rule.calls?.length === 1 && entry.rule.calls[0] === '3NT');
   const info = diagnostic?.candidates[0]?.callEvidence?.openerThreeLevelGameForceRebid;
   if (call === 'Pass') {
     return [info?.advancerCall === 'Pass'
@@ -9484,19 +9477,20 @@ export function getOpenerThreeLevelGameForceRebidFailureLines(result: BidEvalRes
     }
   }
   for (const entry of result.ruleDiagnostics) {
-    if (!OPENER_THREE_LEVEL_GAME_FORCE_IDS.includes(entry.rule.id)) continue;
-    const candidate = entry.candidates.find((item) =>
+    const candidate: RuleEvalResult['candidates'][number] | undefined = entry.candidates.find((item) =>
       item.call === call && !item.ruleApplies &&
       item.callEvidence?.openerThreeLevelGameForceRebid !== undefined);
     if (candidate === undefined) continue;
-    const facts = candidate.callEvidence?.openerThreeLevelGameForceRebid;
+    const facts: CallEvidence['openerThreeLevelGameForceRebid'] = candidate.callEvidence?.openerThreeLevelGameForceRebid;
     if (facts === undefined) continue;
-    if (entry.rule.id === 'opener-rebid-own-major-game-after-overcall-three-level-forcing-competition') {
+    // A rejected refiner can retain a nominal call in a different suit.  Use the
+    // declared family for failure feedback, rather than inferring the treatment from that call.
+    if (entry.rule.auctionContext?.openerStrain === 'major') {
       return [`${call} in the original major requires at least six ` +
         `${suitPlural(`1${facts.openingSuit}` as Call)} and 15 length-adjusted points. ` +
         'The app cannot confirm this game bid for the present hand.'];
     }
-    if (entry.rule.id === 'opener-rebid-game-major-after-overcall-three-level-forcing-response') {
+    if (entry.rule.calls?.includes('4H') === true && entry.rule.calls.includes('4S')) {
       return [`Raising responder's major to game requires three cards in that major; ` +
         `opener has ${facts.responseSupport}. [${entry.rule.id}]`];
     }
@@ -9508,20 +9502,9 @@ export function getOpenerThreeLevelGameForceRebidFailureLines(result: BidEvalRes
 //// Opener after weak, nonforcing competitive responses
 ///
 
-const OPENER_WEAK_COMPETITIVE_IDS = [
-  'opener-rebid-pass-after-overcall-preemptive-three-level-raise',
-  'opener-rebid-pass-after-opponent-1nt-weak-new-suit',
-  'opener-rebid-pass-after-opponent-1nt-preemptive-raise',
-  'opener-rebid-pass-after-double-natural-1nt-minimum',
-  'opener-rebid-pass-after-double-weak-two-level-new-suit',
-  'opener-rebid-pass-after-double-weak-three-level-new-suit',
-  'opener-rebid-pass-after-double-weak-jump-raise',
-];
-
 /// Explain the precise weak response and the valuation used for opener's minimum Pass.
 export function getOpenerWeakCompetitiveRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!OPENER_WEAK_COMPETITIVE_IDS.includes(rule.id)) return [];
   const candidate = result.ruleDiagnostics.find((entry) => entry.rule.id === rule.id)
     ?.candidates.find((item) => item.ruleApplies && item.call === result.normalizedCall);
   const info = candidate?.callEvidence?.openerWeakCompetitiveRebid;
@@ -9529,8 +9512,9 @@ export function getOpenerWeakCompetitiveRebidLines(
   const suit = info.responseSuit === null ? '' :
     suitPlural(`1${info.responseSuit}` as Call);
   const openingSuit = suitPlural(`1${info.openingSuit}` as Call);
-  const isRaise = rule.id.includes('preemptive-three-level-raise') ||
-    rule.id.includes('preemptive-raise');
+  const interference = rule.auctionContext?.interference;
+  const response = rule.auctionContext?.responderCall;
+  const isRaise = interference !== 'takeoutDouble' && response?.kind === 'raise';
   const pointValue = isRaise
     ? `${facts.hcp} HCP + ${facts.shortPoints} shortage ` +
       `point${facts.shortPoints === 1 ? '' : 's'} = ${facts.totalPointsWShortage} support points`
@@ -9540,49 +9524,41 @@ export function getOpenerWeakCompetitiveRebidLines(
       : `${facts.hcp} HCP`;
   let promise: string;
   let decision: string;
-  switch (rule.id) {
-    case 'opener-rebid-pass-after-overcall-preemptive-three-level-raise':
-      promise = `Partner's ${info.responseCall} is a weak, preemptive raise: four or ` +
-        `more ${openingSuit} and fewer than 10 shortage-adjusted support points. ` +
-        'It is not an invitational limit raise.';
-      decision = 'The selected 12–15 support-point minimum allows Pass; game is not automatic.';
-      break;
-    case 'opener-rebid-pass-after-opponent-1nt-preemptive-raise':
-      promise = `After the opposing natural 1NT, partner's ${info.responseCall} ` +
-        `is a weak jump raise with 0–6 HCP, at most nine support points, and substantial ${openingSuit} support.`;
-      decision = 'The selected 12–15 support-point minimum accepts this nonforcing raise.';
-      break;
-    case 'opener-rebid-pass-after-opponent-1nt-weak-new-suit':
-      promise = `After the opposing natural 1NT, partner's ${info.responseCall} ` +
-        `shows a good six-card-or-longer ${suit} suit with 5–9 HCP; it is nonforcing.`;
-      decision = `Your minimum values permit Pass to play in partner's ${suit}. ` +
-        'A natural two-level response here is not an uncontested 2/1 game force.';
-      break;
-    case 'opener-rebid-pass-after-double-natural-1nt-minimum':
-      promise = `After the opposing takeout Double, partner's natural 1NT ` +
-        'shows 6–9 HCP and balanced shape; it is nonforcing.';
-      decision = `Your ${facts.balanced ? 'balanced' : 'semi-balanced'} shape and minimum ` +
-        'values allow Pass. No opposing suit was named, so responder did not promise a stopper.';
-      break;
-    case 'opener-rebid-pass-after-double-weak-two-level-new-suit':
-      promise = `After the opposing takeout Double, partner's natural ${info.responseCall} ` +
-        `shows a good six-card-or-longer ${suit} suit and 5–9 HCP. It is nonforcing, ` +
-        'not an uncontested forcing two-level response.';
-      decision = 'Your minimum opening values allow Pass rather than inventing a rebid.';
-      break;
-    case 'opener-rebid-pass-after-double-weak-three-level-new-suit':
-      promise = `After the opposing takeout Double, partner's ${info.responseCall} ` +
-        `is a weak jump shift: a six-card-or-longer ${suit} suit with 4–7 HCP, nonforcing.`;
-      decision = 'Your minimum opening values allow Pass; this is not a strong jump shift.';
-      break;
-    case 'opener-rebid-pass-after-double-weak-jump-raise':
-      promise = `After the opposing takeout Double, partner's ${info.responseCall} ` +
-        `is a weak, preemptive raise with 0–6 HCP and at least four ${openingSuit} ` +
-        '(five clubs when opening clubs), not an invitational limit raise.';
-      decision = 'The selected 12–14-HCP minimum allows Pass, without requiring game.';
-      break;
-    default:
-      return [];
+  if (interference === 'suitOvercall' && isRaise) {
+    promise = `Partner's ${info.responseCall} is a weak, preemptive raise: four or ` +
+      `more ${openingSuit} and fewer than 10 shortage-adjusted support points. ` +
+      'It is not an invitational limit raise.';
+    decision = 'The selected 12–15 support-point minimum allows Pass; game is not automatic.';
+  } else if (interference === 'notrumpOvercall' && isRaise) {
+    promise = `After the opposing natural 1NT, partner's ${info.responseCall} ` +
+      `is a weak jump raise with 0–6 HCP, at most nine support points, and substantial ${openingSuit} support.`;
+    decision = 'The selected 12–15 support-point minimum accepts this nonforcing raise.';
+  } else if (interference === 'notrumpOvercall' && response?.kind === 'newSuit') {
+    promise = `After the opposing natural 1NT, partner's ${info.responseCall} ` +
+      `shows a good six-card-or-longer ${suit} suit with 5–9 HCP; it is nonforcing.`;
+    decision = `Your minimum values permit Pass to play in partner's ${suit}. ` +
+      'A natural two-level response here is not an uncontested 2/1 game force.';
+  } else if (interference === 'takeoutDouble' && info.responseCall === '1NT') {
+    promise = `After the opposing takeout Double, partner's natural 1NT ` +
+      'shows 6–9 HCP and balanced shape; it is nonforcing.';
+    decision = `Your ${facts.balanced ? 'balanced' : 'semi-balanced'} shape and minimum ` +
+      'values allow Pass. No opposing suit was named, so responder did not promise a stopper.';
+  } else if (interference === 'takeoutDouble' && response?.kind === 'newSuit' && response.level === 2) {
+    promise = `After the opposing takeout Double, partner's natural ${info.responseCall} ` +
+      `shows a good six-card-or-longer ${suit} suit and 5–9 HCP. It is nonforcing, ` +
+      'not an uncontested forcing two-level response.';
+    decision = 'Your minimum opening values allow Pass rather than inventing a rebid.';
+  } else if (interference === 'takeoutDouble' && response?.kind === 'newSuit' && response.level === 3) {
+    promise = `After the opposing takeout Double, partner's ${info.responseCall} ` +
+      `is a weak jump shift: a six-card-or-longer ${suit} suit with 4–7 HCP, nonforcing.`;
+    decision = 'Your minimum opening values allow Pass; this is not a strong jump shift.';
+  } else if (interference === 'takeoutDouble' && response?.kind === 'raise') {
+    promise = `After the opposing takeout Double, partner's ${info.responseCall} ` +
+      `is a weak, preemptive raise with 0–6 HCP and at least four ${openingSuit} ` +
+      '(five clubs when opening clubs), not an invitational limit raise.';
+    decision = 'The selected 12–14-HCP minimum allows Pass, without requiring game.';
+  } else {
+    return [];
   }
   return [`${promise} Your hand has ${pointValue}. ${decision} [${rule.id}]`];
 }
@@ -9593,14 +9569,14 @@ export function getOpenerWeakCompetitiveRebidFailureLines(
     result: BidEvalResult, facts: HandFacts): string[] {
   if (result.normalizedCall !== 'Pass' || result.userCallMatchingRules.length > 0) return [];
   for (const entry of result.ruleDiagnostics) {
-    if (!OPENER_WEAK_COMPETITIVE_IDS.includes(entry.rule.id)) continue;
     const rejected = entry.candidates.find((candidate) =>
       candidate.call === 'Pass' && !candidate.ruleApplies &&
       candidate.callEvidence?.openerWeakCompetitiveRebid !== undefined);
     if (rejected === undefined) continue;
     const id = entry.rule.id;
-    if (id.includes('-after-double-')) {
-      if (id.endsWith('-natural-1nt-minimum') && !facts.balancedOrSemiBalanced &&
+    const context = entry.rule.auctionContext;
+    if (context?.interference === 'takeoutDouble') {
+      if (context.responderCall?.kind === 'notrump' && !facts.balancedOrSemiBalanced &&
           (facts.hcp <= 14 || facts.totalPointsWLength >= 12)) {
         return [`The selected Pass [${id}] after natural 1NT needs balanced or semi-balanced ` +
           'opener shape. A more distributional hand needs judgment; Pass is not necessarily wrong.'];
@@ -9617,12 +9593,12 @@ export function getOpenerWeakCompetitiveRebidFailureLines(
       }
       continue;
     }
-    if (id.includes('preemptive-raise') || id.includes('preemptive-three-level-raise')) {
+    if (context?.responderCall?.kind === 'raise') {
       return [`The selected minimum Pass [${id}] uses 12–15 support points. ` +
         `Your ${facts.hcp} HCP + ${facts.shortPoints} shortage points = ` +
         `${facts.totalPointsWShortage}. Further bidding—or Pass with extras—needs judgment.`];
     }
-    if (id.endsWith('-weak-new-suit')) {
+    if (context?.interference === 'notrumpOvercall' && context.responderCall?.kind === 'newSuit') {
       return [`The selected minimum Pass [${id}] accepts 12–15 HCP or a lighter opening ` +
         `with 12–15 length-adjusted points. Your hand has ${facts.hcp} HCP + ` +
         `${facts.lengthPoints} length points = ${facts.totalPointsWLength}. ` +
@@ -9636,21 +9612,20 @@ export function getOpenerWeakCompetitiveRebidFailureLines(
 //// Opener after natural notrump responses in competition
 ///
 
-const OPENER_COMPETITIVE_NT_IDS = [
-  'opener-rebid-pass-after-overcall-natural-1nt-minimum',
-  'opener-rebid-repeat-suit-after-overcall-natural-1nt',
-  'opener-rebid-2nt-after-overcall-natural-1nt',
-  'opener-rebid-3nt-after-overcall-natural-1nt',
-  'opener-rebid-pass-after-overcall-natural-2nt',
-  'opener-rebid-3nt-after-overcall-natural-2nt',
-  'opener-rebid-pass-after-overcall-natural-3nt',
-];
+/// Dedicated natural NT response continuations after a direct suit overcall.
+function isOpenerCompetitiveNaturalNtRule (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  return rule.kind === 'openerRebid' && context?.stage === 'openerRebid' &&
+    context.openerLevel === 1 && context.openerStrain === 'suit' &&
+    context.sandwichInterference === 'none' && context.interference === 'suitOvercall' &&
+    context.responderCall?.kind === 'notrump';
+}
 
 /// Explain the natural responder notrump promise, then the opener's actual hand and decision.
 /// Passing over an opposing raise is distinct from agreeing to play partner's 1NT.
 export function getOpenerCompetitiveNaturalNtRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!OPENER_COMPETITIVE_NT_IDS.includes(rule.id)) return [];
+  if (!isOpenerCompetitiveNaturalNtRule(rule)) return [];
   const candidate = result.ruleDiagnostics.find((entry) => entry.rule.id === rule.id)
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
   if (candidate?.callEvidence?.openerNtInvitation !== undefined) return getOpenerNtInvitationLines(candidate);
@@ -9673,38 +9648,32 @@ export function getOpenerCompetitiveNaturalNtRebidLines(
   const promise = `Partner's ${info.responseCall} is natural: ${responderRange} HCP, balanced ` +
     `distribution, and a stopper in the overcalled ${opponent}.${jordanNote}`;
   let decision: string;
-  switch (rule.id) {
-    case 'opener-rebid-pass-after-overcall-natural-1nt-minimum':
-      decision = info.currentContract === '1NT'
-        ? `Your ${facts.balanced ? 'balanced' : 'semi-balanced'} shape and minimum ` +
-          'strength support Pass, leaving partner in 1NT.'
-        : `Advancer has raised the opponents to ${info.currentContract}. With ` +
-          `${facts.balanced ? 'balanced' : 'semi-balanced'} shape and minimum strength, ` +
-          'Pass declines to compete further; it does not leave partner playing 1NT.';
-      break;
-    case 'opener-rebid-repeat-suit-after-overcall-natural-1nt':
-      decision = `Your ${info.openingLength} ${own} and ${facts.hcp} HCP + ` +
-        `${facts.lengthPoints} length points = ${facts.totalPointsWLength} total points ` +
-        `meet the selected six-card and 12–16-point tests. ${candidate.call} describes ` +
-        'the long opening suit rather than settling in 1NT.';
-      break;
-    case 'opener-rebid-2nt-after-overcall-natural-1nt':
-      decision = `Your ${facts.balanced ? 'balanced' : 'semi-balanced'} 18–19-HCP hand ` +
-        'qualifies for a natural 2NT invitation. Responder may Pass with minimum values ' +
-        'or continue toward game with maximum values. The invitation does not establish protection in every suit.';
-      break;
-    case 'opener-rebid-3nt-after-overcall-natural-1nt':
-      return getOpenerNaturalOneNtGameLines(candidate);
-    case 'opener-rebid-pass-after-overcall-natural-2nt':
-      decision = 'Pass declines the natural 2NT game invitation. The selected acceptance ' +
-        'starts at 14 HCP; this hand has insufficient HCP for that automatic game action.';
-      break;
-    case 'opener-rebid-pass-after-overcall-natural-3nt':
-      decision = 'Responder has already chosen game. With ordinary opening strength, ' +
-        'Pass leaves 3NT in place; extra slam exploration is not automatic.';
-      break;
-    default:
-      return [];
+  if (info.responseCall === '1NT' && candidate.call === 'Pass') {
+    decision = info.currentContract === '1NT'
+      ? `Your ${facts.balanced ? 'balanced' : 'semi-balanced'} shape and minimum ` +
+        'strength support Pass, leaving partner in 1NT.'
+      : `Advancer has raised the opponents to ${info.currentContract}. With ` +
+        `${facts.balanced ? 'balanced' : 'semi-balanced'} shape and minimum strength, ` +
+        'Pass declines to compete further; it does not leave partner playing 1NT.';
+  } else if (info.responseCall === '1NT' && candidate.call === `2${info.openingSuit}`) {
+    decision = `Your ${info.openingLength} ${own} and ${facts.hcp} HCP + ` +
+      `${facts.lengthPoints} length points = ${facts.totalPointsWLength} total points ` +
+      `meet the selected six-card and 12–16-point tests. ${candidate.call} describes ` +
+      'the long opening suit rather than settling in 1NT.';
+  } else if (info.responseCall === '1NT' && candidate.call === '2NT') {
+    decision = `Your ${facts.balanced ? 'balanced' : 'semi-balanced'} 18–19-HCP hand ` +
+      'qualifies for a natural 2NT invitation. Responder may Pass with minimum values ' +
+      'or continue toward game with maximum values. The invitation does not establish protection in every suit.';
+  } else if (info.responseCall === '1NT' && candidate.call === '3NT') {
+    return getOpenerNaturalOneNtGameLines(candidate);
+  } else if (info.responseCall === '2NT' && candidate.call === 'Pass') {
+    decision = 'Pass declines the natural 2NT game invitation. The selected acceptance ' +
+      'starts at 14 HCP; this hand has insufficient HCP for that automatic game action.';
+  } else if (info.responseCall === '3NT' && candidate.call === 'Pass') {
+    decision = 'Responder has already chosen game. With ordinary opening strength, ' +
+      'Pass leaves 3NT in place; extra slam exploration is not automatic.';
+  } else {
+    return [];
   }
   return [`${promise} ${strength} ${decision} [${rule.id}]`];
 }
@@ -9715,12 +9684,13 @@ export function getOpenerCompetitiveNaturalNtRebidFailureLines(
     result: BidEvalResult, facts: HandFacts): string[] {
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const call = result.normalizedCall;
-  if (result.ruleDiagnostics.some(({ rule }) => rule.id === 'opener-rebid-3nt-after-overcall-natural-2nt')) {
+  if (result.ruleDiagnostics.some(({ rule }) => isOpenerCompetitiveNaturalNtRule(rule) &&
+      rule.auctionContext?.responderCall?.level === 2 && rule.calls?.includes('3NT') === true)) {
     const ntInvitation = getOpenerNtInvitationFailureLines(result);
     if (ntInvitation.length > 0) return ntInvitation;
   }
   for (const entry of result.ruleDiagnostics) {
-    if (!OPENER_COMPETITIVE_NT_IDS.includes(entry.rule.id)) continue;
+    if (!isOpenerCompetitiveNaturalNtRule(entry.rule)) continue;
     const candidate = entry.candidates.find((item) =>
       item.call === call && !item.ruleApplies &&
       item.callEvidence?.openerCompetitiveNaturalNtRebid !== undefined);
@@ -9746,7 +9716,7 @@ export function getOpenerCompetitiveNaturalNtRebidFailureLines(
       }
       continue;
     }
-    if (entry.rule.id === 'opener-rebid-repeat-suit-after-overcall-natural-1nt' &&
+    if (info.responseCall === '1NT' && entry.rule.calls?.includes('2C') === true &&
         facts.lengths[info.openingSuit] < 6) {
       return [`${call} requires at least six ${suitPlural(`1${info.openingSuit}` as Call)}; ` +
         `you have ${facts.lengths[info.openingSuit]}. ` +
@@ -9876,20 +9846,10 @@ export function getOpenerOneNtInterferenceFailureLines(result: BidEvalResult): s
 //// Opener after artificial support bids in competition
 ///
 
-const OPENER_ARTIFICIAL_SUPPORT_IDS = [
-  'opener-rebid-three-of-suit-after-support-cuebid-minimum',
-  'opener-rebid-game-major-after-support-cuebid',
-  'opener-rebid-three-of-suit-after-jordan-2nt-minimum',
-  'opener-rebid-game-major-after-jordan-2nt',
-  'opener-rebid-pass-after-advancer-support-cuebid',
-  'opener-rebid-game-after-advancer-support-cuebid',
-];
-
 /// Explain a qualifying opener call after partner's artificial support bid or the opponents'
 /// artificial cuebid of our agreed suit.  Qualification remains with the evaluated rule.
 export function getOpenerArtificialSupportRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!OPENER_ARTIFICIAL_SUPPORT_IDS.includes(rule.id)) return [];
   const candidate = result.ruleDiagnostics.find((entry) => entry.rule.id === rule.id)
     ?.candidates.find((item) => item.call === result.normalizedCall && item.ruleApplies);
   const info = candidate?.callEvidence?.openerArtificialSupportRebid;
@@ -9899,8 +9859,8 @@ export function getOpenerArtificialSupportRebidLines(
   const suit = suitPlural(`1${info.openingSuit}` as Call);
   const length = info.openingLength;
   const isMinor = info.openingSuit === 'C' || info.openingSuit === 'D';
-  const jordan = rule.id.includes('-jordan-2nt');
-  const opponentCuebid = rule.id.includes('-advancer-support-cuebid');
+  const jordan = rule.auctionContext?.interference === 'takeoutDouble';
+  const opponentCuebid = rule.auctionContext?.advancerCall?.kind === 'cuebid';
   const requiredPartnerSupport = jordan
     ? info.openingSuit === 'C' ? 5 : info.openingSuit === 'D' ? 4 : 3
     : isMinor ? 4 : 3;
@@ -9918,37 +9878,30 @@ export function getOpenerArtificialSupportRebidLines(
     `point${facts.shortPoints === 1 ? '' : 's'} give ${points} support points, ` +
     `with ${length} ${suit}.`;
   let decision: string;
-  switch (rule.id) {
-    case 'opener-rebid-three-of-suit-after-support-cuebid-minimum':
-      decision = `${candidate.call} shows the selected 12–13-point minimum. ` +
-        'Responder can continue with stronger values.';
-      break;
-    case 'opener-rebid-game-major-after-support-cuebid':
-      decision = `${candidate.call} reaches major-suit game with at least 14 opener ` +
-        'support points opposite the stronger 11+ support-point cuebid.';
-      break;
-    case 'opener-rebid-three-of-suit-after-jordan-2nt-minimum':
-      decision = `${candidate.call} shows the selected 12–14-point minimum. ` +
-        'Responder can decide whether to bid game.';
-      break;
-    case 'opener-rebid-game-major-after-jordan-2nt':
-      decision = `${candidate.call} reaches major-suit game with at least 15 opener ` +
-        'support points opposite Jordan’s 10+ support-point raise.';
-      break;
-    case 'opener-rebid-pass-after-advancer-support-cuebid':
-      decision = 'A 12–16-point opener may Pass the opponents’ artificial cuebid ' +
-        'and defend rather than manufacture another bid.';
-      break;
-    case 'opener-rebid-game-after-advancer-support-cuebid':
-      decision = candidate.call === '3NT'
-        ? 'The selected 19+-point 3NT action also requires balanced or semi-balanced ' +
-          'distribution and a basic stopper in every naturally bid opponent suit; ' +
-          'the artificial cuebid itself does not introduce a natural opponent suit.'
-        : `${candidate.call} bids the agreed major game with at least 19 support points ` +
-          'after the opponents’ artificial cuebid.';
-      break;
-    default:
-      return [];
+  if (!opponentCuebid && !jordan && candidate.call[0] === '3') {
+    decision = `${candidate.call} shows the selected 12–13-point minimum. ` +
+      'Responder can continue with stronger values.';
+  } else if (!opponentCuebid && !jordan && candidate.call[0] === '4') {
+    decision = `${candidate.call} reaches major-suit game with at least 14 opener ` +
+      'support points opposite the stronger 11+ support-point cuebid.';
+  } else if (jordan && candidate.call[0] === '3') {
+    decision = `${candidate.call} shows the selected 12–14-point minimum. ` +
+      'Responder can decide whether to bid game.';
+  } else if (jordan && candidate.call[0] === '4') {
+    decision = `${candidate.call} reaches major-suit game with at least 15 opener ` +
+      'support points opposite Jordan’s 10+ support-point raise.';
+  } else if (opponentCuebid && candidate.call === 'Pass') {
+    decision = 'A 12–16-point opener may Pass the opponents’ artificial cuebid ' +
+      'and defend rather than manufacture another bid.';
+  } else if (opponentCuebid && candidate.call !== 'Pass') {
+    decision = candidate.call === '3NT'
+      ? 'The selected 19+-point 3NT action also requires balanced or semi-balanced ' +
+        'distribution and a basic stopper in every naturally bid opponent suit; ' +
+        'the artificial cuebid itself does not introduce a natural opponent suit.'
+      : `${candidate.call} bids the agreed major game with at least 19 support points ` +
+        'after the opponents’ artificial cuebid.';
+  } else {
+    return [];
   }
   return [`${context} ${strength} ${decision} [${rule.id}]`];
 }
@@ -9960,13 +9913,12 @@ export function getOpenerArtificialSupportRebidFailureLines(
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const call = result.normalizedCall;
   if (call === 'Pass' && result.ruleDiagnostics.some((entry) =>
-      OPENER_ARTIFICIAL_SUPPORT_IDS.slice(0, 4).includes(entry.rule.id) &&
-      entry.candidates.length > 0)) {
+      entry.rule.auctionContext?.advancerCall?.kind !== 'cuebid' &&
+      entry.candidates.some((candidate) => candidate.callEvidence?.openerArtificialSupportRebid !== undefined))) {
     return ['Partner’s support cuebid or Jordan 2NT is an artificial forcing raise. ' +
       'Opener must describe the hand; Pass does not satisfy that obligation.'];
   }
   for (const entry of result.ruleDiagnostics) {
-    if (!OPENER_ARTIFICIAL_SUPPORT_IDS.includes(entry.rule.id)) continue;
     const candidate = entry.candidates.find((item) =>
       item.call === call && !item.ruleApplies &&
       item.callEvidence?.openerArtificialSupportRebid !== undefined);
@@ -9983,7 +9935,7 @@ export function getOpenerArtificialSupportRebidFailureLines(
           `you have ${actual}. This does not rule out other bridge choices.`];
       }
     }
-    if (entry.rule.id === 'opener-rebid-game-after-advancer-support-cuebid' &&
+    if (entry.rule.auctionContext?.advancerCall?.kind === 'cuebid' && call !== 'Pass' &&
         facts.totalPointsWShortage < 19) {
       return [`${call} under [${entry.rule.id}] requires at least 19 support points; ` +
         `you have ${facts.totalPointsWShortage}. Further competition may need judgment.`];
@@ -9996,30 +9948,23 @@ export function getOpenerArtificialSupportRebidFailureLines(
 //// Opener after a forcing new-suit response in competition
 ///
 
-const OPENER_FORCING_COMPETITION_IDS = [
-  'opener-rebid-raise-after-overcall-two-level-new-suit-minimum',
-  'opener-rebid-repeat-after-overcall-two-level-new-suit-minimum',
-  'opener-rebid-second-suit-after-overcall-two-level-new-suit',
-  'opener-rebid-reverse-after-overcall-two-level-new-suit',
-  'opener-rebid-2nt-after-overcall-two-level-new-suit',
-  'opener-rebid-jump-raise-after-overcall-two-level-new-suit',
-  'opener-rebid-game-major-raise-after-overcall-two-level-new-suit-medium',
-  'opener-rebid-3nt-after-overcall-two-level-new-suit',
-  'opener-rebid-game-raise-after-overcall-two-level-new-suit',
-  'opener-rebid-support-after-forcing-response-advancer-competition',
-  'opener-rebid-repeat-after-forcing-response-advancer-competition',
-  'opener-rebid-second-suit-after-forcing-response-advancer-competition',
-  'opener-rebid-reverse-after-forcing-response-advancer-competition',
-  'opener-rebid-nt-after-forcing-response-advancer-competition',
-  'opener-rebid-game-raise-after-forcing-response-advancer-competition',
-  'opener-rebid-pass-after-forcing-response-advancer-competition-minimum',
-];
+/// Immediate continuation of a natural two-level response over a suit overcall.
+/// The minimum support rule provides the one-round forcing failure even with no candidates.
+function isOpenerImmediateForcingSupportRule (rule: BidRule): boolean {
+  const context = rule.auctionContext;
+  const points = typeof rule.appliesWhen === 'function' ? undefined : rule.appliesWhen?.totalPoints;
+  return rule.kind === 'openerRebid' && context?.stage === 'openerRebid' &&
+    context.openerLevel === 1 && context.openerStrain === 'suit' && context.sandwichInterference === 'none' &&
+    context.interference === 'suitOvercall' && context.responderCall?.kind === 'newSuit' &&
+    context.responderCall.level === 2 && context.responderCall.opponentSuit === false &&
+    context.advancerCall === undefined && points?.valuation === 'shortage' &&
+    rule.callCategory?.includes('invitational') !== true && rule.callCategory?.includes('signoff') !== true;
+}
 
 /// Describe opener's rebid after a forcing response and further competition using
 /// the response's actual promise and opener's evaluated fit, shape, and values.
 export function getOpenerForcingCompetitionRebidLines(
     result: BidEvalResult, rule: BidRule, facts: HandFacts): string[] {
-  if (!OPENER_FORCING_COMPETITION_IDS.includes(rule.id)) return [];
   const matched = result.ruleDiagnostics.find((item) => item.rule.id === rule.id)
     ?.candidates.find((item) => item.ruleApplies && item.call === result.normalizedCall);
   const info = matched?.callEvidence?.openerCompetitiveForcingRebid;
@@ -10078,104 +10023,90 @@ export function getOpenerForcingCompetitionRebidLines(
     ? 'Responder showed 5+ cards and 10+ HCP in a natural two-level suit, forcing one round but not necessarily to game.'
     : `Responder showed ${info.responseMinLength}+ cards and 6+ HCP in a natural ` +
       'one-level new suit, forcing one round.';
+  const categories = rule.callCategory ?? [];
+  const raise = info.rebidSuit === info.responseSuit;
+  const repeat = info.rebidSuit === info.openingSuit;
+  const secondSuit = info.rebidSuit !== null && !raise && !repeat;
   let reason: string;
-  switch (rule.id) {
-    case 'opener-rebid-raise-after-overcall-two-level-new-suit-minimum':
-      reason = `Your ${supportPoints} total points with shortage${shortageRange}, and your ` +
-        `${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
-        'This minimum raise confirms a fit without treating the forcing response as game forcing.';
-      break;
-    case 'opener-rebid-repeat-after-overcall-two-level-new-suit-minimum':
-      reason = `${lengthStrength}. ${rebidHolding}. ` +
-        `The economical repeat ${call} shows opener's long suit; responder can still bid again.`;
-      break;
-    case 'opener-rebid-second-suit-after-overcall-two-level-new-suit':
-      reason = `${lengthStrength}. ${rebidHolding}. ${call} describes an economical ` +
-        'natural second suit without promising reverse strength.';
-      break;
-    case 'opener-rebid-reverse-after-overcall-two-level-new-suit':
-      reason = `${lengthStrength}. ${rebidHolding}. ${call} is a strength-showing, ` +
-        'forcing natural reverse rather than an economical minimum rebid.';
-      break;
-    case 'opener-rebid-2nt-after-overcall-two-level-new-suit':
-      reason = `${naturalNtStrength} ${stopperEvidence} This is a natural ` +
-        'opener rebid, not an artificial response.';
-      break;
-    case 'opener-rebid-jump-raise-after-overcall-two-level-new-suit':
-      reason = `Your ${supportPoints} total points with shortage${shortageRange}, and your ` +
-        `${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
-        'Four of a minor remains below game: this is a constructive invitation, ' +
-        'and responder may Pass or continue toward five of the minor.';
-      break;
-    case 'opener-rebid-game-major-raise-after-overcall-two-level-new-suit-medium':
-      reason = `Your ${supportPoints} total points with shortage${shortageBreakdown}${shortageRange}, ` +
-        `and your ${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
-        'Four of a major is game, not a below-game invitation.';
-      break;
-    case 'opener-rebid-3nt-after-overcall-two-level-new-suit':
-      reason = `${naturalNtStrength} ${stopperEvidence} This reaches game even ` +
-        'though responder’s competitive two-level new suit was forcing for one round, ' +
-        'not necessarily to game.';
-      break;
-    case 'opener-rebid-game-raise-after-overcall-two-level-new-suit':
-      reason = `Your ${supportPoints} total points with shortage${shortageBreakdown}${shortageRange}, ` +
-        `and your ${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
-        'With maximum values, opener can bid game: four of a major needs ten tricks; ' +
-        'five of a minor needs eleven.';
-      break;
-    case 'opener-rebid-support-after-forcing-response-advancer-competition':
-      reason = `Your ${supportPoints} total points with shortage${shortageRange}, and your ` +
-        `${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
-        'Advancer has competed, so the app uses the cheapest available natural ' +
-        'raise below game rather than preserving an old jump.';
-      break;
-    case 'opener-rebid-repeat-after-forcing-response-advancer-competition':
-      reason = `${lengthStrength}. ${rebidHolding}. ${call} is the cheapest ` +
-        'still-available opening-suit repeat through the three level; competition ' +
-        'does not automatically turn a blocked partscore rebid into game.';
-      break;
-    case 'opener-rebid-second-suit-after-forcing-response-advancer-competition':
-      reason = `${lengthStrength}. ${rebidHolding}. ${call} remains an economical ` +
-        'natural second-suit rebid; further competition has not changed it into ' +
-        'a strength-showing reverse or automatic game bid.';
-      break;
-    case 'opener-rebid-reverse-after-forcing-response-advancer-competition':
-      reason = `${lengthStrength}. ${rebidHolding}.${openingHolding} ` +
-        `${call} remains a strength-showing, forcing reverse because the same bid ` +
-        'is available; the app does not promote a blocked reverse one level higher.';
-      break;
-    case 'opener-rebid-nt-after-forcing-response-advancer-competition':
-      reason = `${naturalNtStrength} ${stopperEvidence} The bid remains at its ` +
-        'normal strength-defined level after advancer competes; an unavailable ' +
-        'NT rebid is not moved one level higher just because of competition.';
-      break;
-    case 'opener-rebid-game-raise-after-forcing-response-advancer-competition':
-      reason = `Your ${supportPoints} total points with shortage${shortageBreakdown}${shortageRange}, ` +
-        `and your ${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
-        'With maximum values and responder’s forcing suit established, opener ' +
-        'can still bid the appropriate game despite further competition.';
-      break;
-    case 'opener-rebid-pass-after-forcing-response-advancer-competition-minimum': {
-      const minimumPoints = matched.callEvidence?.requirements?.find(
-        (item): item is Extract<Requirement, { kind: 'totalPoints' }> =>
-          item.kind === 'totalPoints' && item.passed);
-      const valuation = minimumPoints?.valuation ?? 'length';
-      const minimumRange = minimumPoints === undefined ? '' :
-        minimumPoints.min !== undefined && minimumPoints.max !== undefined
-          ? `${minimumPoints.min}–${minimumPoints.max}`
-          : minimumPoints.min !== undefined ? `at least ${minimumPoints.min}`
-          : `at most ${minimumPoints.max}`;
-      const minimumStrength = minimumPoints === undefined ? 'With minimum values' :
-        `Your ${minimumPoints.actual} total points with ${valuation} are within ` +
-        `the ${minimumRange} minimum-Pass range`;
-      reason = `${minimumStrength}. Advancer’s competing bid removes opener’s ` +
-        'immediate obligation to rebid when no selected natural continuation ' +
-        'qualifies. Pass does not change what responder originally promised; ' +
-        'responder has another opportunity to act.';
-      break;
-    }
-    default:
-      return [];
+  if (!info.afterAdvancerAction && raise && !categories.includes('invitational') && !categories.includes('signoff')) {
+    reason = `Your ${supportPoints} total points with shortage${shortageRange}, and your ` +
+      `${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
+      'This minimum raise confirms a fit without treating the forcing response as game forcing.';
+  } else if (!info.afterAdvancerAction && repeat) {
+    reason = `${lengthStrength}. ${rebidHolding}. ` +
+      `The economical repeat ${call} shows opener's long suit; responder can still bid again.`;
+  } else if (!info.afterAdvancerAction && secondSuit && !categories.includes('forcing')) {
+    reason = `${lengthStrength}. ${rebidHolding}. ${call} describes an economical ` +
+      'natural second suit without promising reverse strength.';
+  } else if (!info.afterAdvancerAction && secondSuit && categories.includes('forcing')) {
+    reason = `${lengthStrength}. ${rebidHolding}. ${call} is a strength-showing, ` +
+      'forcing natural reverse rather than an economical minimum rebid.';
+  } else if (!info.afterAdvancerAction && call === '2NT') {
+    reason = `${naturalNtStrength} ${stopperEvidence} This is a natural ` +
+      'opener rebid, not an artificial response.';
+  } else if (!info.afterAdvancerAction && raise && categories.includes('invitational')) {
+    reason = `Your ${supportPoints} total points with shortage${shortageRange}, and your ` +
+      `${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
+      'Four of a minor remains below game: this is a constructive invitation, ' +
+      'and responder may Pass or continue toward five of the minor.';
+  } else if (!info.afterAdvancerAction && raise && categories.includes('signoff') && shortageRequirement?.max === 18) {
+    reason = `Your ${supportPoints} total points with shortage${shortageBreakdown}${shortageRange}, ` +
+      `and your ${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
+      'Four of a major is game, not a below-game invitation.';
+  } else if (!info.afterAdvancerAction && call === '3NT') {
+    reason = `${naturalNtStrength} ${stopperEvidence} This reaches game even ` +
+      'though responder’s competitive two-level new suit was forcing for one round, ' +
+      'not necessarily to game.';
+  } else if (!info.afterAdvancerAction && raise && categories.includes('signoff')) {
+    reason = `Your ${supportPoints} total points with shortage${shortageBreakdown}${shortageRange}, ` +
+      `and your ${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
+      'With maximum values, opener can bid game: four of a major needs ten tricks; ' +
+      'five of a minor needs eleven.';
+  } else if (info.afterAdvancerAction && raise && !categories.includes('signoff')) {
+    reason = `Your ${supportPoints} total points with shortage${shortageRange}, and your ` +
+      `${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
+      'Advancer has competed, so the app uses the cheapest available natural ' +
+      'raise below game rather than preserving an old jump.';
+  } else if (info.afterAdvancerAction && repeat) {
+    reason = `${lengthStrength}. ${rebidHolding}. ${call} is the cheapest ` +
+      'still-available opening-suit repeat through the three level; competition ' +
+      'does not automatically turn a blocked partscore rebid into game.';
+  } else if (info.afterAdvancerAction && secondSuit && !categories.includes('forcing')) {
+    reason = `${lengthStrength}. ${rebidHolding}. ${call} remains an economical ` +
+      'natural second-suit rebid; further competition has not changed it into ' +
+      'a strength-showing reverse or automatic game bid.';
+  } else if (info.afterAdvancerAction && secondSuit && categories.includes('forcing')) {
+    reason = `${lengthStrength}. ${rebidHolding}.${openingHolding} ` +
+      `${call} remains a strength-showing, forcing reverse because the same bid ` +
+      'is available; the app does not promote a blocked reverse one level higher.';
+  } else if (info.afterAdvancerAction && call.endsWith('NT')) {
+    reason = `${naturalNtStrength} ${stopperEvidence} The bid remains at its ` +
+      'normal strength-defined level after advancer competes; an unavailable ' +
+      'NT rebid is not moved one level higher just because of competition.';
+  } else if (info.afterAdvancerAction && raise && categories.includes('signoff')) {
+    reason = `Your ${supportPoints} total points with shortage${shortageBreakdown}${shortageRange}, ` +
+      `and your ${supportFit} meet the ${info.requiredSupport}-card support requirement for ${call}. ` +
+      'With maximum values and responder’s forcing suit established, opener ' +
+      'can still bid the appropriate game despite further competition.';
+  } else if (info.afterAdvancerAction && call === 'Pass') {
+    const minimumPoints = matched.callEvidence?.requirements?.find(
+      (item): item is Extract<Requirement, { kind: 'totalPoints' }> =>
+        item.kind === 'totalPoints' && item.passed);
+    const valuation = minimumPoints?.valuation ?? 'length';
+    const minimumRange = minimumPoints === undefined ? '' :
+      minimumPoints.min !== undefined && minimumPoints.max !== undefined
+        ? `${minimumPoints.min}–${minimumPoints.max}`
+        : minimumPoints.min !== undefined ? `at least ${minimumPoints.min}`
+        : `at most ${minimumPoints.max}`;
+    const minimumStrength = minimumPoints === undefined ? 'With minimum values' :
+      `Your ${minimumPoints.actual} total points with ${valuation} are within ` +
+      `the ${minimumRange} minimum-Pass range`;
+    reason = `${minimumStrength}. Advancer’s competing bid removes opener’s ` +
+      'immediate obligation to rebid when no selected natural continuation ' +
+      'qualifies. Pass does not change what responder originally promised; ' +
+      'responder has another opportunity to act.';
+  } else {
+    return [];
   }
   return [`${responseMeaning} ${reason} [${rule.id}]`];
 }
@@ -10186,15 +10117,15 @@ export function getOpenerForcingCompetitionRebidFailureLines(result: BidEvalResu
   if (result.normalizedCall === null || result.userCallMatchingRules.length > 0) return [];
   const call = result.normalizedCall;
   if (call === 'Pass' && result.ruleDiagnostics.some((entry) =>
-      entry.rule.id === 'opener-rebid-raise-after-overcall-two-level-new-suit-minimum')) {
+      isOpenerImmediateForcingSupportRule(entry.rule))) {
     return ['Responder’s natural two-level new suit after the overcall is forcing ' +
       'for one round. With advancer Passing, opener must rebid; the selected ' +
       'agreement does not necessarily force game.'];
   }
   for (const entry of result.ruleDiagnostics) {
-    if (!OPENER_FORCING_COMPETITION_IDS.includes(entry.rule.id)) continue;
     const rejected = entry.candidates.find((candidate) =>
-      candidate.call === call && !candidate.ruleApplies);
+      candidate.call === call && !candidate.ruleApplies &&
+      candidate.callEvidence?.openerCompetitiveForcingRebid !== undefined);
     const requirements = rejected?.callEvidence?.requirements ?? [];
     const failedHcp = requirements.find((item): item is Extract<Requirement, { kind: 'hcp' }> =>
       item.kind === 'hcp' && !item.passed);
