@@ -534,8 +534,8 @@ function appendMatchedCallExplanation(lines: string[], result: BidEvalResult, ru
     const naturalRebid = candidate?.callEvidence?.naturalResponderRebid;
     const guidanceRule = naturalRebid?.sandwichCall !== undefined &&
       naturalRebid.kind === 'majorOneNt' && naturalRebid.decision === 'passSecond'
-      ? { ...rule, guidance: ['The opponent’s intervention released the original one-round force. ' +
-        'This reviewed natural second suit promises four cards, even with forcing 1NT enabled.'] } : rule;
+      ? { ...rule, guidance: ['After the opponent’s intervention, opener is not obligated to rebid solely because of a ' +
+        'forcing 1NT response.  This reviewed natural second suit promises four cards.'] } : rule;
     appendRuleExplanation(lines, guidanceRule, handFacts, auctionLength, !hasRuleId,
       candidate?.callEvidence);
   }
@@ -8028,7 +8028,7 @@ export function getNaturalResponderRebidLines(
             return [`After your 1NT response, ${e.hcp} HCP and ${e.openingLength} cards in opener's major support preferring that suit to the new minor.${e.forcingOneNt ? ' Under the forcing-1NT agreement, opener may have manufactured a shorter minor rather than showing a four-card suit.' : ''} ${id}`];
           case 'passSecond':
             return [e.sandwichCall !== undefined
-              ? `Competition interrupted the original 1NT obligation. Opener’s natural second suit promises four or more; your ${e.rebidLength} cards and ${e.hcp} HCP support accepting the known fit ${id}.`
+              ? `After the opponent’s intervention, opener’s natural second suit promises four or more cards; your ${e.rebidLength} cards and ${e.hcp} HCP support accepting the known fit ${id}.`
               : `With ${e.hcp} HCP and ${e.rebidLength} cards in opener's second suit, you have the fit required by the selected 1NT-response agreement to Pass ${id}.`];
           case 'inviteMajor': case 'delayedLimitRaise':
             return [`Your ${e.supportPoints} support points show invitational strength with opener's major. This is not a game force; opener may decline ${id}.`];
@@ -9483,8 +9483,9 @@ export function getOpenerThreeLevelGameForceRebidFailureLines(result: BidEvalRes
     if (candidate === undefined) continue;
     const facts: CallEvidence['openerThreeLevelGameForceRebid'] = candidate.callEvidence?.openerThreeLevelGameForceRebid;
     if (facts === undefined) continue;
-    // A rejected refiner can retain a nominal call in a different suit.  Use the
-    // declared family for failure feedback, rather than inferring the treatment from that call.
+    // The opening-major game rule declares both major-suit game calls, but only the call in
+    // opener's original major can qualify.  Identify the treatment from the rule's auction
+    // context, not from a failed candidate's suit.
     if (entry.rule.auctionContext?.openerStrain === 'major') {
       return [`${call} in the original major requires at least six ` +
         `${suitPlural(`1${facts.openingSuit}` as Call)} and 15 length-adjusted points. ` +
