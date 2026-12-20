@@ -3366,8 +3366,9 @@ export const OpenerRebidRules: BidRule[] = [
     callCategory: ['natural'],
     appliesWhen: { totalPoints: { min: 12, max: 16 }, suitLengths: [{ suit: 'D', min: 5 }] },
     meaning: 'Show a five-card or longer diamond suit without enough strength for a stronger rebid.',
-    guidance: ['This rebid normally shows six diamonds.  Five diamonds are allowed when opener ' +
-               'has no better minimum rebid, especially when a four-card major would require a reverse.'],
+    guidance: ['Prefer a six-card diamond suit for this rebid.  Five diamonds are also acceptable, ' +
+               'particularly when another minimum rebid is less descriptive or showing a four-card ' +
+               'major would require a reverse.'],
   },
   //
   {
