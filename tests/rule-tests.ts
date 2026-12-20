@@ -165,6 +165,8 @@ function runAllRuleTests (): void {
     runSandwichSuitAdvanceTests,
     runSandwichTakeoutAdvanceTests,
     runSandwichResponderRebidTests,
+    runSandwichResponderSecondSuitGuidanceTests,
+    runStandardDiamondRebidGuidanceTests,
     runSandwichOvercallerRebidTests,
     runSandwichNaturalOneNtAdvanceTests,
     runSandwichNaturalOneNtRebidTests,
@@ -1905,6 +1907,63 @@ function runSandwichResponderRebidTests (): number {
   }
   console.log(`${failures} ***FAILURES***. Sandwich responder rebids: ${publicCases.length} public meanings, ` +
     `${cases.length} threshold hands, ${practice.length} complete practice setups, and force checks.`);
+  return failures;
+}
+
+/// An intervening call does not imply that the original 1NT response was forcing.
+function runSandwichResponderSecondSuitGuidanceTests (): number {
+  const { board } = makeRuleTestBoard({
+    description: 'Natural second suit after sandwich intervention',
+    practiceAuction: ['1S', 'Pass', '1NT', 'Double', '2C', 'Pass', 'Pass'],
+    north: { S: 'AKJ84', H: 'Q65', D: 'A3', C: 'J63' },
+    south: { S: 'Q2', H: 'J87', D: 'Q985', C: 'K842' },
+  });
+  const auction: Call[] = ['1S', 'Pass', '1NT', 'Double', '2C', 'Pass'];
+  const cases: { auction: Call[]; board: Board; setting: BiddingSystem['majorOneNtResponse'] }[] = [
+    { auction, board, setting: 'forcing' },
+    { auction, board, setting: 'nonForcing' },
+    { auction: ['Pass', 'Pass', ...auction], board: { ...board, dealer: 'S' }, setting: 'forcing' },
+  ];
+  let failures = 0;
+  for (const test of cases) {
+    const system = { ...defaultBiddingSystem, majorOneNtResponse: test.setting };
+    const result = evaluateUserCall('Pass', test.board, test.auction, system);
+    const rule = result.userCallMatchingRules.find(({ id }) =>
+      id === 'responder-rebid-pass-second-suit-after-major-1nt');
+    const facts = getHandFacts(test.board.deal.S);
+    const lines = rule === undefined ? [] :
+      getMatchedCallExplanationLines(result, rule, facts, test.auction.length);
+    if (rule === undefined || !lines.some((line) => line.includes('four or more cards')) ||
+        !lines.some((line) => line.includes('not obligated')) ||
+        lines.some((line) => line.includes('original 1NT obligation') ||
+          line.includes('released the original'))) {
+      failures++;
+      console.error(`FAIL natural second-suit guidance: ${test.auction.join(' ')}, ${test.setting}.`);
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Natural second-suit guidance after intervention: ${cases.length} cases.`);
+  return failures;
+}
+
+/// Five diamonds are a permitted minimum rebid, even when a club raise also qualifies.
+function runStandardDiamondRebidGuidanceTests (): number {
+  const auction: Call[] = ['1D', 'Pass', '2C', 'Pass'];
+  const { board } = makeRuleTestBoard({
+    description: 'Standard minimum diamond rebid with an alternative club raise',
+    practiceAuction: [...auction, '2D'],
+    north: { S: 'A', H: 'KJ42', D: 'KJ972', C: 'T82' },
+    south: { S: 'K72', H: 'Q83', D: 'A5', C: 'Q9653' },
+  });
+  const system = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
+  const result = evaluateUserCall('2D', board, auction, system);
+  const rule = result.userCallMatchingRules.find(({ id }) =>
+    id === 'opener-rebid-repeat-diamonds-after-minor-standard-two-level-new-suit');
+  const lines = rule === undefined ? [] :
+    getMatchedCallExplanationLines(result, rule, getHandFacts(board.deal.N), auction.length);
+  const failures = rule !== undefined && getApplicableCandidateCalls(result).some(({ call }) =>
+    call === '3C') && lines.some((line) => line.includes('Five diamonds are also acceptable')) ? 0 : 1;
+  if (failures !== 0) console.error('FAIL Standard diamond rebid guidance with alternative raise.');
+  console.log(`${failures} ***FAILURES***. Standard five-card diamond rebid guidance.`);
   return failures;
 }
 
