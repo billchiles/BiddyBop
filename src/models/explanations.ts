@@ -9483,15 +9483,17 @@ export function getOpenerThreeLevelGameForceRebidFailureLines(result: BidEvalRes
     if (candidate === undefined) continue;
     const facts: CallEvidence['openerThreeLevelGameForceRebid'] = candidate.callEvidence?.openerThreeLevelGameForceRebid;
     if (facts === undefined) continue;
-    // The opening-major game rule declares both major-suit game calls, but only the call in
-    // opener's original major can qualify.  Identify the treatment from the rule's auction
-    // context, not from a failed candidate's suit.
+    // The opening-major game rule declares both major-suit game calls.  Only explain
+    // its hand requirements for a call in opener's original major.
     if (entry.rule.auctionContext?.openerStrain === 'major') {
+      if (call !== `4${facts.openingSuit}`) continue;
       return [`${call} in the original major requires at least six ` +
         `${suitPlural(`1${facts.openingSuit}` as Call)} and 15 length-adjusted points. ` +
         'The app cannot confirm this game bid for the present hand.'];
     }
-    if (entry.rule.calls?.includes('4H') === true && entry.rule.calls.includes('4S')) {
+    if (entry.rule.calls?.includes('4H') === true && entry.rule.calls.includes('4S') &&
+        (facts.responderSuit === 'H' || facts.responderSuit === 'S') &&
+        call === `4${facts.responderSuit}`) {
       return [`Raising responder's major to game requires three cards in that major; ` +
         `opener has ${facts.responseSupport}. [${entry.rule.id}]`];
     }
@@ -9828,8 +9830,10 @@ export function getOpenerOneNtInterferenceFailureLines(result: BidEvalResult): s
       const missing = e.missingStoppers.map((suit) => suitPlural(`1${suit}` as Call)).join(' and ');
       return [`This 3NT treatment needs stoppers in ${promised}; your hand lacks a stopper in ${missing} ${id}.`];
     }
-    if (e.treatment === 'majorRaise' && e.support < 3) {
-      return [`Raising responder's ${e.responseSuit === null ? 'major' : suitPlural(`1${e.responseSuit}` as Call)} requires at least three-card support; you have ${e.support} ${id}.`];
+    if (e.treatment === 'majorRaise' && (e.responseSuit === 'H' || e.responseSuit === 'S') &&
+        (call === `4${e.responseSuit}` || (e.responseLevel === 2 && call === `3${e.responseSuit}`)) &&
+        e.support < 3) {
+      return [`Raising responder's ${suitPlural(`1${e.responseSuit}` as Call)} requires at least three-card support; you have ${e.support} ${id}.`];
     }
   }
   if (call === 'Pass') {
@@ -9936,7 +9940,9 @@ export function getOpenerArtificialSupportRebidFailureLines(
           `you have ${actual}. This does not rule out other bridge choices.`];
       }
     }
-    if (entry.rule.auctionContext?.advancerCall?.kind === 'cuebid' && call !== 'Pass' &&
+    const openingSuit = candidate.callEvidence?.openerArtificialSupportRebid?.openingSuit;
+    if (entry.rule.auctionContext?.advancerCall?.kind === 'cuebid' && openingSuit !== undefined &&
+        call === (openingSuit === 'H' || openingSuit === 'S' ? `4${openingSuit}` : '3NT') &&
         facts.totalPointsWShortage < 19) {
       return [`${call} under [${entry.rule.id}] requires at least 19 support points; ` +
         `you have ${facts.totalPointsWShortage}. Further competition may need judgment.`];

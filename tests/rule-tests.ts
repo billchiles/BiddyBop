@@ -167,6 +167,7 @@ function runAllRuleTests (): void {
     runSandwichResponderRebidTests,
     runSandwichResponderSecondSuitGuidanceTests,
     runStandardDiamondRebidGuidanceTests,
+    runAuctionAppropriateFailureExplanationTests,
     runSandwichOvercallerRebidTests,
     runSandwichNaturalOneNtAdvanceTests,
     runSandwichNaturalOneNtRebidTests,
@@ -1964,6 +1965,90 @@ function runStandardDiamondRebidGuidanceTests (): number {
     call === '3C') && lines.some((line) => line.includes('Five diamonds are also acceptable')) ? 0 : 1;
   if (failures !== 0) console.error('FAIL Standard diamond rebid guidance with alternative raise.');
   console.log(`${failures} ***FAILURES***. Standard five-card diamond rebid guidance.`);
+  return failures;
+}
+
+/// Explain hand requirements only for calls that represent the treatment in this auction.
+function runAuctionAppropriateFailureExplanationTests (): number {
+  const cases: { deal: RuleTestDeal; intended: Call | null; unrelated: Call; requirement: string }[] = [
+    { deal: {
+      description: 'Opening-major game',
+      practiceAuction: ['1H', '2D', '3C', '3D', '4H'],
+      north: { S: 'Q83', H: 'A8754', D: 'AQ', C: '952' },
+      south: { S: 'J52', H: 'KT', D: '2', C: 'AKQT873' },
+      east: { S: 'AK64', H: '2', D: 'KJT987', C: '64' },
+      west: { S: 'T97', H: 'QJ963', D: '6543', C: 'J' },
+    }, intended: '4H', unrelated: '4S',
+      requirement: "in the original major requires at least six hearts" },
+    { deal: {
+      description: 'Preemptive major game',
+      practiceAuction: ['1H', '2S', 'Pass', '4S'],
+      north: { S: '872', H: 'AKT96', D: 'AQ3', C: '54' },
+      south: { S: 'T43', H: '8', D: 'T52', C: 'AKJ863' },
+      east: { S: 'AQJ965', H: '43', D: '84', C: 'T97' },
+      west: { S: 'K', H: 'QJ752', D: 'KJ976', C: 'Q2' },
+    }, intended: '4S', unrelated: '4H',
+      requirement: "requires at least 4 trumps in partner's preemptive suit" },
+    { deal: {
+      description: 'Agreed minor game',
+      practiceAuction: ['1D', '1S', '2D', '3D', '3NT'],
+      north: { S: 'K72', H: 'A43', D: 'AQJ74', C: '83' },
+      south: { S: '43', H: '985', D: '96532', C: 'AQ2' },
+      east: { S: 'AQJ86', H: '762', D: '8', C: 'K964' },
+      west: { S: 'T95', H: 'KQJT', D: 'KT', C: 'JT75' },
+    }, intended: '3NT', unrelated: '4H',
+      requirement: "requires at least 19 support points" },
+    { deal: {
+      description: 'Weak-two takeout game',
+      practiceAuction: ['2H', 'Double', 'Pass', '4S'],
+      north: { S: '842', H: 'KQJ987', D: '73', C: 'KT' },
+      south: { S: 'T53', H: 'AT', D: 'JT54', C: 'A975' },
+      east: { S: 'AQJ6', H: '2', D: 'AK86', C: 'J863' },
+      west: { S: 'K97', H: '6543', D: 'Q92', C: 'Q42' },
+    }, intended: '4S', unrelated: '4H',
+      requirement: "game after partner's Double requires at least five" },
+    { deal: {
+      description: 'Natural 1NT major raise',
+      practiceAuction: ['1NT', '2C', '2H', 'Pass', '3H'],
+      north: { S: 'AKQJ', H: 'T9', D: 'JT9', C: 'A854' },
+      south: { S: '632', H: 'KQ642', D: 'K76', C: '32' },
+      east: { S: '84', H: '73', D: 'A52', C: 'KQJT96' },
+    }, intended: '3H', unrelated: '3S',
+      requirement: "Raising responder's hearts requires at least three-card support" },
+    { deal: {
+      description: 'Natural 1NT minor response',
+      practiceAuction: ['1NT', '2S', '3D', 'Pass', '4H'],
+      north: { S: 'K75', H: 'AKQ7', D: 'J9', C: 'Q843' },
+      south: { S: '82', H: 'J986', D: 'AKQ63', C: '72' },
+      east: { S: 'AQJT96', H: 'T3', D: '752', C: '96' },
+    }, intended: null, unrelated: '4H',
+      requirement: "requires at least three-card support" },
+  ];
+  let failures = 0;
+  let checks = 0;
+  const system = defaultBiddingSystem;
+  for (const test of cases) {
+    const { board } = makeRuleTestBoard(test.deal);
+    const auction = test.deal.practiceAuction.slice(0, -1);
+    const seat = getNextSeat(board.dealer, auction);
+    const handFacts = getHandFacts(board.deal[seat]);
+    const status = getBiddingTurnStatus(board, auction, system);
+    for (const call of [test.unrelated, test.intended]) {
+      if (call === null) continue;
+      checks++;
+      const result = evaluateUserCall(call, board, auction, system);
+      const lines = getBidExplanationLines({
+        title: 'Review', call, status, result, handFacts, auctionLength: auction.length,
+        previewLines: [], seatLabel: seat, recordedUnjudged: false,
+      });
+      const hasRequirement = lines.some((line) => line.includes(test.requirement));
+      if (result.userCallMatchingRules.length !== 0 || hasRequirement !== (call === test.intended)) {
+        failures++;
+        console.error(`FAIL auction-appropriate feedback: ${test.deal.description}, ${call}.`);
+      }
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Auction-appropriate failure explanations: ${checks} calls.`);
   return failures;
 }
 

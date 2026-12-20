@@ -688,14 +688,12 @@ export function refineTakeoutDoubleMajorGame (calls: Call[], context: RuleEvalCo
   const info = getTakeoutDoubleForAdvancer(context);
   const opening = info?.sandwich === false ? info.opening : null;
   if (opening === null) return { calls: [], telemetryLines: [] };
-  const considered = calls.map((call) => {
+  const considered = calls.flatMap((call) => {
     const bid = parseSuitBid(call);
-    const length = bid?.strain === 'H' || bid?.strain === 'S'
-      ? context.handFacts.lengths[bid.strain] : 0;
-    const eligible = bid !== null && bid.level === 4 &&
-      (bid.strain === 'H' || bid.strain === 'S') &&
-      bid.strain !== opening.strain && length >= 5;
-    return { call, length, eligible };
+    if (bid === null || bid.level !== 4 || (bid.strain !== 'H' && bid.strain !== 'S') ||
+        bid.strain === opening.strain) return [];
+    const length = context.handFacts.lengths[bid.strain];
+    return [{ call, length, eligible: length >= 5 }];
   });
   return { calls: considered.filter((item) => item.eligible).map((item) => item.call),
     telemetryLines: [], callEvidence: { takeoutMajorGame: { considered } } };
@@ -1899,9 +1897,8 @@ export function refineJumpOvercallMajorGame (calls: Call[], context: RuleEvalCon
   const suit = info.overcall.strain;
   const support = context.handFacts.lengths[suit];
   const requiredLength = info.overcall.level === 2 ? 4 : 3;
-  const considered = calls.map((call) => ({ call, length: support, requiredLength,
-    eligible: info.overcall.level !== 4 && support >= requiredLength &&
-      call === `4${suit}` }));
+  const considered = calls.filter((call) => call === `4${suit}` && info.overcall.level !== 4)
+    .map((call) => ({ call, length: support, requiredLength, eligible: support >= requiredLength }));
   return { calls: considered.filter((item) => item.eligible).map((item) => item.call),
     telemetryLines: [], callEvidence: {
       jumpAdvance: { overcallLevel: info.overcall.level as 2 | 3 | 4,
