@@ -1806,12 +1806,13 @@ export const ResponderRebidRules: BidRule[] = [
     agreement: { setting: 'jumpShift', value: 'strong' },
     calls: ['Pass', '3NT', '4H', '4S'],
     callCategory: ['natural', 'signoff'],
+    callRefinement: responderStrongJumpShiftGamePublicMeaning,
     deriveCallPublicMeaning: responderStrongJumpShiftGamePublicMeaning,
     appliesWhen: responderAfterStrongJumpShiftGameApplies,
-    meaning: 'The original strong jump shift already forced game. With minimum strong values, ' +
-             'choose a known major fit or balanced notrump game; Pass only when game is reached.',
-    guidance: ['A strong jump shift shows slam interest. A clear game is a practical placement ' +
-               'with minimum strong values, not a ruling out of a possible slam.'],
+    meaning: 'The original strong jump shift already forced game. Choose a known major fit ' +
+             'or balanced notrump game; with minimum strong values, accept an appropriate game already bid.',
+    guidance: ['A natural game placement does not settle whether the partnership could make slam. ' +
+               'Further slam exploration requires judgment.'],
   },
   //
   {
@@ -1826,11 +1827,9 @@ export const ResponderRebidRules: BidRule[] = [
       success: getResponderAfterStrongJumpShift(context) !== null,
       telemetryLines: ['Check the original responder strong jump shift and opener continuation.'],
     }),
-    meaning: 'Responder has already forced the partnership to game and shown slam interest. ' +
-             'If game has not been reached, responder must continue; Pass below game is wrong.',
-    guidance: ['The best descriptive rebid, uncertain game strain, and slam exploration require ' +
-               'judgment beyond these selected rules. If already at game, Pass may be reasonable ' +
-               'but is not automatic with substantial additional values.'],
+    meaning: 'Responder has already forced the partnership to game and shown slam interest.',
+    guidance: ['Descriptive rebids, uncertain game strain, and slam exploration may require ' +
+               'further hand and partnership judgment.'],
   },
   //
   //// After opener reverses or makes a natural strong jump shift

@@ -716,11 +716,15 @@ need to be added as a coherent sequence, not as an isolated recommended call.
   economical raise with three-card support; otherwise opener can repeat a 6+ opening suit, show a
   four-card second suit, or rebid notrump with balanced/semi-balanced shape at the cheapest legal
   level.  Extra strength is shown later rather than by unnecessary jumps.
-  On responder's next turn, a minimum strong jump shifter (17–18 HCP) can place a clearly
-  established major fit in game, raise opener's balanced 2NT to 3NT when appropriate, or Pass
-  when opener has already bid an appropriate game.  Stronger hands, uncertain strain choices,
-  minor-fit decisions, and slam exploration receive explicit scope guidance.  The original
-  jump shift remains game forcing: Pass below game is never a modeled continuation.
+  On responder's next turn, combine opener's publicly promised minimum major lengths with
+  responder's actual cards to recognize an eight-card fit.  With 17+ HCP, choose a known major
+  game or raise opener's 2NT to 3NT with balanced distribution and no known major fit.  A known
+  major fit can also justify correcting 3NT to major game.  Recommend accepting an appropriate
+  already-bid game by Passing only with 17–18 HCP.  Switching between already-bid major games,
+  uncertain strain choices, minor-fit decisions, and slam exploration remain judgment choices.
+  An economical three-level fit bid may leave more room for slam exploration; its subsequent
+  continuation is not taught.  The original jump shift remains game forcing: Pass below game
+  is never a modeled continuation.
 
 ### Weak-two and three-level preempts
 

@@ -1351,76 +1351,76 @@ export function getResponderAfterOpenerSplinter (context: AuctionEvalContext):
 
 //// Responder after a classic strong jump-shift response
 
-/// The jump shift already established a game force and expresses slam interest.
-/// For a minimum strong jump shifter (17–18 HCP), support an obvious major-suit
-/// contract or balanced notrump game; leave stronger hands and unclear strain or
-/// slam choices to the explicit boundary.  Pass is permitted only *at* game,
-/// never below it.  A raise by opener confirms at least three-card support for
-/// responder's five-card suit; a repeat of an opening major shows six cards.
+/// The jump shift established a game force and expressed slam interest.  Recognize
+/// a known major fit regardless of responder's additional strength.  Recommending
+/// stopping at a game already chosen by opener is a separate, minimum-strength decision.
 export function responderAfterStrongJumpShiftGameApplies (call: Call, context: RuleEvalContext):
     AppliesWhenResult {
   const info = getResponderAfterStrongJumpShift(context);
+  if (info === null) return { success: false, telemetryLines: ['Not a natural strong jump-shift continuation.'] };
   const f = context.handFacts;
+  const pass = call === 'Pass';
+  const hcp = { kind: 'hcp' as const, actual: f.hcp, min: 17,
+    ...(pass ? { max: 18 } : {}), passed: f.hcp >= 17 && (!pass || f.hcp <= 18) };
+  const requirements: NonNullable<CallEvidence['requirements']> = [hcp];
+  const fits = (['H', 'S'] as const).map((suit) =>
+    guaranteedFitRequirement(context, suit, info.majorMinimums[suit], 8));
+  const knownMajorFit = fits.some((fit) => fit.partnerMinimum > 0 && fit.passed);
+  const majorGame = info.rebid === '4H' || info.rebid === '4S';
+  const target = pass ? info.rebid : call;
   let success = false;
-  if (info !== null && f.hcp >= 17 && f.hcp <= 18) {
-    const responseIsMajor = info.response === 'H' || info.response === 'S';
-    const openingIsMajor = info.opening === 'H' || info.opening === 'S';
-    const establishedResponderFit = info.kind === 'raise' && responseIsMajor &&
-      f.lengths[info.response] >= 5;
-    const establishedOpenerFit = info.kind === 'repeat' && openingIsMajor &&
-      f.lengths[info.opening] >= 2;
-    const majorGame = establishedResponderFit ? `4${info.response}` :
-      establishedOpenerFit ? `4${info.opening}` : null;
-    const openerNtGame = info.kind === 'notrump' && info.rebid === '3NT';
-    const openerBelowGameNt = info.kind === 'notrump' && info.rebid === '2NT';
-    // A known 5–3 (or longer) major fit takes precedence over the flat NT placement.
-    const noOpenerMajorFit = !openingIsMajor || f.lengths[info.opening] < 3;
-    if (majorGame !== null && call === majorGame) {
-      // If opener has already bid the major game, responder's ordinary choice is Pass.
-      success = info.rebid !== majorGame;
-    } else if (establishedResponderFit && info.rebid === `4${info.response}` && call === 'Pass') {
-      success = true;
-    } else if (info.kind === 'notrump' && f.balanced && noOpenerMajorFit) {
-      success = (openerNtGame && call === 'Pass') ||
-        (openerBelowGameNt && call === '3NT');
-    }
+  if (target === '4H' || target === '4S') {
+    const fit = fits.find((item) => item.suit === target[1])!;
+    requirements.push(fit);
+    // Do not switch from one already-bid major game to another or select an independent
+    // long-suit contract when opener has made no length promise in that suit.
+    success = hcp.passed && fit.partnerMinimum > 0 && fit.passed &&
+      (pass ? majorGame : !majorGame);
+  } else if (target === '3NT') {
+    requirements.push({ kind: 'balanced', actual: f.balanced, passed: f.balanced });
+    // A known major fit takes precedence over the selected balanced NT placement.
+    success = hcp.passed && f.balanced && !knownMajorFit &&
+      (pass ? info.rebid === '3NT' : info.rebid === '2NT');
   }
   return { success, telemetryLines: [
-    `${success ? 'PASS' : 'FAIL'}: responder strong jump shift ${info?.opening ?? '-'} / ` +
-    `${info?.response ?? '-'}, opener ${info?.rebid ?? '-'} (${info?.kind ?? '-'}); ` +
-    `responder HCP ${f.hcp}, choice ${call}.`,
-  ], callEvidence: info === null ? undefined : { naturalResponderRebid: {
-    kind: 'strongJumpShift', decision: call === 'Pass' ? 'passGame' :
+    `${success ? 'PASS' : 'FAIL'}: responder strong jump shift ${info.opening} / ` +
+    `${info.response}, opener ${info.rebid} (${info.kind}); responder HCP ${f.hcp}, choice ${call}.`,
+  ], callEvidence: { requirements, naturalResponderRebid: {
+    kind: 'strongJumpShift', decision: pass ? 'passGame' :
       call === '3NT' ? 'gameNt' : 'majorGame',
     hcp: f.hcp, lengthPoints: f.totalPointsWLength, supportPoints: f.totalPointsWShortage,
     balanced: f.balanced, openingSuit: info.opening, responseSuit: info.response,
-    rebidSuit: null, openingLength: f.lengths[info.opening],
-    responseLength: f.lengths[info.response], rebidLength: 0,
-    openerRebid: info.rebid, success,
+    rebidSuit: info.rebidSuit, openingLength: f.lengths[info.opening],
+    responseLength: f.lengths[info.response],
+    rebidLength: info.rebidSuit === null ? 0 : f.lengths[info.rebidSuit],
+    knownMajorFit, openerRebid: info.rebid, success,
   } } };
 }
 
 
-/// A strong jump shifter's selected game placements follow the actual opener rebid.
+/// Natural game placements are meaningful only in the actual auction.  A major previously
+/// shown by either partner is a natural denomination even if responder lacks a known fit.
 export function responderStrongJumpShiftGamePublicMeaning (calls: Call[], context: AuctionEvalContext):
-    { calls: Call[] } {
+    CallRefinementResult {
   const info = getResponderAfterStrongJumpShift(context);
-  if (info === null) return { calls: [] };
-  const major = info.kind === 'raise' ? info.response : info.kind === 'repeat' ? info.opening : null;
-  return { calls: calls.filter((call) =>
-    ((major === 'H' || major === 'S') && call === `4${major}` && info.rebid !== call) ||
-    (info.kind === 'notrump' && info.rebid === '2NT' && call === '3NT') ||
-    (call === 'Pass' && (info.rebid === '3NT' ||
-      (info.kind === 'raise' && (major === 'H' || major === 'S') && info.rebid === `4${major}`)))) };
+  if (info === null) return { calls: [], telemetryLines: ['Not a natural strong jump-shift continuation.'] };
+  const shown = [info.opening, info.response, info.rebidSuit];
+  const placements = calls.filter((call) =>
+    ((call === '4H' || call === '4S') && shown.some((suit) => suit === call[1]) && info.rebid !== call) ||
+    (info.rebid === '2NT' && call === '3NT') ||
+    (call === 'Pass' && (info.rebid === '3NT' || info.rebid === '4H' || info.rebid === '4S')));
+  return { calls: placements, telemetryLines: [`Reviewed game placements: ${placements.join(', ') || 'none'}.`] };
 }
 
 /// Recognize responder's *original* single-jump new-suit response, not opener's later
 /// jump shift.  The opener rebid must be one of the natural continuations modeled for
 /// this forcing response: an economical raise, repeat, second suit, or notrump rebid.
-/// All intervening opponent calls must have been Pass.  The agreement setting is
-/// checked by the rules that use this helper.
+/// In reviewed sandwich competition the last opponent must have Passed.  The agreement
+/// and public competitive rebid meaning are checked by the rules that use this helper.
+/// Preserve opener's earlier length promises when adding a later natural description.
 export function getResponderAfterStrongJumpShift (context: AuctionEvalContext):
-    { opening: Suit; response: Suit; rebid: Call; kind: 'raise' | 'repeat' | 'secondSuit' | 'notrump' } | null {
+    { opening: Suit; response: Suit; rebid: Call; rebidSuit: Suit | null;
+      kind: 'raise' | 'repeat' | 'secondSuit' | 'notrump'; majorMinimums: Record<'H' | 'S', number> } | null {
   const sandwich = getSandwichResponderRebidInfo(context);
   const seq = getUncontestedThreeCallContinuation(context) ?? (sandwich?.advance === 'Pass' ? sandwich : null);
   if (seq === null || ! /^1[CDHS]$/.test(seq.opening)) return null;
@@ -1440,7 +1440,24 @@ export function getResponderAfterStrongJumpShift (context: AuctionEvalContext):
   } else {
     return null;
   }
-  return { opening, response: responseSuit, rebid: seq.rebid, kind };
+  const rebidSuit = rebid.strain === 'NT' ? null : rebid.strain;
+  // The five-card-major opening and strong jump-shift opener-rebid rules promise
+  // 5+ originally, 6+ on a repeat, 4+ in a second suit, 3+ on a raise, and
+  // at least two in each suit on a balanced or semi-balanced NT rebid.
+  const majorMinimums = { H: 0, S: 0 };
+  if (opening === 'H' || opening === 'S') majorMinimums[opening] = 5;
+  if (rebidSuit === 'H' || rebidSuit === 'S') {
+    const minimum = kind === 'repeat' ? 6 : kind === 'secondSuit' ? 4 : 3;
+    majorMinimums[rebidSuit] = Math.max(majorMinimums[rebidSuit], minimum);
+  } else if (kind === 'notrump') {
+    // Only infer a game in a major that the partnership has actually shown.
+    for (const suit of ['H', 'S'] as const) {
+      if (suit === opening || suit === responseSuit) {
+        majorMinimums[suit] = Math.max(majorMinimums[suit], 2);
+      }
+    }
+  }
+  return { opening, response: responseSuit, rebid: seq.rebid, rebidSuit, kind, majorMinimums };
 }
 
 //// Responder after strong 2C, Jacoby 2NT and splinter continuations

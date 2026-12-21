@@ -4852,7 +4852,9 @@ export const OpenerRebidRules: BidRule[] = [
   // The following rules are opener continuations after responder makes a single-jump new-suit
   // response.  Under the weak agreement the bid is preemptive and normally ends the auction.
   // Under the classic strong agreement game is already forced, so opener describes fit and shape
-  // economically rather than jumping again merely to advertise strength.
+  // economically rather than jumping again merely to advertise strength.  The length and shape
+  // promises in these four natural continuations are used by getResponderAfterStrongJumpShift
+  // to calculate responder's known major fits.
   //
   {
     id: 'opener-rebid-pass-after-weak-jump-shift',
