@@ -8287,8 +8287,7 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
           return [`Opener has already reached game, so Pass does not violate the game force. With ` +
             `${hcp.actual} HCP, deciding whether to stop or explore slam requires further judgment ${id}.`];
         }
-        return [`Your original strong jump shift promised at least ${hcp.min} HCP; you have ${hcp.actual}. ` +
-          `The public game force still applies until game is reached ${id}.`];
+        return [`Your original strong jump shift promised at least ${hcp.min} HCP; you have ${hcp.actual} ${id}.`];
       }
       const fit = minorRequirement(candidate, 'guaranteedFit');
       if (fit !== undefined) {
@@ -8339,7 +8338,7 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
           `${e.openingLength} ${major} establish a fit of at least ` +
           `${6 + e.openingLength} cards, so the selected guidance favors ` +
           `${fitCalls.join(' or ')} rather than natural ` +
-          `${result.normalizedCall}. The 2/1 game force remains; this preference ` +
+          `${result.normalizedCall}. This preference ` +
           `does not mean notrump is always wrong ${id}.`];
       }
     }
@@ -8360,8 +8359,8 @@ export function getResponderForcingPassFailureLines(result: BidEvalResult,
     stage: BidStage | null): string[] {
   if (stage !== 'responderRebid' || result.forceViolatedByPass === null) return [];
   if (result.forceViolatedByPass.kind === 'gameForce') {
-    return ['The partnership has established a game force but has not yet placed the contract ' +
-      'at game, so responder cannot Pass here.'];
+    return ['The partnership has established a game force but has not yet bid ' +
+      'at game level, so responder cannot Pass here.'];
   }
   return ["Opener's preceding forcing rebid requires responder to bid again. " +
     'Pass cannot satisfy the one-round force.'];
@@ -8431,7 +8430,7 @@ export function getConventionalResponderRebidLines(result: BidEvalResult, rule: 
         return [`Your Jacoby 2NT established a game force and ${e.majorLength}-card support for opener's ${e.major === 'H' ? 'hearts' : 'spades'}. ${e.openerRebid === '3NT' ?
           "Opener's 3NT describes medium strength by agreement; it is not a notrump contract to Pass." :
           e.openerRebid === `4${e.major}` ? 'Opener has already placed the contract in major game.' :
-            "Opener's descriptive rebid keeps the game force active."} ${e.decision.endsWith('returnToGame') ?
+            "Opener's descriptive rebid requires a reply."} ${e.decision.endsWith('returnToGame') ?
           'Return to the agreed major with ordinary game-going values.' : 'You may Pass the agreed major game.'} ${id}`];
       }
       return [`Your splinter showed ${e.majorLength}-card support for opener's ${e.major === 'H' ? 'hearts' : 'spades'} and established a game force. ${e.decision.endsWith('passGame') ?
@@ -8460,12 +8459,12 @@ export function getConventionalResponderRebidFailureLines(result: BidEvalResult)
     }
     if (e?.kind === 'majorSupport') {
       if (e.decision.startsWith('jacoby2NT') && e.openerRebid === '3NT') {
-        return [`Opener's 3NT after Jacoby 2NT is artificial medium-strength information, not a contract to Pass. The ${e.major === 'H' ? 'heart' : 'spade'} game force still applies [${candidate!.rule.id}].`];
+        return [`Opener's 3NT after Jacoby 2NT is artificial medium-strength information, not a signoff. The agreed major remains trump, and responder still owes a reply [${candidate!.rule.id}].`];
       }
-      return [`The ${e.decision.startsWith('jacoby2NT') ? 'Jacoby 2NT' : 'splinter'} game force is not satisfied below four of the agreed major. Opener has not signed off [${candidate!.rule.id}].`];
+      return [`Opener's descriptive rebid is not a signoff in the agreed major. The ${e.decision.startsWith('jacoby2NT') ? 'Jacoby 2NT' : 'splinter'} treatment requires a reply [${candidate!.rule.id}].`];
     }
     if (e?.kind === 'openerSplinter') {
-      return [`Opener's splinter is a forcing description of shortness in ${suitPlural(`1${e.shortSuit}` as Call)}, not a natural contract to Pass. The major game must still be reached [${candidate!.rule.id}].`];
+      return [`Opener's splinter is a forcing description of shortness in ${suitPlural(`1${e.shortSuit}` as Call)}, not a natural signoff. Return to the agreed major rather than Pass [${candidate!.rule.id}].`];
     }
     // An invitational or game-going convention continuation is supported by the
     // candidate's evaluated hand, not by assuming that Pass is always wrong.
@@ -8985,7 +8984,7 @@ export function getOpenerConventionalRebidLines(
   } else if (jacoby && call === '3NT') {
     reason = `With ${facts.hcp} HCP and no singleton or void, 3NT ` +
       'conventionally shows the medium 14–15 HCP opener. This is NOT a proposal ' +
-      'to play notrump; the major remains agreed trump and game is forced.';
+      'to play notrump; the major remains agreed trump and responder must reply.';
   } else if (jacoby && call === `3${info.openingSuit}`) {
     reason = `With ${facts.hcp} HCP and no shortness, three of the agreed ` +
       'major shows strong 16–21 HCP and slam interest. Responder cannot Pass ' +

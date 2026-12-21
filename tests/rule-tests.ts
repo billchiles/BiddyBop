@@ -250,6 +250,7 @@ function runAllRuleTests (): void {
     runLaterStageTerminationGuidanceTests,
     runCrossStageExplanationIntegrationTests,
     runCrossStageForceTests,
+    runGameForceSatisfactionTests,
     runPublicForceIsolationTests,
     runEndingAndScopeStatusTests,
     runStrongMinorArtificialSupportTests,
@@ -2341,7 +2342,7 @@ function runSandwichNaturalOneNtAdvanceTests (): number {
     }
     for (const call of ['2C', '2D', '2H', '4D', '4H', '2NT'] as Call[]) {
       const force = getOutstandingForce('N', [...quiet, call, 'Pass'], system);
-      const expected = call === '2NT' ? null : call.startsWith('4') ? 'gameForce' : 'oneRoundForce';
+      const expected = call === '2NT' ? null : call === '4D' ? 'gameForce' : 'oneRoundForce';
       check((force?.kind ?? null) === expected, `${call}: historical force`);
     }
     const practice = RULE_TEST_DEAL_BUCKETS.flatMap((bucket) => bucket.deals).filter((deal) =>
@@ -2456,9 +2457,10 @@ function runSandwichNaturalOneNtRebidTests (): number {
           if (test.advance === '2C') check(meaning.status === 'known' && meaning.categories.includes('conventional'), `${name}: artificial Stayman reply`);
           if ((test.advance === '4D' || test.advance === '4H') && agreements.texasTransfers) {
             check(meaning.status === 'known' && meaning.categories.includes('gamePlacement'), `${name}: Texas game placement`);
-            check(getOutstandingForce('N', auction, agreements)?.kind === 'gameForce' &&
+            const expectedForce = test.advance === '4D' ? 'gameForce' : 'oneRoundForce';
+            check(getOutstandingForce('N', auction, agreements)?.kind === expectedForce &&
               getOutstandingForce('N', [...auction, call], agreements) === null,
-              `${name}: Texas force ends only at completion`);
+              `${name}: Texas requires a response until completion`);
           }
           if ((test.advance === '3H' || test.advance === '3S') && !agreements.jacobyTransfers) {
             check(getOutstandingForce('N', auction, agreements)?.kind === 'gameForce' &&
@@ -10770,12 +10772,15 @@ function runResponderTwoOverOneContextTests (): number {
       console.error(`FAIL 2/1 Pass appeared after ${lastRebid}, before an established natural game.`);
     }
     const dealer = ntGameBoard.dealer;
-    if (getOutstandingForce(dealer, auction.slice(0, -1), twoOverOne)?.kind !== 'gameForce' ||
-        getOutstandingForce(dealer, auction, twoOverOne)?.kind !== 'gameForce' ||
-        getOutstandingForce(dealer, auction, twoOverOne, true)?.kind !== 'gameForce' ||
-        getUnfulfilledForceAtAuctionEnd(dealer, [...auction, 'Pass', 'Pass'], twoOverOne)?.kind !== 'gameForce') {
+    // The unsupported game-level bids satisfy the game force without creating a Pass rule.
+    const expectedForce = lastRebid === '2NT' || lastRebid === '3H' ? 'gameForce' : null;
+    if ((getOutstandingForce(dealer, auction.slice(0, -1), twoOverOne)?.kind ?? null) !== expectedForce ||
+        (getOutstandingForce(dealer, auction, twoOverOne)?.kind ?? null) !== expectedForce ||
+        (getOutstandingForce(dealer, auction, twoOverOne, true)?.kind ?? null) !== expectedForce ||
+        (getUnfulfilledForceAtAuctionEnd(dealer, [...auction, 'Pass', 'Pass'], twoOverOne)?.kind ?? null) !==
+          expectedForce) {
       failures += 1;
-      console.error(`FAIL historical 2/1 force lost after ${lastRebid}, before an established natural game.`);
+      console.error(`FAIL historical 2/1 force after ${lastRebid}: expected ${expectedForce ?? 'none'}.`);
     }
   }
   const standardGameCandidates = getApplicableCandidateCalls(evaluateUserCall('Pass',
@@ -11279,7 +11284,8 @@ function runNaturalResponderRebidTeachingTests (): number {
           evidence?.kind !== 'twoOverOne' || evidence.openingSuit !== 'S' ||
           evidence.openingLength !== 2 || evidence.openerRebid !== '2S' ||
           evidence.success || reason.length === 0 ||
-          !reason.every((line) => lines.includes(line))) {
+          !reason.every((line) => lines.includes(line)) ||
+          (attempted === '3NT' && lines.some((line) => line.includes('game force remains')))) {
         failures++;
         console.error(`FAIL rejected ${attempted} after the known 2/1 major fit.`);
       }
@@ -13828,15 +13834,16 @@ function runCrossStageForceTests (): number {
   let failures = 0;
   let checks = 0;
   const allDeals = RULE_TEST_DEAL_BUCKETS.flatMap((bucket) => bucket.deals);
-  const cases: { name: string; auction: Call[]; before: number; after: number }[] = [
+  const cases: { name: string; auction: Call[]; before: number; after: number;
+    kind: 'gameForce' | 'oneRoundForce' }[] = [
     { name: '1NT Texas spade transfer',
-      auction: ['1NT', 'Pass', '4H', 'Pass', '4S'], before: 3, after: 5 },
+      auction: ['1NT', 'Pass', '4H', 'Pass', '4S'], before: 3, after: 5, kind: 'oneRoundForce' },
     { name: 'Jacoby 2NT artificial 3NT',
-      auction: ['1S', 'Pass', '2NT', 'Pass', '3NT', 'Pass', '4S'], before: 6, after: 7 },
+      auction: ['1S', 'Pass', '2NT', 'Pass', '3NT', 'Pass', '4S'], before: 6, after: 7, kind: 'oneRoundForce' },
     { name: 'splinter side-suit control',
-      auction: ['1S', 'Pass', '4D', 'Pass', '4H', 'Pass', '4S'], before: 6, after: 7 },
+      auction: ['1S', 'Pass', '4D', 'Pass', '4H', 'Pass', '4S'], before: 6, after: 7, kind: 'oneRoundForce' },
     { name: 'natural 1NT overcall Texas completion',
-      auction: ['1D', '1NT', 'Pass', '4D', 'Pass', '4H'], before: 5, after: 6 },
+      auction: ['1D', '1NT', 'Pass', '4D', 'Pass', '4H'], before: 5, after: 6, kind: 'gameForce' },
   ];
   for (const test of cases) {
     checks++;
@@ -13853,10 +13860,31 @@ function runCrossStageForceTests (): number {
       test.auction.slice(0, test.before), system);
     const after = getOutstandingForce(board.dealer,
       test.auction.slice(0, test.after), system);
-    if (before?.kind !== 'gameForce' || after !== null) {
+    const unanswered = test.auction.slice(0, test.before);
+    const lastCall = unanswered.findLastIndex((call) => call !== 'Pass');
+    const ended: Call[] = [...unanswered.slice(0, lastCall + 1), 'Pass', 'Pass', 'Pass'];
+    const warning = getUnfulfilledForceAtAuctionEnd(board.dealer, ended, system);
+    if (before?.kind !== test.kind || after !== null || warning?.kind !== test.kind ||
+        warning.interveningCompetition) {
       failures++;
       console.error(`FAIL ${test.name}: before ${before?.kind ?? '-'}, ` +
-        `after ${after?.kind ?? '-'}.`);
+        `after ${after?.kind ?? '-'}, ending ${warning?.kind ?? '-'}; expected ${test.kind} before reply.`);
+    }
+    if (test.kind === 'oneRoundForce' && test.before === 6) {
+      // The actual delivered responder-Pass explanation must preserve the conventional
+      // response obligation without claiming that game level has not been reached.
+      checks++;
+      const result = evaluateUserCall('Pass', board, unanswered, system);
+      const lines = getBidExplanationLines({ title: 'Responder rebid', call: 'Pass',
+        status: getBiddingTurnStatus(board, unanswered, system), result,
+        handFacts: getHandFacts(board.deal[getNextSeat(board.dealer, unanswered)]),
+        auctionLength: unanswered.length, previewLines: [], seatLabel: 'South', recordedUnjudged: false });
+      if (result.forceViolatedByPass?.kind !== 'oneRoundForce' ||
+          !lines.some((line) => line.includes('one-round force')) ||
+          lines.some((line) => /game force (still applies|is not satisfied|remains)|has not yet bid at game/.test(line))) {
+        failures++;
+        console.error(`FAIL ${test.name}: misleading delivered Pass feedback.`);
+      }
     }
   }
   checks++;
@@ -13895,6 +13923,126 @@ function runCrossStageForceTests (): number {
     `${checks} checks.\n`);
   return failures;
 }
+/// Reaching game is independent of whether the call is a supported bidding treatment.
+/// Known conventional calls can still require a response after the game level is reached.
+function runGameForceSatisfactionTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const check = (ok: boolean, description: string) => {
+    checks++;
+    if (! ok) {
+      failures++;
+      console.error(`FAIL game-force satisfaction: ${description}.`);
+    }
+  };
+  const system = { ...defaultBiddingSystem, jumpShift: 'strong' as const };
+  const prefix: Call[] = ['1S', 'Pass', '3C', 'Pass', '3H', 'Pass'];
+  const { board } = makeRuleTestBoard({
+    description: 'Reported strong jump shift with an unsupported game continuation',
+    north: { S: 'AQ976', H: 'KQJ7', D: 'J3', C: '82' },
+    east: { S: 'K', H: '865', D: 'Q98762', C: '543' },
+    south: { S: 'J84', H: 'AT', D: 'AT', C: 'AKQJT7' },
+    west: { S: 'T532', H: '9432', D: 'K54', C: '96' },
+    practiceAuction: [...prefix, '4S'],
+  });
+  check(getOutstandingForce(board.dealer, prefix, system)?.kind === 'gameForce',
+    'reported auction establishes a game force');
+  // Include the game threshold for each denomination, both unsupported and known
+  // game bids, and several higher game/slam bids.  No new bidding rules are implied.
+  const cases: { call: Call; kind: 'gameForce' | null; known: boolean }[] = [
+    { call: '3S', kind: 'gameForce', known: false },
+    { call: '3NT', kind: null, known: false },
+    { call: '4C', kind: 'gameForce', known: false },
+    { call: '4D', kind: 'gameForce', known: false },
+    { call: '4H', kind: null, known: true },
+    { call: '4S', kind: null, known: true },
+    { call: '4NT', kind: null, known: false },
+    { call: '5C', kind: null, known: false },
+    { call: '5D', kind: null, known: false },
+    { call: '5H', kind: null, known: false },
+    { call: '5NT', kind: null, known: false },
+    { call: '6C', kind: null, known: false },
+    { call: '7NT', kind: null, known: false },
+  ];
+  for (const test of cases) {
+    const auction: Call[] = [...prefix, test.call];
+    const meaning = getCallPublicMeaning(test.call,
+      makeAuctionPublicContext(board.dealer, prefix, system), system);
+    const result = evaluateUserCall(test.call, board, prefix, system);
+    check(isLegalCall(test.call, prefix) && meaning.status === (test.known ? 'known' : 'unknown') &&
+      (result.userCallMatchingRules.length > 0) === (test.call === '4S'),
+      `${test.call}: unchanged legality, public meaning and rule qualification`);
+    for (const dealer of ['N', 'E'] as const) {
+      for (const calls of [auction, [...auction, 'Pass'] as Call[]]) {
+        check((getOutstandingForce(dealer, calls, system)?.kind ?? null) === test.kind &&
+          (getOutstandingForce(dealer, calls, system, true)?.kind ?? null) === test.kind,
+          `${dealer} dealer, ${calls.join(' ')}: immediate and historical force`);
+      }
+      check((getUnfulfilledForceAtAuctionEnd(dealer, [...auction, 'Pass', 'Pass', 'Pass'],
+        system)?.kind ?? null) === test.kind, `${dealer} dealer, ${test.call}: auction-end force`);
+    }
+  }
+  // Opposing game cannot satisfy our commitment; one's own subsequent game can,
+  // despite the interference.  Do not recommend a mandatory competitive action.
+  const competed: Call[] = ['1S', 'Pass', '3C', '3NT'];
+  for (const dealer of ['N', 'E'] as const) {
+    const historical = getOutstandingForce(dealer, competed, system, true);
+    check(getOutstandingForce(dealer, competed, system) === null &&
+      historical?.kind === 'gameForce' && historical.forcingSeat === getSeatAtOffset(dealer, 2),
+      `${dealer} dealer: opposing game suspends immediate guidance but does not satisfy our force`);
+    check(getUnfulfilledForceAtAuctionEnd(dealer, [...competed, 'Pass', 'Pass', 'Pass'],
+      system) === null, `${dealer} dealer: no warning on defending opposing game`);
+    const ownGame: Call[] = [...competed, '4S'];
+    check(getOutstandingForce(dealer, ownGame, system, true) === null &&
+      getUnfulfilledForceAtAuctionEnd(dealer, [...ownGame, 'Pass', 'Pass', 'Pass'], system) === null,
+      `${dealer} dealer: our later game satisfies the prior force after competition`);
+  }
+  // Once the established commitment was satisfied, a higher-ranking call in a minor
+  // is not a reason to report the old game force again, whether made by us or opponents.
+  for (const auction of [
+    [...prefix, '3NT', '4D'],
+    [...prefix, '3NT', 'Pass', '4C'],
+  ] as Call[][]) {
+    check(getOutstandingForce('N', auction, system, true) === null &&
+      getUnfulfilledForceAtAuctionEnd('N', [...auction, 'Pass', 'Pass', 'Pass'], system) === null,
+      `${auction.join(' ')}: do not resurrect earlier game force`);
+  }
+  // An artificial game-level bid can make a known request even when it was the
+  // first game-forcing call of the auction.  With the convention disabled a natural
+  // game bid does not create that one-round force.
+  const conventions: { auction: Call[]; settings?: Partial<BiddingSystem>;
+    reply: Call; category: CallCategory }[] = [
+    { auction: ['1NT', 'Pass', '4H'], reply: '4S', category: 'gameForcing',
+      settings: { texasTransfers: true } },
+    { auction: ['1S', 'Pass', '4H'], reply: '4S', category: 'gameForcing',
+      settings: { splinters: true } },
+    { auction: ['1S', 'Pass', '4NT'], reply: '5C', category: 'forcing' },
+  ];
+  for (const test of conventions) {
+    const agreements = { ...system, ...test.settings };
+    const meaning = getCallPublicMeaning(test.auction.at(-1)!,
+      makeAuctionPublicContext('N', test.auction.slice(0, -1), agreements), agreements);
+    const force = getOutstandingForce('N', [...test.auction, 'Pass'], agreements);
+    check(meaning.status === 'known' && meaning.categories.includes('conventional') &&
+      meaning.categories.includes(test.category) && force?.kind === 'oneRoundForce' &&
+      force.forcingSeat === 'S' &&
+      getOutstandingForceGuidance(force, 'N').some((line) => line.includes('one round')) &&
+      getUnfulfilledForceAtAuctionEnd('N', [...test.auction, 'Pass', 'Pass', 'Pass'],
+        agreements)?.kind === 'oneRoundForce',
+      `${test.auction.join(' ')}: game level reached, known response obligation remains`);
+    check(getOutstandingForce('N', [...test.auction, 'Pass', test.reply], agreements) === null,
+      `${test.auction.join(' ')}: reply satisfies one-round force without modeling its meaning`);
+  }
+  const natural: Call[] = ['1NT', 'Pass', '4H'];
+  const texasOff = { ...system, texasTransfers: false };
+  check(getOutstandingForce('N', natural, texasOff) === null &&
+    getUnfulfilledForceAtAuctionEnd('N', [...natural, 'Pass', 'Pass', 'Pass'], texasOff) === null,
+    'natural 4H with Texas off does not require a response');
+  console.log(`${failures} ***FAILURES***. Game-force satisfaction independent of public bid meaning: ` +
+    `${checks} checks.\n`);
+  return failures;
+}
+
 /// Keep the acting hand fixed while changing the earlier bidder's hand. A public force and
 /// current feedback must be identical, but retrospective assessment of that earlier bid need not be.
 function runPublicForceIsolationTests (): number {
@@ -14034,7 +14182,7 @@ function runPublicForceIsolationTests (): number {
     { auction: ['1C', 'Pass', '2H', 'Pass'], settings: { jumpShift: 'strong' }, kind: 'gameForce' },
     { auction: ['1H', '1S', 'Double', 'Pass', '3C', 'Pass'], kind: null },
     { auction: ['1NT', 'Pass', '4D', 'Pass'], settings: { texasTransfers: false }, kind: null },
-    { auction: ['2H', '2NT', 'Pass', '4H', 'Pass'], kind: 'gameForce' },
+    { auction: ['2H', '2NT', 'Pass', '4H', 'Pass'], kind: 'oneRoundForce' },
     { auction: ['2H', '2NT', 'Pass', '4H', 'Pass', '4S'], kind: null },
     { auction: ['2H', '2NT', 'Pass', '4H', 'Pass', '4S'], settings: { texasTransfers: false }, kind: null },
     { auction: ['1D', 'Double', 'Pass', 'Pass', 'Pass'], kind: null },
@@ -14104,9 +14252,9 @@ function runEndingAndScopeStatusTests (): number {
     checks++;
     const { board, system } = lookup('major-jacoby-2nt', 1);
     const artificial = ['1S', 'Pass', '2NT', 'Pass', '3NT', 'Pass', 'Pass', 'Pass'] as Call[];
-    if (getUnfulfilledForceAtAuctionEnd(board.dealer, artificial, system)?.kind !== 'gameForce') {
+    if (getUnfulfilledForceAtAuctionEnd(board.dealer, artificial, system)?.kind !== 'oneRoundForce') {
       failures++;
-      console.error('FAIL artificial Jacoby 3NT must not satisfy game force.');
+      console.error('FAIL artificial Jacoby 3NT reached game but still requires a response.');
     }
   }
   {
