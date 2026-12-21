@@ -10943,7 +10943,7 @@ function runResponderAfterOpenerSplinterTests (): number {
 }
 /// Responder's original classic strong jump shift (17+ HCP) is game forcing.
 /// Distinguish it from opener's strong second suit, permit Pass only at game,
-/// and leave uncertain strain or exceptional slam values at an explicit boundary.
+/// allow a known major game even with additional values, and leave uncertain strain and slam decisions to judgment.
 function runResponderAfterStrongJumpShiftTests (): number {
   const clubOpener = { S: 'KT76', H: 'Q42', D: 'AJ5', C: 'K83' };
   const strongHearts = { S: 'AQ5', H: 'AKJ98', D: 'K74', C: 'T6' };
@@ -10955,18 +10955,29 @@ function runResponderAfterStrongJumpShiftTests (): number {
   const strongHeartNtResponder = { S: 'AQ', H: 'AKJ98', D: 'K74', C: 'T96' };
   const extraStrongHearts = { S: 'AQ5', H: 'AKQ98', D: 'K74', C: 'J6' };
   const extraStrongClubOpener = { S: 'KJT6', H: 'T42', D: 'AJ5', C: 'K83' };
+  const reportedAuction: Call[] = ['1S', 'Pass', '3C', 'Pass', '3H', 'Pass'];
+  const reportedNorth = { S: 'AQ976', H: 'KQJ7', D: 'J3', C: '82' };
+  const reportedSouth = { S: 'J84', H: 'AT', D: 'AT', C: 'AKQJT7' };
   const cases: { name: string; north: typeof clubOpener; south: typeof clubOpener;
-    auction: Call[]; expected: Call[]; boundary?: boolean; weak?: boolean }[] = [
+    east?: typeof clubOpener; west?: typeof clubOpener;
+    auction: Call[]; expected: Call[]; boundary?: boolean; weak?: boolean;
+    fit?: { call: Call; minimum: number; own: number }; hcp?: number }[] = [
+    { name: 'Reported five-three opening spade fit after second suit, 19 HCP',
+      north: reportedNorth, south: reportedSouth,
+      east: { S: 'K', H: '865', D: 'Q98762', C: '543' },
+      west: { S: 'T532', H: '9432', D: 'K54', C: '96' },
+      auction: reportedAuction, expected: ['4S'], fit: { call: '4S', minimum: 5, own: 3 }, hcp: 19 },
     { name: 'Raise responder hearts: 4H reaches game', north: clubOpener,
       south: strongHearts, auction: ['1C', 'Pass', '2H', 'Pass', '3H', 'Pass'],
       expected: ['4H'] },
-    { name: 'Raise responder spades: 4S reaches game', north: heartOpener,
+    { name: 'Both majors have known fits: both games qualify', north: heartOpener,
       south: strongSpades, auction: ['1H', 'Pass', '2S', 'Pass', '3S', 'Pass'],
-      expected: ['4S'] },
+      expected: ['4H', '4S'], fit: { call: '4S', minimum: 3, own: 5 } },
     { name: 'Opener repeats six hearts, responder raises 4H with a fit',
-      north: heartRepeatOpener, south: strongSpades,
-      auction: ['1H', 'Pass', '2S', 'Pass', '3H', 'Pass'], expected: ['4H'] },
-    { name: 'Opener minimum 2NT, balanced responder raises 3NT',
+      north: heartRepeatOpener, south: { ...strongSpades, H: 'AQ', C: 'T76' },
+      auction: ['1H', 'Pass', '2S', 'Pass', '3H', 'Pass'], expected: ['4H'],
+      fit: { call: '4H', minimum: 6, own: 2 } },
+    { name: 'Opener natural 2NT, balanced responder raises 3NT',
       north: clubOpener, south: strongHearts,
       auction: ['1C', 'Pass', '2H', 'Pass', '2NT', 'Pass'], expected: ['3NT'] },
     { name: 'Opener raises directly to 4H: Pass is now permitted',
@@ -10979,10 +10990,58 @@ function runResponderAfterStrongJumpShiftTests (): number {
       north: clubOpener, south: strongHearts,
       auction: ['1C', 'Pass', '2H', 'Pass', '2S', 'Pass'],
       expected: [], boundary: true },
-    { name: 'Nineteen HCP needs slam judgment even after a major raise',
+    { name: 'Nineteen HCP still permits natural game after a major raise',
       north: extraStrongClubOpener, south: extraStrongHearts,
       auction: ['1C', 'Pass', '2H', 'Pass', '3H', 'Pass'],
-      expected: [], boundary: true },
+      expected: ['4H'], hcp: 19 },
+    { name: 'Eighteen HCP still permits natural game after a major raise',
+      north: extraStrongClubOpener, south: { ...extraStrongHearts, C: 'T6' },
+      auction: ['1C', 'Pass', '2H', 'Pass', '3H', 'Pass'],
+      expected: ['4H'], hcp: 18 },
+    { name: 'Sixteen HCP misses the original strong jump-shift minimum',
+      north: clubOpener, south: { ...strongHearts, H: 'AKT98' },
+      auction: ['1C', 'Pass', '2H', 'Pass', '3H', 'Pass'],
+      expected: [], boundary: true, hcp: 16 },
+    { name: 'Four-four second-major fit',
+      north: { S: 'KJ76', H: 'Q4', D: 'AJ5', C: 'K843' },
+      south: { S: 'AQ52', H: 'AKJ98', D: 'K7', C: 'T6' },
+      auction: ['1C', 'Pass', '2H', 'Pass', '2S', 'Pass'],
+      expected: ['4S'], fit: { call: '4S', minimum: 4, own: 4 }, hcp: 17 },
+    { name: 'Only seven guaranteed opening-major trumps do not qualify',
+      north: reportedNorth, south: { ...reportedSouth, S: 'J8', C: 'AKQJT76' },
+      auction: reportedAuction, expected: [], boundary: true },
+    { name: 'Opening-major fit takes precedence over balanced NT placement',
+      north: heartOpener, south: strongSpades,
+      auction: ['1H', 'Pass', '2S', 'Pass', '2NT', 'Pass'],
+      expected: ['4H'], fit: { call: '4H', minimum: 5, own: 3 } },
+    { name: 'Opening-major fit survives a minor raise',
+      north: { S: 'AK976', H: 'KQ2', D: 'Q8', C: '982' },
+      south: { S: 'J84', H: 'AJ3', D: 'AK', C: 'AQJT7' },
+      auction: ['1S', 'Pass', '3C', 'Pass', '4C', 'Pass'],
+      expected: ['4S'], fit: { call: '4S', minimum: 5, own: 3 } },
+    { name: 'Opening-major fit justifies correction from 3NT',
+      north: { S: 'AK976', H: 'KQ2', D: 'Q84', C: '92' },
+      south: { S: 'J84', H: 'AJ3', D: 'AK', C: 'AQJT7' },
+      auction: ['1S', 'Pass', '3C', 'Pass', '3NT', 'Pass'],
+      expected: ['4S'], fit: { call: '4S', minimum: 5, own: 3 } },
+    { name: 'Six-card response major opposite balanced or semi-balanced opener',
+      north: { S: 'KT76', H: 'Q4', D: 'AJ', C: 'K8432' },
+      south: { S: 'AQ5', H: 'AKJ987', D: 'K7', C: 'T6' },
+      auction: ['1C', 'Pass', '2H', 'Pass', '2NT', 'Pass'],
+      expected: ['4H'], fit: { call: '4H', minimum: 2, own: 6 } },
+    { name: 'Nineteen HCP balanced responder may place 3NT',
+      north: extraStrongClubOpener, south: extraStrongHearts,
+      auction: ['1C', 'Pass', '2H', 'Pass', '2NT', 'Pass'],
+      expected: ['3NT'], hcp: 19 },
+    { name: 'Extra values after opener reached major game require judgment',
+      north: { S: 'KJT76', H: 'T42', D: 'AJ5', C: 'K8' }, south: extraStrongHearts,
+      auction: ['1S', 'Pass', '3H', 'Pass', '4H', 'Pass'],
+      expected: [], boundary: true, hcp: 19 },
+    { name: 'Extra values after opener reached NT game require judgment',
+      north: { S: 'KJT76', H: 'T2', D: 'AJ5', C: 'K83' },
+      south: { S: 'AQ', H: 'AKQ98', D: 'K74', C: 'JT6' },
+      auction: ['1S', 'Pass', '3H', 'Pass', '3NT', 'Pass'],
+      expected: [], boundary: true, hcp: 19 },
     { name: 'Weak jump-shift agreement excludes strong continuations',
       north: clubOpener, south: strongHearts,
       auction: ['1C', 'Pass', '2H', 'Pass', '3H', 'Pass'],
@@ -11005,7 +11064,8 @@ function runResponderAfterStrongJumpShiftTests (): number {
   let failures = 0;
   for (const test of cases) {
     const { board } = makeRuleTestBoard({ description: test.name, north: test.north,
-      south: test.south, practiceAuction: test.auction });
+      south: test.south, ...(test.east === undefined ? {} : { east: test.east }),
+      ...(test.west === undefined ? {} : { west: test.west }), practiceAuction: test.auction });
     const system = { ...defaultBiddingSystem, jumpShift: test.weak ? 'weak' as const : 'strong' as const };
     const result = evaluateUserCall('Pass', board, test.auction, system);
     const actual = getApplicableCandidateCalls(result)
@@ -11018,6 +11078,30 @@ function runResponderAfterStrongJumpShiftTests (): number {
       console.error(`FAIL ${test.name}: expected ${test.expected.join(', ') || '-'}, ` +
         `got ${actual.join(', ') || '-'}, boundary ${boundary}.`);
     }
+    if (test.hcp !== undefined && getHandFacts(board.deal.S).hcp !== test.hcp) {
+      failures++;
+      console.error(`FAIL ${test.name}: incorrect fixture HCP.`);
+    }
+    const expectedFit = test.fit;
+    if (expectedFit !== undefined) {
+      const fit = getApplicableCandidateCalls(result).find(({ call, rule }) =>
+        call === expectedFit.call && rule.id === gameId)?.callEvidence?.requirements
+        ?.find((check) => check.kind === 'guaranteedFit');
+      if (fit?.kind !== 'guaranteedFit' || fit.partnerMinimum !== expectedFit.minimum ||
+          fit.ownLength !== expectedFit.own || !fit.passed) {
+        failures++;
+        console.error(`FAIL ${test.name}: incorrect guaranteed-fit evidence.`);
+      }
+    }
+    for (const call of test.expected) {
+      const meaning = getCallPublicMeaning(call, makeAuctionPublicContext(board.dealer, test.auction, system), system);
+      if (meaning.status !== 'known' || !meaning.categories.includes('natural') ||
+          !meaning.categories.includes('signoff') ||
+          (call !== 'Pass' && getOutstandingForce(board.dealer, [...test.auction, call], system) !== null)) {
+        failures++;
+        console.error(`FAIL ${test.name}: public placement meaning or game-force fulfillment for ${call}.`);
+      }
+    }
     if (test.expected.length || test.boundary) {
       const status = getBiddingTurnStatus(board, test.auction, system);
       const expectedKind = test.expected.length ? 'supported' : 'scopeBoundary';
@@ -11026,12 +11110,39 @@ function runResponderAfterStrongJumpShiftTests (): number {
         console.error(`FAIL ${test.name}: expected ${expectedKind} status, got ${status.kind}.`);
       }
       const passIsAllowed = getApplicableCandidateCalls(result).some(({ call }) => call === 'Pass');
-      if (test.auction[4] !== '3NT' && test.auction[4] !== '4H' &&
-          test.auction[4] !== '4S' && passIsAllowed) {
+      const reachedGame = ['3NT', '4H', '4S'].includes(test.auction[4]!);
+      if (!reachedGame && (passIsAllowed || result.forceViolatedByPass?.kind !== 'gameForce') ||
+          reachedGame && result.forceViolatedByPass !== null) {
         failures += 1;
-        console.error(`FAIL ${test.name}: Pass below game cannot satisfy a game force.`);
+        console.error(`FAIL ${test.name}: incorrect Pass/force status.`);
       }
     }
+  }
+  // Identical public auction and acting hand must give identical results even if opener's
+  // actual spade holding differs from the promise established by the opening bid.
+  const reported = makeRuleTestBoard({ description: 'Reported public fit', north: reportedNorth,
+    south: reportedSouth, practiceAuction: reportedAuction }).board;
+  const changed = makeRuleTestBoard({ description: 'Earlier bidder did not have promised length',
+    north: { ...reportedNorth, S: 'AQ97', C: '832' }, south: reportedSouth,
+    practiceAuction: reportedAuction }).board;
+  const system = { ...defaultBiddingSystem, jumpShift: 'strong' as const };
+  const first = evaluateUserCall('4S', reported, reportedAuction, system);
+  const second = evaluateUserCall('4S', changed, reportedAuction, system);
+  const incorrectStrain = evaluateUserCall('4H', reported, reportedAuction, system);
+  const incorrectMeaning = getCallPublicMeaning('4H',
+    makeAuctionPublicContext(reported.dealer, reportedAuction, system), system);
+  if (JSON.stringify(first) !== JSON.stringify(second) ||
+      !evaluateUserCall('3C', reported, reportedAuction.slice(0, 2), system).userCallMatchingRules
+        .some(({ id }) => id === 'respond-to-major-w/-strong-jump-shift-classic') ||
+      !evaluateUserCall('3H', reported, reportedAuction.slice(0, 4), system).userCallMatchingRules
+        .some(({ id }) => id === 'opener-rebid-new-suit-after-strong-jump-shift') ||
+      incorrectStrain.userCallMatchingRules.length !== 0 || incorrectMeaning.status !== 'known' ||
+      getOutstandingForce(reported.dealer, [...reportedAuction, '4H'], system) !== null ||
+      getOutstandingForce(reported.dealer, [...reportedAuction, '3S'], system)?.kind !== 'gameForce' ||
+      getUnfulfilledForceAtAuctionEnd(reported.dealer,
+        [...reportedAuction, '4S', 'Pass', 'Pass', 'Pass'], system) !== null) {
+    failures++;
+    console.error('FAIL strong jump-shift fit uses public promises or force/meaning incorrectly.');
   }
   console.log(`${failures} ***FAILURES***. responder after strong jump shift: ` +
               `${cases.length} constructed auction/hand checks.\n`);

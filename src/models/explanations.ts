@@ -5,6 +5,7 @@ import { STRAIN_ORDER, type CallEvidence, type BidRule, type BidStage, type Call
 import { getApplicableCandidateCalls, type BidEvalResult, type BiddingTurnStatus,
          type CandidateCallMatch, type OutstandingForce, type RuleEvalResult } from './biddingEvaluation';
 import type { HandFacts, Seat } from './cards';
+import { cheapestBidInStrainAfter, parseSuitBid } from './auction';
 
 ///
 //// Call feedback assembly
@@ -8101,11 +8102,32 @@ export function getNaturalResponderRebidLines(
           return [`Opener's ${e.forceKind === 'reverse' ? 'reverse forces you to bid again but does not by itself force game' : 'strong jump shift commits the partnership to game'}. Your balanced ${e.hcp}-HCP hand and the stopper in the unbid suit support 3NT ${id}.`];
         }
         return [`Opener's ${e.forceKind === 'reverse' ? 'reverse is forcing for one round' : 'strong jump shift is game forcing'}. With ${e.supportPoints} support points and a fit for the shown major, you can choose major-suit game ${id}.`];
-      case 'strongJumpShift':
+      case 'strongJumpShift': {
+        const fit = minorRequirement(candidate, 'guaranteedFit');
+        const fitText = fit === undefined ? '' : `Opener has promised at least ${fit.partnerMinimum} ` +
+          `${suitPlural(`1${fit.suit}` as Call)}. Your ${fit.ownLength} cards establish a fit of at least ${fit.combinedMinimum} cards. `;
         if (e.decision === 'passGame') {
-          return [`Your original strong jump shift established a game force and showed slam interest. Opener has already reached game; with ${e.hcp} HCP and a suitable contract, Pass is allowed ${id}.`];
+          return [fitText + `Opener has already reached game. With ${e.hcp} HCP and ` +
+            `${fit === undefined ? 'balanced distribution' : 'a known fit'}, Pass accepts the game; ` +
+            `the strong jump shift's game force has been fulfilled ${id}.`];
         }
-        return [`Your original strong jump shift already forced game. With ${e.hcp} HCP and ${e.decision === 'gameNt' ? 'balanced distribution, you can place the contract in 3NT' : 'an established major fit, you can choose major-suit game'}. Further slam exploration requires judgment ${id}.`];
+        if (e.decision === 'gameNt') {
+          return [`Your balanced ${e.hcp}-HCP hand can place the contract in 3NT opposite opener's ` +
+            `2NT rebid. Your strong jump shift already forced game; further slam exploration requires judgment ${id}.`];
+        }
+        // Mention an economical fit-showing bid in a major opener has shown only when
+        // the three-level call is actually available.  Do not teach its later continuation.
+        const openerRebid = e.openerRebid === undefined ? null : parseSuitBid(e.openerRebid as Call);
+        const economical = fit !== undefined && openerRebid !== null &&
+          (fit.suit === e.openingSuit || fit.suit === e.rebidSuit)
+          ? cheapestBidInStrainAfter(openerRebid, fit.suit) : null;
+        const alternative = fit !== undefined && economical === `3${fit.suit}`
+          ? ` An economical ${economical} would also show the fit while leaving more room for slam exploration.` : '';
+        return [fitText + (e.openerRebid === '3NT'
+          ? `You can choose major-suit game instead of opener's 3NT.`
+          : `Your strong jump shift already forced game, so ${result.normalizedCall} is a natural game placement.`) +
+          alternative + ` Further slam exploration requires judgment ${id}.`];
+      }
     }
   }
   // The remaining ordinary 1NT/2NT cases have declarative conditions rather than
@@ -8259,8 +8281,41 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
       continue;
     }
     if (e.kind === 'strongJumpShift') {
-      if (e.hcp < 17 || e.hcp > 18) {
-        return [`This selected game placement after your strong jump shift covers 17–18 HCP; stronger hands need additional judgment ${id}.`];
+      const hcp = minorRequirement(candidate, 'hcp');
+      if (hcp !== undefined && !hcp.passed) {
+        if (hcp.max !== undefined && hcp.actual > hcp.max) {
+          return [`Opener has already reached game, so Pass does not violate the game force. With ` +
+            `${hcp.actual} HCP, deciding whether to stop or explore slam requires further judgment ${id}.`];
+        }
+        return [`Your original strong jump shift promised at least ${hcp.min} HCP; you have ${hcp.actual}. ` +
+          `The public game force still applies until game is reached ${id}.`];
+      }
+      const fit = minorRequirement(candidate, 'guaranteedFit');
+      if (fit !== undefined) {
+        const suit = suitPlural(`1${fit.suit}` as Call);
+        if (fit.partnerMinimum === 0) {
+          return [`Opener has not promised length in ${suit}. Choosing game on your own suit's ` +
+            `playing strength without a known fit requires further judgment ${id}.`];
+        }
+        if (!fit.passed) {
+          return [`Opener has promised at least ${fit.partnerMinimum} ${suit}, and you have ` +
+            `${fit.ownLength}. That guarantees only ${fit.combinedMinimum} cards; the selected major ` +
+            `game requires a known eight-card fit ${id}.`];
+        }
+        // A legal change between already-bid major games is not merely fulfilling a game force.
+        if (e.decision === 'majorGame') {
+          return [`Opener has already chosen a major game. Selecting between the major contracts ` +
+            `requires further judgment ${id}.`];
+        }
+      }
+      if (e.knownMajorFit === true) {
+        const games = [...new Set(getApplicableCandidateCalls(result).filter(({ call }) =>
+          call === '4H' || call === '4S').map(({ call }) => call))];
+        return [`A known eight-card major fit favors ${games.length > 0 ? games.join(' or ') : 'major-suit game'} ` +
+          `over the selected notrump placement. Other strain choices require judgment ${id}.`];
+      }
+      if (!e.balanced) {
+        return [`The selected notrump game treatment requires balanced distribution; your hand is not balanced ${id}.`];
       }
       continue;
     }
