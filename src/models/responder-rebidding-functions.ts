@@ -911,19 +911,12 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
 }
 
 
-/// At responder's rebid, use the same natural game placement interpretation as prior
-/// force tracking, independently of whether responder's hand qualifies for Pass.
+/// Only natural games in a previously shown partnership suit (or 3NT) qualify for the
+/// selected 2/1 reached-game Pass rule.  Game-force satisfaction alone does not establish
+/// bidding intent: a jump in an unbid suit or 4NT may still require a conventional reply.
+/// The caller establishes the 2/1 agreement and original force.
 export function responderTwoOverOneReachedGame (context: AuctionEvalContext): boolean {
-  return context.stage === 'responderRebid' &&
-    twoOverOneOpenerPlacedGame(context.dealer, context.auction);
-}
-
-/// Only natural games in a previously shown partnership suit (or 3NT) complete this
-/// 2/1 obligation here. A jump to game in an unbid suit could be artificial, and 4NT
-/// can be ace-asking. The caller must establish the 2/1 agreement and original force.
-/// The supplied auction prefix may end at opener's rebid, before responder's turn.
-export function twoOverOneOpenerPlacedGame (dealer: Seat, auction: Call[]): boolean {
-  const info = getTwoOverOneOpeningResponseRebid(dealer, auction);
+  const info = getResponderTwoOverOne(context);
   if (info === null) return false;
   return info.rebid === '3NT' ||
     ((info.opening === 'H' || info.opening === 'S') && info.rebid === `4${info.opening}`) ||
