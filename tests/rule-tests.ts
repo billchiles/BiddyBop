@@ -10948,7 +10948,8 @@ function runResponderAfterOpenerSplinterTests (): number {
 }
 /// Responder's original classic strong jump shift (17+ HCP) is game forcing.
 /// Distinguish it from opener's strong second suit, permit Pass only at game,
-/// allow a known major game even with additional values, and leave uncertain strain and slam decisions to judgment.
+/// allow a known major game or economical fit confirmation even with additional values,
+/// and leave uncertain strain and slam decisions to judgment.
 function runResponderAfterStrongJumpShiftTests (): number {
   const clubOpener = { S: 'KT76', H: 'Q42', D: 'AJ5', C: 'K83' };
   const strongHearts = { S: 'AQ5', H: 'AKJ98', D: 'K74', C: 'T6' };
@@ -10971,7 +10972,13 @@ function runResponderAfterStrongJumpShiftTests (): number {
       north: reportedNorth, south: reportedSouth,
       east: { S: 'K', H: '865', D: 'Q98762', C: '543' },
       west: { S: 'T532', H: '9432', D: 'K54', C: '96' },
-      auction: reportedAuction, expected: ['4S'], fit: { call: '4S', minimum: 5, own: 3 }, hcp: 19 },
+      auction: reportedAuction, expected: ['3S', '4S'], fit: { call: '4S', minimum: 5, own: 3 }, hcp: 19 },
+    { name: 'Eighteen HCP may confirm the opening-major fit economically',
+      north: reportedNorth, south: { ...reportedSouth, C: 'AKQT97' },
+      auction: reportedAuction, expected: ['3S', '4S'], fit: { call: '4S', minimum: 5, own: 3 }, hcp: 18 },
+    { name: 'Sixteen HCP does not qualify for either fit continuation',
+      north: reportedNorth, south: { ...reportedSouth, C: 'AKT976' },
+      auction: reportedAuction, expected: [], boundary: true, hcp: 16 },
     { name: 'Raise responder hearts: 4H reaches game', north: clubOpener,
       south: strongHearts, auction: ['1C', 'Pass', '2H', 'Pass', '3H', 'Pass'],
       expected: ['4H'] },
@@ -11011,14 +11018,14 @@ function runResponderAfterStrongJumpShiftTests (): number {
       north: { S: 'KJ76', H: 'Q4', D: 'AJ5', C: 'K843' },
       south: { S: 'AQ52', H: 'AKJ98', D: 'K7', C: 'T6' },
       auction: ['1C', 'Pass', '2H', 'Pass', '2S', 'Pass'],
-      expected: ['4S'], fit: { call: '4S', minimum: 4, own: 4 }, hcp: 17 },
+      expected: ['3S', '4S'], fit: { call: '4S', minimum: 4, own: 4 }, hcp: 17 },
     { name: 'Only seven guaranteed opening-major trumps do not qualify',
       north: reportedNorth, south: { ...reportedSouth, S: 'J8', C: 'AKQJT76' },
       auction: reportedAuction, expected: [], boundary: true },
     { name: 'Opening-major fit takes precedence over balanced NT placement',
       north: heartOpener, south: strongSpades,
       auction: ['1H', 'Pass', '2S', 'Pass', '2NT', 'Pass'],
-      expected: ['4H'], fit: { call: '4H', minimum: 5, own: 3 } },
+      expected: ['3H', '4H'], fit: { call: '4H', minimum: 5, own: 3 } },
     { name: 'Opening-major fit survives a minor raise',
       north: { S: 'AK976', H: 'KQ2', D: 'Q8', C: '982' },
       south: { S: 'J84', H: 'AJ3', D: 'AK', C: 'AQJT7' },
@@ -11063,8 +11070,19 @@ function runResponderAfterStrongJumpShiftTests (): number {
     { name: 'Reviewed natural strong-shift raise after interference retains game force',
       north: clubOpener, south: strongHearts,
       auction: ['1C', 'Pass', '2H', 'Double', '3H', 'Pass'], expected: ['4H'] },
+    { name: 'Economical confirmed opening-major fit after reviewed sandwich interference',
+      north: reportedNorth, south: reportedSouth,
+      auction: ['1S', 'Pass', '3C', 'Double', '3H', 'Pass'],
+      expected: ['3S', '4S'], fit: { call: '4S', minimum: 5, own: 3 } },
+    { name: 'Further advancer interference is outside the reviewed fit continuations',
+      north: reportedNorth, south: reportedSouth,
+      auction: ['1S', 'Pass', '3C', 'Double', '3H', 'Double'], expected: [] },
+    { name: 'Weak jump shift does not permit the game-forcing fit confirmation',
+      north: reportedNorth, south: reportedSouth,
+      auction: reportedAuction, expected: [], weak: true },
   ];
   const gameId = 'responder-rebid-game-after-strong-responder-jump-shift';
+  const fitId = 'responder-rebid-confirm-major-fit-after-strong-responder-jump-shift';
   const boundaryId = 'responder-rebid-boundary-after-strong-responder-jump-shift';
   let failures = 0;
   for (const test of cases) {
@@ -11073,8 +11091,9 @@ function runResponderAfterStrongJumpShiftTests (): number {
       ...(test.west === undefined ? {} : { west: test.west }), practiceAuction: test.auction });
     const system = { ...defaultBiddingSystem, jumpShift: test.weak ? 'weak' as const : 'strong' as const };
     const result = evaluateUserCall('Pass', board, test.auction, system);
-    const actual = getApplicableCandidateCalls(result)
-      .filter(({ rule }) => rule.id === gameId).map(({ call }) => call);
+    const familyCandidates = getApplicableCandidateCalls(result)
+      .filter(({ rule }) => rule.id === gameId || rule.id === fitId);
+    const actual = familyCandidates.map(({ call }) => call);
     const boundary = result.applicableRules.some(({ id }) => id === boundaryId);
     if (actual.length !== test.expected.length ||
         test.expected.some((call) => !actual.includes(call)) ||
@@ -11089,22 +11108,54 @@ function runResponderAfterStrongJumpShiftTests (): number {
     }
     const expectedFit = test.fit;
     if (expectedFit !== undefined) {
-      const fit = getApplicableCandidateCalls(result).find(({ call, rule }) =>
-        call === expectedFit.call && rule.id === gameId)?.callEvidence?.requirements
-        ?.find((check) => check.kind === 'guaranteedFit');
-      if (fit?.kind !== 'guaranteedFit' || fit.partnerMinimum !== expectedFit.minimum ||
-          fit.ownLength !== expectedFit.own || !fit.passed) {
-        failures++;
-        console.error(`FAIL ${test.name}: incorrect guaranteed-fit evidence.`);
+      for (const call of test.expected.filter((call) =>
+        call === expectedFit.call || call === `3${expectedFit.call[1]}`)) {
+        const fit = familyCandidates.find((candidate) => candidate.call === call)
+          ?.callEvidence?.requirements?.find((check) => check.kind === 'guaranteedFit');
+        if (fit?.kind !== 'guaranteedFit' || fit.partnerMinimum !== expectedFit.minimum ||
+            fit.ownLength !== expectedFit.own || !fit.passed) {
+          failures++;
+          console.error(`FAIL ${test.name}: incorrect guaranteed-fit evidence for ${call}.`);
+        }
       }
     }
     for (const call of test.expected) {
       const meaning = getCallPublicMeaning(call, makeAuctionPublicContext(board.dealer, test.auction, system), system);
+      const confirmation = call === '3H' || call === '3S';
+      const next = [...test.auction, call];
+      const force = getOutstandingForce(board.dealer, next, system);
       if (meaning.status !== 'known' || !meaning.categories.includes('natural') ||
-          !meaning.categories.includes('signoff') ||
-          (call !== 'Pass' && getOutstandingForce(board.dealer, [...test.auction, call], system) !== null)) {
+          !meaning.categories.includes(confirmation ? 'gameForcing' : 'signoff') ||
+          (confirmation ? meaning.categories.includes('signoff') || force?.kind !== 'gameForce' :
+            call !== 'Pass' && force !== null)) {
         failures++;
-        console.error(`FAIL ${test.name}: public placement meaning or game-force fulfillment for ${call}.`);
+        console.error(`FAIL ${test.name}: public meaning or outstanding game force for ${call}.`);
+      }
+      if (confirmation) {
+        const reply: Call[] = [...next, 'Pass', `4${call[1]}` as Call];
+        if (getBiddingTurnStatus(board, next, system).kind === 'supported' ||
+            getNextBiddingRuleStage(board.dealer, [...next, 'Pass'], system) !== null ||
+            getUnfulfilledForceAtAuctionEnd(board.dealer, [...next, 'Pass', 'Pass', 'Pass'], system)?.kind !== 'gameForce' ||
+            getOutstandingForce(board.dealer, reply, system) !== null ||
+            getUnfulfilledForceAtAuctionEnd(board.dealer, [...reply, 'Pass', 'Pass', 'Pass'], system) !== null) {
+          failures++;
+          console.error(`FAIL ${test.name}: downstream scope or force after ${call}.`);
+        }
+      }
+      if (confirmation || call === '4H' || call === '4S') {
+        const entered = evaluateUserCall(call, board, test.auction, system);
+        const lines = getBidExplanationLines({ title: 'Responder rebid', call,
+          status: getBiddingTurnStatus(board, test.auction, system), result: entered,
+          handFacts: getHandFacts(board.deal.S), auctionLength: test.auction.length,
+          previewLines: [], seatLabel: 'South', recordedUnjudged: false });
+        const economical = `3${call[1]}`;
+        if (confirmation ? !lines.some((line) => line.includes('confirms the fit economically') &&
+            line.includes('opener must continue')) :
+            lines.some((line) => line.includes(`An economical ${economical} would also show the fit`)) !==
+              test.expected.includes(economical as Call)) {
+          failures++;
+          console.error(`FAIL ${test.name}: delivered fit-continuation feedback for ${call}.`);
+        }
       }
     }
     if (test.expected.length || test.boundary) {
@@ -11133,10 +11184,21 @@ function runResponderAfterStrongJumpShiftTests (): number {
   const system = { ...defaultBiddingSystem, jumpShift: 'strong' as const };
   const first = evaluateUserCall('4S', reported, reportedAuction, system);
   const second = evaluateUserCall('4S', changed, reportedAuction, system);
+  const firstFit = evaluateUserCall('3S', reported, reportedAuction, system);
+  const secondFit = evaluateUserCall('3S', changed, reportedAuction, system);
+  const insufficient = makeRuleTestBoard({ description: 'Only seven guaranteed spades', north: reportedNorth,
+    south: { ...reportedSouth, S: 'J8', C: 'AKQJT76' }, practiceAuction: reportedAuction }).board;
+  const rejectedFit = evaluateUserCall('3S', insufficient, reportedAuction, system);
+  const rejectionLines = getBidExplanationLines({ title: 'Responder rebid', call: '3S',
+    status: getBiddingTurnStatus(insufficient, reportedAuction, system), result: rejectedFit,
+    handFacts: getHandFacts(insufficient.deal.S), auctionLength: reportedAuction.length,
+    previewLines: [], seatLabel: 'South', recordedUnjudged: false });
   const incorrectStrain = evaluateUserCall('4H', reported, reportedAuction, system);
   const incorrectMeaning = getCallPublicMeaning('4H',
     makeAuctionPublicContext(reported.dealer, reportedAuction, system), system);
-  if (JSON.stringify(first) !== JSON.stringify(second) ||
+  if (JSON.stringify(first) !== JSON.stringify(second) || JSON.stringify(firstFit) !== JSON.stringify(secondFit) ||
+      rejectedFit.userCallMatchingRules.length !== 0 ||
+      !rejectionLines.some((line) => line.includes('only 7 cards') && line.includes('three-level fit confirmation')) ||
       !evaluateUserCall('3C', reported, reportedAuction.slice(0, 2), system).userCallMatchingRules
         .some(({ id }) => id === 'respond-to-major-w/-strong-jump-shift-classic') ||
       !evaluateUserCall('3H', reported, reportedAuction.slice(0, 4), system).userCallMatchingRules
@@ -13950,7 +14012,7 @@ function runGameForceSatisfactionTests (): number {
   // Include the game threshold for each denomination, both unsupported and known
   // game bids, and several higher game/slam bids.  No new bidding rules are implied.
   const cases: { call: Call; kind: 'gameForce' | null; known: boolean }[] = [
-    { call: '3S', kind: 'gameForce', known: false },
+    { call: '3S', kind: 'gameForce', known: true },
     { call: '3NT', kind: null, known: false },
     { call: '4C', kind: 'gameForce', known: false },
     { call: '4D', kind: 'gameForce', known: false },
@@ -13970,8 +14032,8 @@ function runGameForceSatisfactionTests (): number {
       makeAuctionPublicContext(board.dealer, prefix, system), system);
     const result = evaluateUserCall(test.call, board, prefix, system);
     check(isLegalCall(test.call, prefix) && meaning.status === (test.known ? 'known' : 'unknown') &&
-      (result.userCallMatchingRules.length > 0) === (test.call === '4S'),
-      `${test.call}: unchanged legality, public meaning and rule qualification`);
+      (result.userCallMatchingRules.length > 0) === (test.call === '3S' || test.call === '4S'),
+      `${test.call}: legality, public meaning and rule qualification`);
     for (const dealer of ['N', 'E'] as const) {
       for (const calls of [auction, [...auction, 'Pass'] as Call[]]) {
         check((getOutstandingForce(dealer, calls, system)?.kind ?? null) === test.kind &&

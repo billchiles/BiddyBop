@@ -1347,7 +1347,7 @@ export function getResponderAfterOpenerSplinter (context: AuctionEvalContext):
 /// The jump shift established a game force and expressed slam interest.  Recognize
 /// a known major fit regardless of responder's additional strength.  Recommending
 /// stopping at a game already chosen by opener is a separate, minimum-strength decision.
-export function responderAfterStrongJumpShiftGameApplies (call: Call, context: RuleEvalContext):
+export function responderAfterStrongJumpShiftApplies (call: Call, context: RuleEvalContext):
     AppliesWhenResult {
   const info = getResponderAfterStrongJumpShift(context);
   if (info === null) return { success: false, telemetryLines: ['Not a natural strong jump-shift continuation.'] };
@@ -1360,9 +1360,10 @@ export function responderAfterStrongJumpShiftGameApplies (call: Call, context: R
     guaranteedFitRequirement(context, suit, info.majorMinimums[suit], 8));
   const knownMajorFit = fits.some((fit) => fit.partnerMinimum > 0 && fit.passed);
   const majorGame = info.rebid === '4H' || info.rebid === '4S';
+  const majorFit = call === '3H' || call === '3S';
   const target = pass ? info.rebid : call;
   let success = false;
-  if (target === '4H' || target === '4S') {
+  if (majorFit || target === '4H' || target === '4S') {
     const fit = fits.find((item) => item.suit === target[1])!;
     requirements.push(fit);
     // Do not switch from one already-bid major game to another or select an independent
@@ -1380,7 +1381,7 @@ export function responderAfterStrongJumpShiftGameApplies (call: Call, context: R
     `${info.response}, opener ${info.rebid} (${info.kind}); responder HCP ${f.hcp}, choice ${call}.`,
   ], callEvidence: { requirements, naturalResponderRebid: {
     kind: 'strongJumpShift', decision: pass ? 'passGame' :
-      call === '3NT' ? 'gameNt' : 'majorGame',
+      call === '3NT' ? 'gameNt' : majorFit ? 'majorFit' : 'majorGame',
     hcp: f.hcp, lengthPoints: f.totalPointsWLength, supportPoints: f.totalPointsWShortage,
     balanced: f.balanced, openingSuit: info.opening, responseSuit: info.response,
     rebidSuit: info.rebidSuit, openingLength: f.lengths[info.opening],
@@ -1390,6 +1391,23 @@ export function responderAfterStrongJumpShiftGameApplies (call: Call, context: R
   } } };
 }
 
+
+/// Confirm a major opener has naturally shown, at the cheapest available three-level bid.
+/// Public meaning is independent of whether responder actually holds the promised fit.
+export function responderStrongJumpShiftMajorFitPublicMeaning (calls: Call[], context: AuctionEvalContext):
+    CallRefinementResult {
+  const info = getResponderAfterStrongJumpShift(context);
+  const rebid = info === null ? null : parseSuitBid(info.rebid);
+  if (info === null || rebid === null) {
+    return { calls: [], telemetryLines: ['Not a natural strong jump-shift continuation.'] };
+  }
+  const confirmations = calls.filter((call) => {
+    const suit = call === '3H' ? 'H' : call === '3S' ? 'S' : null;
+    return suit !== null && (suit === info.opening || suit === info.rebidSuit) &&
+      cheapestBidInStrainAfter(rebid, suit) === call;
+  });
+  return { calls: confirmations, telemetryLines: [`Economical major fit confirmations: ${confirmations.join(', ') || 'none'}.`] };
+}
 
 /// Natural game placements are meaningful only in the actual auction.  A major previously
 /// shown by either partner is a natural denomination even if responder lacks a known fit.

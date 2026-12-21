@@ -205,7 +205,7 @@ export interface BidRule {
 
 export type CallCategory =
   | 'forcing' // partner needs to bid if there was no intervening bid
-  | 'gameForcing' // must keep bidding until game
+  | 'gameForcing' // must keep bidding until game; may echo an existing force rather than establish a new one
   | 'invitational' // partner can bid or pass
   | 'gamePlacement' // a conventional completion that places the contract at game
   | 'signoff' // asks partner to pass/stop bidding absent interference
