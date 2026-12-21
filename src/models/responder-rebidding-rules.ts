@@ -21,7 +21,8 @@ import { refineSandwichResponderRebid, sandwichResponderRebidApplies, getSandwic
          refineResponderMajorGameTry, responderMajorGameTryApplies,
          getResponderAfterOpenerSplinter, refineResponderOpenerSplinterMajorGame,
          responderOpenerSplinterMajorGameApplies, getResponderAfterStrongJumpShift,
-         responderAfterStrongJumpShiftGameApplies, responderStrongJumpShiftGamePublicMeaning, responderAfterOneNtMajorSlamControl } from './responder-rebidding-functions';
+         responderAfterStrongJumpShiftApplies, responderStrongJumpShiftGamePublicMeaning,
+         responderStrongJumpShiftMajorFitPublicMeaning, responderAfterOneNtMajorSlamControl } from './responder-rebidding-functions';
 
 export const ResponderRebidRules: BidRule[] = [
   //// Selected strong 2C responder continuations (no slam bidding system)
@@ -409,8 +410,10 @@ export const ResponderRebidRules: BidRule[] = [
                'control bid as a signoff or an invitation to Pass.'],
   },
   //// Responder after a natural 2/1 game-forcing new-suit response
-  // Opener's economical rebid has not released the game force. These continuations
+  // Opener's economical rebid has not released the game force.  These continuations
   // distinguish a selected game placement from a forcing, descriptive second bid.
+  // On the descriptive bids, 'gameForcing' echoes the existing 2/1 commitment;
+  // the rule does not create a separate obligation to reach game.
   {
     id: 'responder-rebid-two-over-one-opening-major-game',
     kind: 'responderRebid',
@@ -1794,8 +1797,8 @@ export const ResponderRebidRules: BidRule[] = [
   //
   //// After responder makes a classic strong jump shift
   // The original single-jump response shows 17+ HCP and is game forcing.  These rules
-  // handle clear game placements and stopping at an already-bid game; the remaining
-  // descriptive and slam-oriented continuations require partnership judgment.
+  // handle clear game placements, economical major-fit confirmations, and stopping
+  // at an already-bid game; other descriptive and slam-oriented continuations require judgment.
   {
     id: 'responder-rebid-game-after-strong-responder-jump-shift',
     kind: 'responderRebid',
@@ -1808,11 +1811,30 @@ export const ResponderRebidRules: BidRule[] = [
     callCategory: ['natural', 'signoff'],
     callRefinement: responderStrongJumpShiftGamePublicMeaning,
     deriveCallPublicMeaning: responderStrongJumpShiftGamePublicMeaning,
-    appliesWhen: responderAfterStrongJumpShiftGameApplies,
+    appliesWhen: responderAfterStrongJumpShiftApplies,
     meaning: 'The original strong jump shift already forced game. Choose a known major fit ' +
              'or balanced notrump game; with minimum strong values, accept an appropriate game already bid.',
     guidance: ['A natural game placement does not settle whether the partnership could make slam. ' +
                'Further slam exploration requires judgment.'],
+  },
+  //
+  {
+    id: 'responder-rebid-confirm-major-fit-after-strong-responder-jump-shift',
+    kind: 'responderRebid',
+    title: 'Confirm a major fit economically after a classic strong jump shift',
+    auctionContext: { stage: 'responderRebid', sandwichInterference: ['none', 'suitOvercall', 'takeoutDouble', 'ntOvercall', 'other'], responderRebidAfterSandwich: 'gameForcing', interference: 'none',
+                      openerLevel: 1, openerStrain: 'suit',
+                      responderCall: { kind: 'newSuit', jump: 1 } },
+    agreement: { setting: 'jumpShift', value: 'strong' },
+    calls: ['3H', '3S'],
+    // 'gameForcing' echoes the game force established by the original jump shift.
+    // This fit-showing bid does not establish a separate obligation to reach game.
+    callCategory: ['natural', 'gameForcing'],
+    callRefinement: responderStrongJumpShiftMajorFitPublicMeaning,
+    deriveCallPublicMeaning: responderStrongJumpShiftMajorFitPublicMeaning,
+    appliesWhen: responderAfterStrongJumpShiftApplies,
+    meaning: "Confirm an eight-card or longer fit in a major opener has shown while preserving bidding room.",
+    guidance: ['Opener must continue toward game. Further slam exploration requires judgment.'],
   },
   //
   {

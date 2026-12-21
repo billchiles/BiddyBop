@@ -5,7 +5,6 @@ import { STRAIN_ORDER, type CallEvidence, type BidRule, type BidStage, type Call
 import { getApplicableCandidateCalls, type BidEvalResult, type BiddingTurnStatus,
          type CandidateCallMatch, type OutstandingForce, type RuleEvalResult } from './biddingEvaluation';
 import type { HandFacts, Seat } from './cards';
-import { cheapestBidInStrainAfter, parseSuitBid } from './auction';
 
 ///
 //// Call feedback assembly
@@ -8115,13 +8114,17 @@ export function getNaturalResponderRebidLines(
           return [`Your balanced ${e.hcp}-HCP hand can place the contract in 3NT opposite opener's ` +
             `2NT rebid. Your strong jump shift already forced game; further slam exploration requires judgment ${id}.`];
         }
-        // Mention an economical fit-showing bid in a major opener has shown only when
-        // the three-level call is actually available.  Do not teach its later continuation.
-        const openerRebid = e.openerRebid === undefined ? null : parseSuitBid(e.openerRebid as Call);
-        const economical = fit !== undefined && openerRebid !== null &&
-          (fit.suit === e.openingSuit || fit.suit === e.rebidSuit)
-          ? cheapestBidInStrainAfter(openerRebid, fit.suit) : null;
-        const alternative = fit !== undefined && economical === `3${fit.suit}`
+        if (e.decision === 'majorFit') {
+          return [fitText + `${result.normalizedCall} confirms the fit economically while preserving ` +
+            `room for slam exploration. Your strong jump shift already forced game, so opener must ` +
+            `continue. Further slam exploration requires judgment ${id}.`];
+        }
+        // Mention the economical fit-showing alternative only when it actually qualified.
+        const economical = getApplicableCandidateCalls(result).find((item) =>
+          fit !== undefined && item.call === `3${fit.suit}` &&
+          item.callEvidence?.naturalResponderRebid?.kind === 'strongJumpShift' &&
+          item.callEvidence.naturalResponderRebid.decision === 'majorFit')?.call;
+        const alternative = economical !== undefined
           ? ` An economical ${economical} would also show the fit while leaving more room for slam exploration.` : '';
         return [fitText + (e.openerRebid === '3NT'
           ? `You can choose major-suit game instead of opener's 3NT.`
@@ -8297,9 +8300,10 @@ export function getNaturalResponderRebidFailureLines(result: BidEvalResult): str
             `playing strength without a known fit requires further judgment ${id}.`];
         }
         if (!fit.passed) {
+          const treatment = e.decision === 'majorFit' ? 'three-level fit confirmation' : 'major-suit game';
           return [`Opener has promised at least ${fit.partnerMinimum} ${suit}, and you have ` +
-            `${fit.ownLength}. That guarantees only ${fit.combinedMinimum} cards; the selected major ` +
-            `game requires a known eight-card fit ${id}.`];
+            `${fit.ownLength}. That guarantees only ${fit.combinedMinimum} cards; the selected ` +
+            `${treatment} requires a known eight-card fit ${id}.`];
         }
         // A legal change between already-bid major games is not merely fulfilling a game force.
         if (e.decision === 'majorGame') {

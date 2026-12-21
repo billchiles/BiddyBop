@@ -3525,6 +3525,7 @@ export const OpenerRebidRules: BidRule[] = [
   // In the 2/1 version of 1D-2C, game is already forced.  Follow the chosen natural treatment:
   // rebid 2D with five or more diamonds; otherwise show a four-card major up the line; otherwise
   // usually rebid 2NT, with 3C available when notrump is unattractive.
+  // 'gameForcing' on these descriptive bids echoes the established commitment.
   //
   {
     id: 'opener-rebid-repeat-diamonds-after-minor-two-over-one-new-suit',
@@ -4322,6 +4323,7 @@ export const OpenerRebidRules: BidRule[] = [
   // The following rules are opener rebids after a major opening and 2/1 game-forcing new-suit
   // response.  Game is already forced, so opener describes shape economically and can show extra
   // strength later rather than jumping merely to advertise strength.
+  // 'gameForcing' on these descriptive bids echoes the established commitment.
   //
   {
     id: 'opener-rebid-simple-raise-after-major-two-over-one-new-suit',
@@ -4852,9 +4854,10 @@ export const OpenerRebidRules: BidRule[] = [
   // The following rules are opener continuations after responder makes a single-jump new-suit
   // response.  Under the weak agreement the bid is preemptive and normally ends the auction.
   // Under the classic strong agreement game is already forced, so opener describes fit and shape
-  // economically rather than jumping again merely to advertise strength.  The length and shape
-  // promises in these four natural continuations are used by getResponderAfterStrongJumpShift
-  // to calculate responder's known major fits.
+  // economically rather than jumping again merely to advertise strength.  'gameForcing' on those
+  // calls echoes the original jump shift's commitment; it does not establish a separate obligation.
+  // The length and shape promises in these four natural continuations are used by
+  // getResponderAfterStrongJumpShift to calculate responder's known major fits.
   //
   {
     id: 'opener-rebid-pass-after-weak-jump-shift',
