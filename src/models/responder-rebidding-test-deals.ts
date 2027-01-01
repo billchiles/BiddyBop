@@ -833,6 +833,20 @@ export const RESPONDER_REBID_AFTER_STANDARD_TWO_LEVEL_TEST_DEALS: RuleTestDeal[]
       'responder-rebid-standard-two-level-pass-game',
     ] }],
   },
+  {
+    description: '17 HCP and four clubs: after minimum Standard 2NT, choose notrump game.',
+    practiceAuction: ['1D', 'Pass', '2C', 'Pass', '2NT', 'Pass', '3NT'],
+    requiredSystem: { twoLevelNewSuitResponse: 'standard' },
+    north: { S: 'J875', H: 'KJ9', D: 'KQJ7', C: 'QJ' },
+    east: { S: 'AKQ2', H: '862', D: '9532', C: '72' },
+    south: { S: 'T63', H: 'AQ7', D: 'AT6', C: 'AK83' },
+    west: { S: '94', H: 'T543', D: '84', C: 'T9654' },
+    expectedOpeningCalls: [{ call: '1D', ruleIds: ['open-convenient-minor'] }],
+    expectedResponseCalls: [{ call: '2C', ruleIds: ['respond-to-1d-w/-2c-standard'] }],
+    expectedOpenerRebidCalls: [{ call: '2NT', ruleIds: ['opener-rebid-2nt-after-minor-standard-two-level-new-suit'] }],
+    expectedResponderRebidCalls: [{ call: '3NT', ruleIds: ['responder-rebid-standard-two-level-game-3nt'] }],
+    rejectedResponderRebidCalls: ['Pass'],
+  },
 ];
 
 //// After a 2/1 game-forcing two-level new-suit response
@@ -915,5 +929,19 @@ export const RESPONDER_REBID_AFTER_TWO_OVER_ONE_TEST_DEALS: RuleTestDeal[] = [
       'responder-rebid-two-over-one-forcing-2nt',
     ] }],
     rejectedResponderRebidCalls: ['Pass'],
+  },
+  {
+    description: '17 HCP and four clubs: after 2/1 2S, describe a balanced hand without limiting strength.',
+    practiceAuction: ['1D', 'Pass', '2C', 'Pass', '2S', 'Pass', '2NT'],
+    requiredSystem: { twoLevelNewSuitResponse: 'twoOverOne' },
+    north: { S: 'J875', H: 'KJ9', D: 'KQJ7', C: 'QJ' },
+    east: { S: 'AKQ2', H: '862', D: '9532', C: '72' },
+    south: { S: 'T63', H: 'AQ7', D: 'AT6', C: 'AK83' },
+    west: { S: '94', H: 'T543', D: '84', C: 'T9654' },
+    expectedOpeningCalls: [{ call: '1D', ruleIds: ['open-convenient-minor'] }],
+    expectedResponseCalls: [{ call: '2C', ruleIds: ['respond-to-1d-w/-2c-two-over-one'] }],
+    expectedOpenerRebidCalls: [{ call: '2S', ruleIds: ['opener-rebid-major-after-minor-two-over-one-new-suit'] }],
+    expectedResponderRebidCalls: [{ call: '2NT', ruleIds: ['responder-rebid-two-over-one-forcing-2nt'] }],
+    rejectedResponderRebidCalls: ['Pass', '3NT'],
   },
 ];

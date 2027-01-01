@@ -693,12 +693,21 @@ rebid, or a competitive auction.
 ### Responder's natural 2NT after a 2/1 game force and New Minor Forcing boundary
 
 In an uncontested two-over-one game force, responder's natural 2NT after an
-opener suit rebid describes a balanced 13–16 HCP hand without a preferred known
-major fit. It **does not** require responder to hold a stopper in any unbid suit;
+opener suit rebid describes a balanced 13+ HCP hand without a preferred known
+major fit, with no upper strength limit. It **does not** require responder to hold a stopper in any unbid suit;
 the game force remains in effect and opener must continue. Natural 3NT remains a
 separate contract-placement decision and requires the selected basic stoppers
 in every remaining unbid suit, balanced shape, game-going strength, and no
-preferred major fit.
+preferred major fit.  Economical forcing repetitions of a six-card response suit and slow
+major raises with the selected support and extra values likewise have no upper strength limit.
+Direct game placement and acceptance retain their ordinary game-strength windows.
+
+After Standard 1D–2C–2NT (or the corresponding major-opening auction), a balanced
+responder may Pass with 11–12 HCP or choose 3NT with 13+ HCP when opener's public
+maximum plus responder's HCP is below the selected 33-HCP NT slam guideline.
+Use the same minimum balanced 2NT range as opener: 12–14, or 12–15 specifically
+after 1D–2C with the 16–18 opening NT agreement.  Possible slam strength receives
+judgment guidance; quantitative 4NT is not an executable continuation in this family.
 
 After a one-level natural major response and opener's 12–14 HCP balanced 1NT
 rebid, the trainer's natural signoffs and invitations remain in place. With

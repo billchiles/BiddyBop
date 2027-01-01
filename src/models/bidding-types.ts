@@ -1074,6 +1074,9 @@ export interface CallEvidence {
     // Responder's selected 1NT response created an actual one-round force.
     forcingOneNt?: boolean;
     openerRebid?: string;
+    // Standard minimum 2NT: public opener range plus the acting responder's HCP.
+    minimumNtStrength?: { openerMin: number; openerMax: number; combinedMin: number;
+      combinedMax: number; slamPossible: boolean };
     // Actual opponents' actions, rather than the compact partnership auction.
     sandwichCall?: Call;
     sandwichAdvance?: Call;

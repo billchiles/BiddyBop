@@ -15,7 +15,7 @@ import {
 } from './auction';
 import { getNegativeDoubleImpliedSuits, getOpenerOpeningBid, getResponderBid,
          getWeakTwoOpeningBid, guaranteedFitRequirement, hasBasicSuitStopper, evaluateNtProtection,
-         orderMajorSuitCandidates }
+         orderMajorSuitCandidates, standardTwoLevelMinimumNtRange }
   from './common-rule-helpers';
 
 
@@ -1582,20 +1582,17 @@ function normalResponseSupportMinimum (opening: ParsedSuitBid | null, response: 
 /// two-level response NT ranges and require a real stopper after sandwich competition.
 export function openerStandardTwoLevelMinimumNtApplies (context: RuleEvalContext, system: BiddingSystem,
     treatment: 'quiet' | 'sandwich'): AppliesWhenResult {
-  const opening = getOpenerOpeningBid(context);
-  const response = getResponderBid(context);
-  const max = opening?.strain === 'D' && response?.level === 2 && response.strain === 'C' &&
-    system.oneNtOpening === '16-18' ? 15 : 14;
+  const { min, max } = standardTwoLevelMinimumNtRange(context, system);
   if (treatment === 'sandwich') {
-    return openerSandwichNaturalNtApplies(context, 12, max, 'hcp', 'balanced');
+    return openerSandwichNaturalNtApplies(context, min, max, 'hcp', 'balanced');
   }
   const { hcp, balanced } = context.handFacts;
-  const strengthPass = hcp >= 12 && hcp <= max;
+  const strengthPass = hcp >= min && hcp <= max;
   return { success: strengthPass && balanced, telemetryLines: [
-    `${strengthPass ? 'PASS' : 'FAIL'}: ${hcp} HCP requires 12–${max}.`,
+    `${strengthPass ? 'PASS' : 'FAIL'}: ${hcp} HCP requires ${min}–${max}.`,
     `${balanced ? 'PASS' : 'FAIL'}: balanced is ${balanced}.`,
   ], callEvidence: { requirements: [
-    { kind: 'hcp', actual: hcp, min: 12, max, passed: strengthPass },
+    { kind: 'hcp', actual: hcp, min, max, passed: strengthPass },
     { kind: 'balanced', actual: balanced, passed: balanced },
     { kind: 'rebidShape', shape: 'balanced', passed: balanced },
     { kind: 'shapeProperty', property: 'balanced', actual: balanced, required: true, passed: balanced },

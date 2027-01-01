@@ -11,7 +11,8 @@ import { refineSandwichResponderRebid, sandwichResponderRebidApplies, getSandwic
          responderAfterMajorOneNtStrongApplies, refineResponderAfterMajorOneNtStrongGame,
          responderAfterMinorOneNtApplies, getResponderAfterMinorOneNt, getResponderAfterMinorJumpRepeat,
          responderAfterMinorJumpRepeatApplies, getResponderStandardTwoLevel,
-         refineResponderStandardTwoLevel, responderStandardTwoLevelApplies, getResponderTwoOverOne,
+         refineResponderStandardTwoLevel, responderStandardTwoLevelApplies, responderStandardTwoLevelSlamInterest,
+         getResponderTwoOverOne,
          refineResponderTwoOverOneSuit, responderTwoOverOneApplies, responderTwoOverOneGamePublicMeaning,
          responderTwoOverOneReachedGame, getResponderNtConvention,
          refineResponderNtConventionalMajor, responderNtConventionApplies, getResponderStrongTwoC,
@@ -481,7 +482,7 @@ export const ResponderRebidRules: BidRule[] = [
       !['repeatOpening', 'secondSuit', 'twoNt'].includes(getResponderTwoOverOne(context)?.kind ?? '')
         ? { calls: [] } : refineResponderTwoOverOneSuit(calls, context, 'repeatResponse'),
     appliesWhen: (call, context) => responderTwoOverOneApplies(call, context, 'repeatResponse'),
-    meaning: 'Natural six-card suit; unlike Standard, a 3-level repetition is forcing to game.',
+    meaning: 'Natural six-card suit without an upper strength limit; unlike Standard, a 3-level repetition is forcing to game.',
     guidance: ['Opener must not Pass below game. Support the long suit when suitable or ' +
                'continue describing shape and notrump suitability; the final strain is unresolved.'],
   },
@@ -509,7 +510,7 @@ export const ResponderRebidRules: BidRule[] = [
     calls: ['2NT'], callCategory: ['natural', 'gameForcing'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getResponderTwoOverOne(context) === null ? [] : calls }),
     appliesWhen: (call, context) => responderTwoOverOneApplies(call, context, 'forcingNt'),
-    meaning: 'A natural 2NT rebid describes a balanced hand and remains game forcing; ' +
+    meaning: 'A natural 2NT rebid describes a balanced hand without limiting strength and remains game forcing; ' +
              'no unbid-suit stopper is promised and opener must continue.',
     guidance: ['Opener should further describe suit length, a fit, or notrump suitability. ' +
                'Neither partner may stop below game under this 2/1 agreement.'],
@@ -570,7 +571,7 @@ export const ResponderRebidRules: BidRule[] = [
     callRefinement: (calls, context) => refineResponderStandardTwoLevel(calls, context, 'repeatResponse'),
     callCategory: ['natural', 'signoff'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'repeat' ? refineResponderStandardTwoLevel(calls, context, 'repeatResponse').calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'repeatResponse'),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'repeatResponse'),
     meaning: 'With minimum values and six or more cards in the response suit, rebid it nonforcing ' +
              'after opener has satisfied the one-round force.',
   },
@@ -585,7 +586,7 @@ export const ResponderRebidRules: BidRule[] = [
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     calls: ['Pass'], callCategory: ['signoff'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'raise' ? calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'passRaise'),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'passRaise'),
     meaning: "Opener has raised responder's natural suit, and minimum responder values can stop in partscore.",
   },
   //
@@ -596,7 +597,7 @@ export const ResponderRebidRules: BidRule[] = [
     auctionContext: { stage: 'responderRebid', sandwichInterference: 'none', auction: ['1D', '2C', '2D'] },
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     calls: ['3D'], callCategory: ['natural', 'signoff'],
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'preferDiamonds'),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'preferDiamonds'),
     meaning: "With minimum values and three or more diamonds, prefer opener's five-card-or-longer suit.",
   },
   //
@@ -609,11 +610,11 @@ export const ResponderRebidRules: BidRule[] = [
                       responderCall: { kind: 'newSuit', level: 2, jump: 0 }, openerRebidCall: '2NT' },
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     calls: ['Pass'], callCategory: ['signoff'],
-    deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'minimumNt' ? calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'passNt'),
+    deriveCallPublicMeaning: (calls, context) => ({ calls: getResponderStandardTwoLevel(context)?.kind === 'minimumNt' ? calls : [] }),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'passNt'),
     meaning: "A balanced 11-12 HCP responder may stop in 2NT opposite opener's minimum " +
-             '12-14 HCP rebid; the Standard two-level response forced only one round.',
-    guidance: ['At 12 HCP, game can be close: the partnership may have 24-26 HCP. ' +
+             'balanced rebid; the Standard two-level response forced only one round.',
+    guidance: ['At 12 HCP, game can be close. ' +
                'Passing is a reasonable minimum treatment; stoppers, honors and the quality ' +
                'of the long suit may instead favor 3NT. This is not an automatic game bid.'],
   },
@@ -627,9 +628,9 @@ export const ResponderRebidRules: BidRule[] = [
                       responderCall: { kind: 'newSuit', level: 2, jump: 0 }, openerRebidCall: '2NT' },
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     calls: ['3NT'], callCategory: ['natural', 'signoff'],
-    deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'minimumNt' ? calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'gameNt'),
-    meaning: 'Balanced game-going responder values justify 3NT opposite a minimum 2NT rebid.',
+    deriveCallPublicMeaning: (calls, context) => ({ calls: getResponderStandardTwoLevel(context)?.kind === 'minimumNt' ? calls : [] }),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'gameNt'),
+    meaning: 'Balanced game-going responder values justify 3NT opposite a minimum 2NT rebid when slam strength is not indicated.',
   },
   //
   {
@@ -644,7 +645,7 @@ export const ResponderRebidRules: BidRule[] = [
     callRefinement: (calls, context) => refineResponderStandardTwoLevel(calls, context, 'majorGame'),
     callCategory: ['natural', 'signoff'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'raise' ? refineResponderStandardTwoLevel(calls, context, 'majorGame').calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'majorGame'),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'majorGame'),
     meaning: 'With game values and a known heart fit after opener raises, choose 4H.',
   },
   //
@@ -658,8 +659,25 @@ export const ResponderRebidRules: BidRule[] = [
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     calls: ['Pass'], callCategory: ['signoff'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'gameNt' ? calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'passGame'),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'passGame'),
     meaning: "Opener has placed the contract in notrump game after a Standard natural response.",
+  },
+  //
+  {
+    id: 'responder-rebid-boundary-standard-two-level-nt-slam',
+    kind: 'scopeBoundary',
+    title: 'Possible notrump slam opposite a minimum balanced rebid',
+    auctionContext: { stage: 'responderRebid', sandwichInterference: 'none', openerLevel: 1, openerStrain: 'suit',
+                      responderCall: { kind: 'newSuit', level: 2, jump: 0 }, openerRebidCall: '2NT' },
+    agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
+    scopeBoundaryWhen: (context, system) => ({
+      success: responderStandardTwoLevelSlamInterest(context, system),
+      telemetryLines: ['Check possible combined NT slam strength using opener’s public range.'],
+    }),
+    meaning: 'The partnership may have slam strength opposite opener’s minimum balanced rebid.',
+    guidance: ['With no agreed trump suit, quantitative 4NT may be an appropriate slam invitation.  ' +
+               'Honor quality and playing strength matter; neither slam nor a particular invitation ' +
+               'is automatic.  The app does not judge this slam decision, including stopping in 3NT.'],
   },
   //
   {
@@ -671,7 +689,7 @@ export const ResponderRebidRules: BidRule[] = [
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     scopeBoundaryWhen: (context, system) => ({
       success: system.twoLevelNewSuitResponse === 'standard' &&
-        getResponderStandardTwoLevel(context) !== null,
+        getResponderStandardTwoLevel(context) !== null && !responderStandardTwoLevelSlamInterest(context, system),
       telemetryLines: ['Check the natural Standard one-round-forcing response and opener rebid.'],
     }),
     meaning: 'The Standard two-level response forced opener to bid once, but did not ' +

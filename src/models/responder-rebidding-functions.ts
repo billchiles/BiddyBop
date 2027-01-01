@@ -5,7 +5,7 @@ import { hasPreemptSuitQuality } from './cards';
 import { cheapestBidInStrainAfter, compareSuitBids, getOpeningCallInfo, getOpeningPartnershipCalls,
          getResponderCall, isLegalCall, isContractBid, getStrainFromSuitBid, openerRebidIsReverse, parseSuitBid, responseJump,
          responderPreviouslyPassed } from './auction';
-import { hasBasicSuitStopper, guaranteedFitRequirement } from './common-rule-helpers';
+import { hasBasicSuitStopper, guaranteedFitRequirement, standardTwoLevelMinimumNtRange } from './common-rule-helpers';
 import type { Seat, Suit } from './cards';
 
 //// Responder's selected natural decisions after sandwich interference
@@ -841,6 +841,7 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
   const info = getResponderTwoOverOne(context);
   if (info === null) return { success: false, telemetryLines: ['Not a natural 2/1 game-force auction.'] };
   const f = context.handFacts;
+  // Only game placements and acceptance of game use the ordinary strength window.
   const ordinary = f.hcp >= 13 && f.hcp <= 16;
   const supportPoints = f.totalPointsWShortage;
   const openingMajor = info.opening === 'H' || info.opening === 'S';
@@ -862,13 +863,13 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
         supportPoints <= 17; break;
     case 'openingSlowRaise':
       success = openingMajor && f.lengths[info.opening] >= 3 &&
-        supportPoints >= 17 && supportPoints <= 21 && call === `3${info.opening}` &&
+        supportPoints >= 17 && call === `3${info.opening}` &&
         (info.kind === 'repeatOpening' || info.kind === 'secondSuit' || info.kind === 'twoNt'); break;
     case 'secondMajorGame':
       success = ordinary && newMajor && f.lengths[info.second!] >= 4 &&
         supportPoints <= 17 && call === `4${info.second}`; break;
     case 'repeatResponse':
-      success = ordinary && f.lengths[info.response] >= 6 &&
+      success = f.hcp >= 13 && f.lengths[info.response] >= 6 &&
         (info.kind === 'repeatOpening' || info.kind === 'secondSuit' || info.kind === 'twoNt') &&
         call === `3${info.response}`; break;
     case 'gameNt': {
@@ -881,7 +882,7 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
       break;
     }
     case 'forcingNt': {
-      success = call === '2NT' && ordinary && f.balanced &&
+      success = call === '2NT' && f.hcp >= 13 && f.balanced &&
         (info.kind === 'repeatOpening' || info.kind === 'secondSuit') &&
         ! knownOpeningFit && !(newMajor && f.lengths[info.second!] >= 4);
       // Responder remains game forcing: unbid-suit stoppers are not prerequisites
@@ -974,12 +975,14 @@ export function refineResponderStandardTwoLevel (calls: Call[], context: Auction
 /// Select only straightforward nonforcing signoffs and game placements. The original
 /// one-round force has been satisfied, but responder's 11+ HCP is not an upper bound.
 export function responderStandardTwoLevelApplies (_call: Call, context: RuleEvalContext,
-    choice: 'repeatResponse' | 'passRaise' | 'preferDiamonds' | 'passNt' |
+    system: BiddingSystem, choice: 'repeatResponse' | 'passRaise' | 'preferDiamonds' | 'passNt' |
             'gameNt' | 'majorGame' | 'passGame'): AppliesWhenResult {
   const info = getResponderStandardTwoLevel(context);
   if (info === null) return { success: false, telemetryLines: ['Not a Standard two-level new-suit auction.'] };
   const f = context.handFacts;
   const minimum = f.hcp >= 11 && f.hcp <= 12;
+  const minimumNtStrength = info.kind === 'minimumNt' && (choice === 'passNt' || choice === 'gameNt') ?
+    standardTwoLevelNtStrength(context, system) : undefined;
   let success = false;
   switch (choice) {
     case 'repeatResponse': success = (info.kind === 'repeat' || info.kind === 'minorRepeat') &&
@@ -990,7 +993,7 @@ export function responderStandardTwoLevelApplies (_call: Call, context: RuleEval
       info.kind === 'minorRepeat' && minimum && f.lengths.D >= 3; break;
     case 'passNt': success = info.kind === 'minimumNt' && minimum && f.balanced; break;
     case 'gameNt': success = info.kind === 'minimumNt' && f.balanced &&
-      f.hcp >= 13 && f.hcp <= 16; break;
+      f.hcp >= 13 && minimumNtStrength?.slamPossible === false; break;
     case 'majorGame': success = info.kind === 'raise' && info.response === 'H' &&
       f.totalPointsWShortage >= 13 && f.totalPointsWShortage <= 16; break;
     case 'passGame': success = info.kind === 'gameNt' && f.hcp >= 11 && f.hcp <= 12; break;
@@ -1004,10 +1007,26 @@ export function responderStandardTwoLevelApplies (_call: Call, context: RuleEval
     balanced: f.balanced, openingSuit: info.opening, responseSuit: info.response,
     rebidSuit: null, openingLength: f.lengths[info.opening],
     responseLength: f.lengths[info.response], rebidLength: 0,
+    ...(minimumNtStrength === undefined ? {} : { minimumNtStrength }),
     openerRebid: info.rebid, success,
   } } };
 }
 
+
+/// A balanced responder with possible slam strength needs judgment rather than a routine signoff.
+export function responderStandardTwoLevelSlamInterest (context: RuleEvalContext, system: BiddingSystem): boolean {
+  return getResponderStandardTwoLevel(context)?.kind === 'minimumNt' && context.handFacts.balanced &&
+    context.handFacts.hcp >= 13 && standardTwoLevelNtStrength(context, system).slamPossible;
+}
+
+/// Use only responder's cards and opener's public range; 33 HCP is the selected NT slam guideline.
+function standardTwoLevelNtStrength (context: RuleEvalContext, system: BiddingSystem):
+    NonNullable<NonNullable<CallEvidence['naturalResponderRebid']>['minimumNtStrength']> {
+  const { min, max } = standardTwoLevelMinimumNtRange(context, system);
+  const hcp = context.handFacts.hcp;
+  return { openerMin: min, openerMax: max, combinedMin: hcp + min, combinedMax: hcp + max,
+    slamPossible: hcp + max >= 33 };
+}
 
 /// The first two partnership bids establish a one-round force. Only ordinary natural
 /// Standard responses qualify; the same printed auction under 2/1 is game forcing.

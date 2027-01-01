@@ -315,6 +315,7 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
   const scopeBoundary = result.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
   if (scopeBoundary !== undefined && candidates.length === 0 && reasons.length === 0) {
     lines.push('Choosing a bid here requires additional judgment.');
+    appendStandardNtSlamRange(lines, result);
     appendRuleExplanation(lines, scopeBoundary);
     lines.push('  The app cannot reliably recommend a particular bid here.');
   } else if (result.userCallMatchingRules.length === 0) {
@@ -362,6 +363,7 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
   if (scopeBoundary !== undefined && candidates.length === 0 && reasons.length > 0) {
     lines.push('');
     lines.push('Additional auction guidance:');
+    appendStandardNtSlamRange(lines, result);
     appendRuleExplanation(lines, scopeBoundary);
     lines.push('  This explanation does not recommend Pass.');
   }
@@ -384,6 +386,19 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
     }
   }
   return lines;
+}
+
+/// Show the evaluated Standard NT range at an unresolved slam decision, even if the
+/// student entered a call other than 3NT.  Do not grade the slam choice from this evidence.
+function appendStandardNtSlamRange (lines: string[], result: BidEvalResult): void {
+  const evidence = result.ruleDiagnostics.flatMap((item) => item.candidates)
+    .map((item) => item.callEvidence?.naturalResponderRebid)
+    .find((e) => e?.kind === 'standardTwoLevel' && e.decision === 'gameNt' &&
+      e.balanced && e.minimumNtStrength?.slamPossible === true);
+  const range = evidence?.minimumNtStrength;
+  if (evidence === undefined || range === undefined) return;
+  lines.push(`Your ${evidence.hcp} HCP opposite opener's ${range.openerMin}–${range.openerMax} HCP ` +
+    `give the partnership ${range.combinedMin}–${range.combinedMax} HCP.  Slam may be worth investigating.`);
 }
 
 /// Explain the already evaluated alternative without changing the student's result or auction.
@@ -8065,7 +8080,7 @@ export function getNaturalResponderRebidLines(
       case 'twoOverOne':
         switch (e.decision) {
           case 'forcingNt':
-            return [`Your balanced ${e.hcp}-HCP hand can describe its shape with natural 2NT without promising an unbid-suit stopper. ${e.knownMajorFit ? 'You also have three-card support for opener\'s known five-card major; that fit remains an alternative to explore.' : 'No eight-card fit with opener\'s major is known from your hand.'} The 2/1 game force remains active ${id}.`];
+            return [`Your balanced ${e.hcp}-HCP hand can describe its shape with natural 2NT without promising an unbid-suit stopper. ${e.knownMajorFit ? 'You also have three-card support for opener\'s known five-card major; that fit remains an alternative to explore.' : 'No eight-card fit with opener\'s major is known from your hand.'} This economical description does not limit your strength. The 2/1 game force remains active ${id}.`];
           case 'gameNt':
             return [`Your balanced ${e.hcp}-HCP hand has game values and the required unbid-suit stoppers for 3NT. ${e.knownMajorFit ? 'Three-card support for opener\'s five-card major also gives an eight-card fit worth considering.' : 'No eight-card opener-major fit is known.'} ${id}`];
           case 'openingSlowRaise':
@@ -8073,7 +8088,7 @@ export function getNaturalResponderRebidLines(
           case 'openingGame': case 'secondMajorGame':
             return [`A known major fit and ${e.supportPoints} support points permit a natural game placement. The original 2/1 game force is satisfied ${id}.`];
           case 'repeatResponse':
-            return [`With ${e.responseLength} cards in your original response suit, repeating it describes the length while remaining game forcing under 2/1 ${id}.`];
+            return [`With ${e.responseLength} cards in your original response suit, repeating it describes the length without limiting strength while remaining game forcing under 2/1 ${id}.`];
           case 'passReachedGame':
             return [`Opener has already bid a natural game. The 2/1 game force is fulfilled, so Pass does not violate the agreement ${id}.`];
         }
@@ -8086,10 +8101,15 @@ export function getNaturalResponderRebidLines(
             return [`Opener raised your suit, and your ${e.supportPoints} support points are minimum values. Under Standard, opener has satisfied the one-round force; you may Pass this partscore ${id}.`];
           case 'preferDiamonds':
             return [`With ${e.hcp} HCP and ${e.openingLength} diamonds, prefer opener's repeated five-card-or-longer diamonds. This is nonforcing after the Standard one-round force has been satisfied ${id}.`];
-          case 'passNt':
-            return [`Your balanced ${e.hcp}-HCP hand is minimum opposite opener's 2NT rebid. Standard does not force game, so Pass is reasonable; with marginal game values, 3NT can also deserve consideration ${id}.`];
-          case 'gameNt':
-            return [`Your balanced ${e.hcp}-HCP hand has game values opposite opener's minimum 2NT rebid, so you can choose 3NT ${id}.`];
+          case 'passNt': case 'gameNt': {
+            const range = e.minimumNtStrength;
+            if (range === undefined) return [];
+            const strength = `Your balanced ${e.hcp}-HCP hand opposite opener's ${range.openerMin}–${range.openerMax} HCP ` +
+              `2NT rebid gives the partnership ${range.combinedMin}–${range.combinedMax} HCP.`;
+            return [strength + (e.decision === 'passNt' ?
+              ` Standard does not force game, so Pass is reasonable; with marginal game values, 3NT can also deserve consideration ${id}.` :
+              ` You have game values, so you can choose 3NT ${id}.`)];
+          }
           case 'majorGame':
             return [`Opener raised your heart suit, confirming a fit. Your ${e.supportPoints} support points qualify for game rather than stopping in partscore ${id}.`];
           case 'passGame':
