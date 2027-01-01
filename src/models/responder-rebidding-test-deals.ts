@@ -757,13 +757,13 @@ export const RESPONDER_REBID_AFTER_STANDARD_TWO_LEVEL_TEST_DEALS: RuleTestDeal[]
     rejectedResponderRebidCalls: ['Pass', '3NT'],
   },
   {
-    description: "After the Standard 1D-2C response, a minimum responder can Pass opener's 3C raise.",
+    description: "After the Standard 1D-2C response, a minimum responder can Pass opener's four-card 3C raise.",
     practiceAuction: ['1D', 'Pass', '2C', 'Pass', '3C', 'Pass', 'Pass'],
     requiredSystem: { twoLevelNewSuitResponse: 'standard' },
-    north: { S: 'A', H: 'KJ42', D: 'KJ972', C: 'T82' },
+    north: { S: 'A', H: 'KJ42', D: 'KJ97', C: 'T842' },
     east: { S: 'Q964', H: 'T96', D: 'QT84', C: 'A7' },
     south: { S: 'K72', H: 'Q83', D: 'A5', C: 'Q9653' },
-    west: { S: 'JT853', H: 'A75', D: '63', C: 'KJ4' },
+    west: { S: 'JT853', H: 'A75', D: '632', C: 'KJ' },
     expectedResponderRebidCalls: [{ call: 'Pass', ruleIds: [
       'responder-rebid-standard-two-level-pass-raise',
     ] }],

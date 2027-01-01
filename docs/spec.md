@@ -669,8 +669,11 @@ not exact wording.
   choices.  In this family `4NT` is quantitative, not Blackwood.
 
 - After Standard `1D-2C`, `2H`/`2S` retain ordinary reverse strength.  A cheap `2D` rebid can be
-  five cards when a minimum opener has no better call; responder's five-card club promise means
-  three-card opener support is enough for the natural club raise.
+  five cards when a minimum opener has no better call.  Responder normally shows four or more
+  clubs (11+ HCP in Standard, 13+ and unpassed in 2/1); ordinary club raises require four-card
+  opener support.  Standard 2NT shows balanced 12–14 HCP, or 12–15 when the opening 1NT range
+  is 16–18.  Extra strength without an accurate natural rebid or normal club support receives
+  judgment guidance rather than an artificial raise or an automatic game bid.
 
 - After 2/1 game-forcing `1D-2C`, opener describes shape without traditional reverse-strength
   implications: rebid `2D` with five or more diamonds; otherwise show a four-card major up the
@@ -1135,7 +1138,7 @@ Fallback Pass qualifies through 17 HCP unless constructive competition or a judg
 | 1S–P–2D | 3C, 2H |
 | 1S–P–2H | 3C, 3D |
 
-Standard: normally 11+ HCP, one-round force, not GF. 1D–2C and 1S–2H normally show five cards, other natural two-level responses four, but newSuitThenRaise can use a three-card minor fallback; do not infer stronger public promise or private intended GF. 2/1 with unpassed responder: normally 13+ HCP and established GF, including 1D–2C under app agreement. Later West interference does not cancel prior GF. Standard immediate force may be interrupted.
+Standard: normally 11+ HCP, one-round force, not GF. 1S–2H normally shows five cards; other natural two-level responses, including 1D–2C, normally show four, but newSuitThenRaise can use a three-card minor fallback; do not infer stronger public promise or private intended GF. 2/1 with unpassed responder: normally 13+ HCP and established GF, including 1D–2C under app agreement. Later West interference does not cancel prior GF. Standard immediate force may be interrupted.
 
 Standard natural intervention: economical two-level good 6+ with 13+ HCP or exceptional five with 16+ HCP; economical three-level good 6+ with 15+ HCP. Objective honor test; no additional subjective playing-strength evaluator. No positive Double, NT or established-GF natural intervention. Greater strength is appropriate against two opponents showing values. Ordinary fallback Pass and exceptional-hand boundaries are described below.
 
@@ -1250,13 +1253,13 @@ contract, subject to further bidding.
 
 **Standard two-level new suit.** The original one-round force is interrupted. Preserve
 ordinary support with 12–16 shortage points, using three cards for responder's five-card
-club suit after 1D–2C or five-card heart suit after 1S–2H, otherwise the existing four-card
-support criterion. Retain unchanged six-card major repeats (12–16 length points), nonreverse
+heart suit after 1S–2H and four cards for other ordinary natural responses, including 1D–2C. Retain unchanged six-card major repeats (12–16 length points), nonreverse
 second suits (12–18 length points), genuine reverses (17–21 length points, longer first suit)
 and qualifying voluntary major jump repeats. Standard 1D–2C's normal five-card 2D repeat
 and voluntary 3D jump are blocked by every modeled sandwich overcall in that auction;
-do not enable those declarations or manufacture an alternative repeat. Natural 2NT (12–14 HCP)
-and 3NT (18–19 HCP) require balanced shape and an actual opposing-suit stopper. Retain
+do not enable those declarations or manufacture an alternative repeat. Natural 2NT (12–14 HCP,
+or 12–15 specifically after 1D–2C with the 16–18 opening NT agreement) and 3NT (18–19 HCP)
+require balanced shape and an actual opposing-suit stopper. Retain
 independently qualifying game placements. Minimum fallback Pass uses 12–16 appropriately
 valued points and extra values without an action reach a boundary.
 

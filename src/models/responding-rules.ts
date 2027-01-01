@@ -65,7 +65,7 @@ export const ResponseBidRules: BidRule[] = [
   //
   {
     id: 'respond-to-1d-w/-2c-standard',
-    // Natural 2C response to 1D say 5+-card club suit with enough strength for two-level.
+    // Natural 2C response to 1D shows a 4+-card club suit with enough strength for two-level.
     kind: 'responseBid',
     title: 'After 1D, respond 2C with Standard two-level new-suit values',
     auctionContext: { stage: 'responding', interference: 'none', auction: ['1D'] },
@@ -73,7 +73,7 @@ export const ResponseBidRules: BidRule[] = [
     callCategory: ['forcing', 'natural'],
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard',
                  note: 'Standard: 11+ and forcing, but not forcing to game.' },
-    appliesWhen: { hcp: { min: 11 }, suitLengths: [{ suit: 'C', min: 5 }] },
+    appliesWhen: { hcp: { min: 11 }, suitLengths: [{ suit: 'C', min: 4 }] },
     meaning: 'Natural club response at the two level, forcing but not game forcing.',
   },
   //
@@ -93,16 +93,16 @@ export const ResponseBidRules: BidRule[] = [
       const hcp = context.handFacts.hcp;
       const clubs = context.handFacts.lengths.C;
       return {
-        success: !passed && hcp >= 13 && clubs >= 5,
+        success: !passed && hcp >= 13 && clubs >= 4,
         telemetryLines: [
           `${!passed ? 'PASS' : 'FAIL'}: a previously passed responder cannot establish a 2/1 game force.`,
           `${hcp >= 13 ? 'PASS' : 'FAIL'}: 13+ HCP required; responder has ${hcp}.`,
-          `${clubs >= 5 ? 'PASS' : 'FAIL'}: five or more clubs required; responder has ${clubs}.`,
+          `${clubs >= 4 ? 'PASS' : 'FAIL'}: four or more clubs required; responder has ${clubs}.`,
         ],
         callEvidence: { requirements: [
           { kind: 'responderPreviouslyPassed', actual: passed, required: false, passed: !passed },
           { kind: 'hcp', actual: hcp, min: 13, passed: hcp >= 13 },
-          { kind: 'suitLength', suit: 'C', actual: clubs, min: 5, passed: clubs >= 5 },
+          { kind: 'suitLength', suit: 'C', actual: clubs, min: 4, passed: clubs >= 4 },
         ] },
       };
     },

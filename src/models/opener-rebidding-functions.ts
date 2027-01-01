@@ -987,10 +987,7 @@ export function openerTwoLevelRaiseApplies (_call: Call, context: RuleEvalContex
     minPoints?: number, maxPoints?: number): AppliesWhenResult {
   const opening = getOpenerOpeningBid(context);
   const response = getResponderBid(context);
-  const responseFive = opening !== null && response !== null && response.level === 2 &&
-    ((opening.strain === 'S' && response.strain === 'H') ||
-     (opening.strain === 'D' && response.strain === 'C'));
-  const required = responseFive ? 3 : 4;
+  const required = normalResponseSupportMinimum(opening, response);
   const support = response?.strain === undefined || response.strain === 'NT' ? 0 :
     context.handFacts.lengths[response.strain];
   const points = context.handFacts.totalPointsWShortage;
@@ -1013,8 +1010,8 @@ export function openerTwoLevelRaiseApplies (_call: Call, context: RuleEvalContex
 }
 
 /// refineOpenerRaiseResponderSuitToLevel keeps the raise of responder's natural suit to the
-/// requested level.  Three-card support is enough when responder's bid promised five cards:
-/// non-jump 2H over 1S, or 2C over 1D in the current uncontested treatments.  Competitive callers
+/// requested level.  Three-card support is enough for the normal five-card 2H response to 1S.
+/// Other ordinary new-suit responses use four-card opener support.  Competitive callers
 /// can pass an explicit minimum when the response itself promises five or more cards.
 ///
 export function refineOpenerRaiseResponderSuitToLevel (calls: Call[], context: RuleEvalContext,
@@ -1028,10 +1025,7 @@ export function refineOpenerRaiseResponderSuitToLevel (calls: Call[], context: R
     return { calls: [], telemetryLines: ['No responder new suit is available to raise.'] };
   }
   const responseSuit = response.strain as Suit;
-  const responsePromisesFive = response.level === 2 &&
-    ((opening.strain === 'S' && response.strain === 'H') ||
-     (opening.strain === 'D' && response.strain === 'C'));
-  const minSupport = minimumSupport ?? (responsePromisesFive ? 3 : 4);
+  const minSupport = minimumSupport ?? normalResponseSupportMinimum(opening, response);
   if (context.handFacts.lengths[responseSuit] < minSupport) {
     return {calls: [],
             telemetryLines: [
@@ -1571,14 +1565,41 @@ export function buildOpenerSandwichContinuationEvidence (_call: Call, context: R
     lengths: context.handFacts.lengths, hcp: context.handFacts.hcp } };
 }
 
-/// A natural two-level response promises five cards in these two auctions; otherwise
-/// use the existing four-card support treatment, not the direct-competition five-card promise.
+/// Use the normal responder-suit expectation for shortage valuation after sandwich interference,
+/// not the direct-competition five-card promise.
 export function openerSandwichTwoLevelStrengthApplies (context: RuleEvalContext, minimum: boolean): AppliesWhenResult {
   const opening = getOpenerOpeningBid(context);
   const response = getResponderBid(context);
-  const five = (opening?.strain === 'D' && response?.strain === 'C') ||
-    (opening?.strain === 'S' && response?.strain === 'H');
-  return openerSandwichStrengthApplies(context, minimum, five ? 3 : 4);
+  return openerSandwichStrengthApplies(context, minimum, normalResponseSupportMinimum(opening, response));
+}
+
+/// The ordinary 2H response to 1S shows five hearts; other natural responses normally show four.
+function normalResponseSupportMinimum (opening: ParsedSuitBid | null, response: ParsedSuitBid | null): number {
+  return opening?.strain === 'S' && response?.level === 2 && response.strain === 'H' ? 3 : 4;
+}
+
+/// A balanced 15-count can open 1D under the 16–18 1NT agreement.  Preserve the other
+/// two-level response NT ranges and require a real stopper after sandwich competition.
+export function openerStandardTwoLevelMinimumNtApplies (context: RuleEvalContext, system: BiddingSystem,
+    treatment: 'quiet' | 'sandwich'): AppliesWhenResult {
+  const opening = getOpenerOpeningBid(context);
+  const response = getResponderBid(context);
+  const max = opening?.strain === 'D' && response?.level === 2 && response.strain === 'C' &&
+    system.oneNtOpening === '16-18' ? 15 : 14;
+  if (treatment === 'sandwich') {
+    return openerSandwichNaturalNtApplies(context, 12, max, 'hcp', 'balanced');
+  }
+  const { hcp, balanced } = context.handFacts;
+  const strengthPass = hcp >= 12 && hcp <= max;
+  return { success: strengthPass && balanced, telemetryLines: [
+    `${strengthPass ? 'PASS' : 'FAIL'}: ${hcp} HCP requires 12–${max}.`,
+    `${balanced ? 'PASS' : 'FAIL'}: balanced is ${balanced}.`,
+  ], callEvidence: { requirements: [
+    { kind: 'hcp', actual: hcp, min: 12, max, passed: strengthPass },
+    { kind: 'balanced', actual: balanced, passed: balanced },
+    { kind: 'rebidShape', shape: 'balanced', passed: balanced },
+    { kind: 'shapeProperty', property: 'balanced', actual: balanced, required: true, passed: balanced },
+  ] } };
 }
 
 /// Retain the existing NT ranges and distribution tests, but require a basic stopper

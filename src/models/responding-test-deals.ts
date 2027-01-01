@@ -177,6 +177,30 @@ export const RESPONSE_AFTER_MINOR_OPENING_TEST_DEALS: RuleTestDeal[] = [
     east: { S: 'Q9', H: 'KJT3', D: 'K5', C: 'QT963' },
     west: { S: 'JT53', H: '5', D: 'QJT876', C: 'A7' },
   },
+  {
+    description: '1D-2C Standard: 17 balanced HCP and four clubs need a natural forcing response rather than a limited direct NT bid.',
+    practiceAuction: ['1D', 'Pass', '2C'],
+    requiredSystem: { twoLevelNewSuitResponse: 'standard' },
+    expectedOpeningCalls: [{ call: '1D', ruleIds: ['open-convenient-minor'] }],
+    expectedResponseCalls: [{ call: '2C', ruleIds: ['respond-to-1d-w/-2c-standard'] }],
+    rejectedResponseCalls: ['1NT', '2NT', '3NT'],
+    north: { S: 'J875', H: 'KJ9', D: 'KQJ7', C: 'QJ' },
+    east: { S: 'AKQ2', H: '862', D: '9532', C: '72' },
+    south: { S: 'T63', H: 'AQ7', D: 'AT6', C: 'AK83' },
+    west: { S: '94', H: 'T543', D: '84', C: 'T9654' },
+  },
+  {
+    description: '1D-2C 2/1: 17 balanced HCP and four clubs need a natural forcing response rather than a limited direct NT bid.',
+    practiceAuction: ['1D', 'Pass', '2C'],
+    requiredSystem: { twoLevelNewSuitResponse: 'twoOverOne' },
+    expectedOpeningCalls: [{ call: '1D', ruleIds: ['open-convenient-minor'] }],
+    expectedResponseCalls: [{ call: '2C', ruleIds: ['respond-to-1d-w/-2c-two-over-one'] }],
+    rejectedResponseCalls: ['1NT', '2NT', '3NT'],
+    north: { S: 'J875', H: 'KJ9', D: 'KQJ7', C: 'QJ' },
+    east: { S: 'AKQ2', H: '862', D: '9532', C: '72' },
+    south: { S: 'T63', H: 'AQ7', D: 'AT6', C: 'AK83' },
+    west: { S: '94', H: 'T543', D: '84', C: 'T9654' },
+  },
 ];
 
 //// Responses to one-level major openings

@@ -167,6 +167,7 @@ function runAllRuleTests (): void {
     runSandwichResponderRebidTests,
     runSandwichResponderSecondSuitGuidanceTests,
     runStandardDiamondRebidGuidanceTests,
+    runNaturalTwoClubResponseTests,
     runAuctionAppropriateFailureExplanationTests,
     runSandwichOvercallerRebidTests,
     runSandwichNaturalOneNtAdvanceTests,
@@ -1953,7 +1954,7 @@ function runStandardDiamondRebidGuidanceTests (): number {
   const { board } = makeRuleTestBoard({
     description: 'Standard minimum diamond rebid with an alternative club raise',
     practiceAuction: [...auction, '2D'],
-    north: { S: 'A', H: 'KJ42', D: 'KJ972', C: 'T82' },
+    north: { S: 'A', H: 'KJ4', D: 'KJ972', C: 'T842' },
     south: { S: 'K72', H: 'Q83', D: 'A5', C: 'Q9653' },
   });
   const system = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
@@ -1966,6 +1967,73 @@ function runStandardDiamondRebidGuidanceTests (): number {
     call === '3C') && lines.some((line) => line.includes('Five diamonds are also acceptable')) ? 0 : 1;
   if (failures !== 0) console.error('FAIL Standard diamond rebid guidance with alternative raise.');
   console.log(`${failures} ***FAILURES***. Standard five-card diamond rebid guidance.`);
+  return failures;
+}
+
+/// Protect normal club length, strength, support and public forcing distinctions after 1D–2C.
+function runNaturalTwoClubResponseTests (): number {
+  let failures = 0;
+  const standard = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
+  const twoOverOne = { ...standard, twoLevelNewSuitResponse: 'twoOverOne' as const };
+  const north = { S: 'J875', H: 'KJ9', D: 'KQJ7', C: 'QJ' };
+  const south = { S: 'T63', H: 'AQ7', D: 'AT6', C: 'AK83' };
+  const cases = [
+    { hand: { ...south, D: 'AT63', C: 'AK8' }, hcp: 17, standard: false, twoOverOne: false },
+    { hand: { ...south, H: 'Q87', C: 'A483' }, hcp: 10, standard: false, twoOverOne: false },
+    { hand: { ...south, H: '875' }, hcp: 11, standard: true, twoOverOne: false },
+    { hand: { ...south, H: 'A87', C: 'A483' }, hcp: 12, standard: true, twoOverOne: false },
+    { hand: { ...south, H: 'Q87' }, hcp: 13, standard: true, twoOverOne: true },
+    { hand: south, hcp: 17, standard: true, twoOverOne: true },
+    { hand: { ...south, S: 'T6', C: 'AK863' }, hcp: 17, standard: true, twoOverOne: true },
+  ];
+  for (const test of cases) {
+    const auction: Call[] = ['1D', 'Pass'];
+    const { board } = makeRuleTestBoard({ description: 'Natural two-club response threshold',
+      practiceAuction: [...auction, '2C'], north, south: test.hand });
+    for (const [system, expected, id] of [
+      [standard, test.standard, 'respond-to-1d-w/-2c-standard'],
+      [twoOverOne, test.twoOverOne, 'respond-to-1d-w/-2c-two-over-one'],
+    ] as const) {
+      const result = evaluateUserCall('2C', board, auction, system);
+      if (getHandFacts(board.deal.S).hcp !== test.hcp ||
+          result.userCallMatchingRules.some((rule) => rule.id === id) !== expected) {
+        failures++;
+        console.error(`FAIL ordinary 2C threshold: ${test.hcp} HCP, ${test.hand.C.length} clubs, ${system.twoLevelNewSuitResponse}.`);
+      }
+    }
+  }
+  const prefix: Call[] = ['1D', 'Pass', '2C', 'Pass'];
+  const { board: fifteen } = makeRuleTestBoard({ description: 'Balanced 15-HCP diamond opener',
+    practiceAuction: [...prefix, '2NT'],
+    north: { S: 'AQ7', H: 'KJ9', D: 'AT86', C: 'J95' },
+    south: { S: 'KT6', H: 'AQ7', D: 'K32', C: 'AK83' } });
+  const alternate = { ...standard, oneNtOpening: '16-18' as const };
+  if (evaluateUserCall('2NT', fifteen, prefix, standard).userCallMatchingRules.length !== 0 ||
+      !evaluateUserCall('2NT', fifteen, prefix, alternate).userCallMatchingRules.some((rule) =>
+        rule.id === 'opener-rebid-2nt-after-minor-standard-two-level-new-suit')) {
+    failures++;
+    console.error('FAIL agreement-dependent Standard minimum 2NT.');
+  }
+  const { board: strong } = makeRuleTestBoard({ description: 'Strong unbalanced diamond opener without club fit',
+    practiceAuction: [...prefix, '5C'],
+    north: { S: 'AQ4', H: '4', D: 'AKJ972', C: 'K82' },
+    south: { S: 'K72', H: 'Q83', D: 'Q5', C: 'AJ653' } });
+  const result = evaluateUserCall('5C', strong, prefix, standard);
+  if (getApplicableCandidateCalls(result).length !== 0 ||
+      !result.applicableRules.some((rule) =>
+        rule.id === 'opener-rebid-boundary-exceptional-strong-after-minor-standard-two-level-new-suit')) {
+    failures++;
+    console.error('FAIL exceptional strong Standard diamond opener boundary.');
+  }
+  const support = result.ruleDiagnostics.find((item) =>
+    item.rule.id === 'opener-rebid-game-raise-after-minor-standard-two-level-new-suit')
+    ?.candidates.find((item) => item.call === '5C')?.callEvidence?.requirements
+    ?.find((item) => item.kind === 'partnerSupport');
+  if (support?.kind !== 'partnerSupport' || support.actual !== 3 || support.min !== 4 || support.passed) {
+    failures++;
+    console.error('FAIL structured insufficient club support evidence.');
+  }
+  console.log(`${failures} ***FAILURES***. Natural 1D–2C response and opener rebids.\n`);
   return failures;
 }
 
