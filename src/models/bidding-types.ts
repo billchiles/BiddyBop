@@ -619,6 +619,8 @@ export interface CallEvidence {
           'majorGameOverJacoby' }
     // Pass/NT fallbacks may have several qualifying suit alternatives, including ties.
     | { preferredCalls: Call[]; reason: 'suitBeforeNaturalNt' };
+  shortMinorResponse?: { suit: 'C' | 'D'; length: number; hcp: number;
+    balanced: boolean; noMajor: boolean; ordinaryNt: boolean; previouslyPassed: boolean };
   minorResponseSelection?: {
     preferredCall: Call | null;
     retainedCalls: Call[];
@@ -1054,7 +1056,7 @@ export interface CallEvidence {
   // Responder rebids
   naturalResponderRebid?: {
     kind: 'economical' | 'majorOneNt' | 'minorOneNt' | 'twoOverOne' |
-      'standardTwoLevel' | 'strongSecondSuit' | 'strongJumpShift' | 'sandwich';
+      'standardTwoLevel' | 'minorOneLevel' | 'strongSecondSuit' | 'strongJumpShift' | 'sandwich';
     decision: string;
     hcp: number;
     lengthPoints: number;

@@ -3428,7 +3428,7 @@ export const OpenerRebidRules: BidRule[] = [
     deriveCallPublicMeaning: (calls, context) => openerRaiseResponderSuitPublicMeaning(calls, context, 3),
     appliesWhen: { totalPoints: { min: 12, max: 16, valuation: 'shortage' },
                    supportLength: { min: 4 } },
-    meaning: 'Show an eight-card-or-longer club fit with minimum values.',
+    meaning: 'Show normal four-card or longer club support with minimum values.',
     guidance: ['Responder normally shows four or more clubs; raise with four-card opener support.'],
   },
   //
@@ -3630,7 +3630,7 @@ export const OpenerRebidRules: BidRule[] = [
     appliesWhen: { supportLength: { min: 4 },
                    suitLengths: [{ suit: 'D', max: 4 }, { suit: 'H', max: 3 },
                                  { suit: 'S', max: 3 }] },
-    meaning: 'Confirm a club fit when a natural notrump rebid is unattractive.',
+    meaning: 'Show normal club support when a natural notrump rebid is unattractive.',
     guidance: ['Responder normally shows four or more clubs; this treatment uses four-card opener support.'],
   },
   //

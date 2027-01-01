@@ -877,7 +877,8 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
         suit !== info.opening && suit !== info.response && suit !== info.second);
       success = call === '3NT' && ordinary && f.balanced && ! knownOpeningFit &&
         !(newMajor && f.lengths[info.second!] >= 4) &&
-        (info.kind === 'twoNt' || info.kind === 'repeatOpening' || info.kind === 'secondSuit') &&
+        (info.kind === 'twoNt' || info.kind === 'repeatOpening' || info.kind === 'secondSuit' ||
+          (info.kind === 'raiseResponse' && info.opening === 'D' && info.response === 'C')) &&
         unbid.every((suit) => hasBasicSuitStopper(context, suit));
       break;
     }
@@ -1023,7 +1024,12 @@ export function responderStandardTwoLevelSlamInterest (context: RuleEvalContext,
 function standardTwoLevelNtStrength (context: RuleEvalContext, system: BiddingSystem):
     NonNullable<NonNullable<CallEvidence['naturalResponderRebid']>['minimumNtStrength']> {
   const { min, max } = standardTwoLevelMinimumNtRange(context, system);
-  const hcp = context.handFacts.hcp;
+  return minimumNtStrength(context.handFacts.hcp, min, max);
+}
+
+/// Combined HCP from responder's hand and the public range of a balanced opener.
+function minimumNtStrength (hcp: number, min: number, max: number):
+    NonNullable<NonNullable<CallEvidence['naturalResponderRebid']>['minimumNtStrength']> {
   return { openerMin: min, openerMax: max, combinedMin: hcp + min, combinedMax: hcp + max,
     slamPossible: hcp + max >= 33 };
 }
@@ -1050,6 +1056,34 @@ export function getResponderStandardTwoLevel (context: AuctionEvalContext):
     raised ? 'raise' : rebid === '2NT' ? 'minimumNt' :
     rebid === '3NT' ? 'gameNt' : 'other';
   return { opening: opening[1] as Suit, response: response[1] as Suit, rebid, kind };
+}
+
+//// Natural NT continuations after 1C–1D
+
+/// Opener has either shown 12–14 balanced HCP or made a normal minimum diamond raise.
+/// A diamond raise uses shortage valuation, so do not describe it as a balanced HCP range.
+export function responderMinorOneLevelGameNtApplies (_call: Call, context: RuleEvalContext): AppliesWhenResult {
+  const opening = getOpeningCallInfo(context.dealer, context.auction);
+  const bids = opening === null ? [] : getOpeningPartnershipCalls(context.dealer, context.auction, opening.seat);
+  const rebid = bids[2];
+  const f = context.handFacts;
+  const nt = rebid === '1NT';
+  const range = nt ? minimumNtStrength(f.hcp, 12, 14) : undefined;
+  const missingStoppers = nt ? [] : (['H', 'S'] as Suit[]).filter((suit) => !hasBasicSuitStopper(context, suit));
+  const success = bids.length === 3 && bids[0] === '1C' && bids[1] === '1D' &&
+    f.balanced && f.hcp >= 13 &&
+    (nt ? range?.slamPossible === false : rebid === '2D' && f.hcp <= 16 && missingStoppers.length === 0);
+  return {
+    success,
+    telemetryLines: [`${success ? 'PASS' : 'FAIL'}: natural 3NT after 1C–1D–${rebid}; ${f.hcp} HCP.`],
+    callEvidence: { naturalResponderRebid: {
+      kind: 'minorOneLevel', decision: 'gameNt', hcp: f.hcp, lengthPoints: f.totalPointsWLength,
+      supportPoints: f.totalPointsWShortage, balanced: f.balanced, openingSuit: 'C', responseSuit: 'D',
+      rebidSuit: nt ? null : 'D', openingLength: f.lengths.C, responseLength: f.lengths.D,
+      rebidLength: nt ? 0 : f.lengths.D, openerRebid: rebid, missingStoppers,
+      ...(range === undefined ? {} : { minimumNtStrength: range }), success,
+    } },
+  };
 }
 
 //// Responder after a direct 1NT-3M slam try and opener's side-control reply

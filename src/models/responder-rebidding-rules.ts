@@ -22,7 +22,7 @@ import { refineSandwichResponderRebid, sandwichResponderRebidApplies, getSandwic
          refineResponderMajorGameTry, responderMajorGameTryApplies,
          getResponderAfterOpenerSplinter, refineResponderOpenerSplinterMajorGame,
          responderOpenerSplinterMajorGameApplies, getResponderAfterStrongJumpShift,
-         responderAfterStrongJumpShiftApplies, responderStrongJumpShiftGamePublicMeaning,
+         responderMinorOneLevelGameNtApplies, responderAfterStrongJumpShiftApplies, responderStrongJumpShiftGamePublicMeaning,
          responderStrongJumpShiftMajorFitPublicMeaning, responderAfterOneNtMajorSlamControl } from './responder-rebidding-functions';
 
 export const ResponderRebidRules: BidRule[] = [
@@ -1218,6 +1218,46 @@ export const ResponderRebidRules: BidRule[] = [
              'not implement that convention or its continuations.',
     guidance: ['Those decisions depend on too many variables and judgment for this app to ' +
                'reliably recommend one bid, including Pass.'],
+  },
+  //
+  //// After a natural diamond response to 1C, including a possible short response
+  {
+    id: 'responder-rebid-3nt-after-minor-one-level-minimum-1nt',
+    kind: 'responderRebid',
+    title: 'Choose notrump game after 1C–1D–1NT',
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: 'none',
+                      auction: ['1C', '1D', '1NT'] },
+    calls: ['3NT'], callCategory: ['natural', 'signoff'],
+    deriveCallPublicMeaning: (calls) => ({ calls }),
+    appliesWhen: responderMinorOneLevelGameNtApplies,
+    meaning: 'Place game in notrump with balanced values opposite opener’s minimum 12–14 HCP rebid, below the selected slam guideline.',
+  },
+  //
+  {
+    id: 'responder-rebid-3nt-after-minor-one-level-raise',
+    kind: 'responderRebid',
+    title: 'Choose notrump game after 1C–1D–2D',
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: 'none',
+                      auction: ['1C', '1D', '2D'] },
+    calls: ['3NT'], callCategory: ['natural', 'signoff'],
+    deriveCallPublicMeaning: (calls) => ({ calls }),
+    appliesWhen: responderMinorOneLevelGameNtApplies,
+    meaning: 'With ordinary balanced game values and stoppers in the unbid majors, choose notrump game.',
+    guidance: ['A three-card diamond response does not guarantee an eight-card fit after the raise.  A natural NT contract may be preferable.'],
+  },
+  //
+  {
+    id: 'responder-rebid-boundary-after-minor-one-level-response',
+    kind: 'scopeBoundary',
+    title: 'Further judgment after a natural diamond response to 1C',
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: 'none',
+                      openerCalls: ['1C'], responderCall: { kind: 'newSuit', level: 1, strain: 'D' } },
+    scopeBoundaryWhen: (context) => ({
+      success: context.handFacts.hcp >= 13 && context.handFacts.lengths.D === 3,
+      telemetryLines: ['Strong responder may have started with a three-card diamond suit.'],
+    }),
+    meaning: 'The original natural 1D response forced one round; it need not establish diamonds as trumps.',
+    guidance: ['Remember the actual diamond length if opener raises.  Consider notrump or returning to clubs; further forcing minor-support and slam decisions require judgment.'],
   },
   //
   //// After opener's strong natural 2NT rebid

@@ -702,6 +702,21 @@ preferred major fit.  Economical forcing repetitions of a six-card response suit
 major raises with the selected support and extra values likewise have no upper strength limit.
 Direct game placement and acceptance retain their ordinary game-strength windows.
 
+### Exceptional natural three-card minor responses
+
+After an uncontested 1C or 1D opening, an unpassed responder with 13+ HCP may
+occasionally bid a three-card unbid minor (1D or 2C) when no four-card major exists
+and no ordinary direct natural NT response fits.  Balanced 13–15 HCP still has the
+ordinary 3NT treatment.  The public meanings and forcing obligations are unchanged:
+1D and Standard 2C force one round; 2/1 2C forces game.  No two-card responses or
+new competitive treatment are introduced.  Opener assumes normal four-card length
+and retains ordinary support requirements and shortage valuation, including direct
+minor-game raises.  Explanations distinguish normal support from a guaranteed fit.
+Responder uses actual suit length when choosing the contract; natural 3NT after
+1C–1D–1NT uses the public 12–14 HCP range, and after 1C–1D–2D or 2/1 1D–2C–3C
+requires ordinary balanced game values and stoppers in the unbid majors.  Further
+forcing minor-support decisions are deferred.
+
 After Standard 1D–2C–2NT (or the corresponding major-opening auction), a balanced
 responder may Pass with 11–12 HCP or choose 3NT with 13+ HCP when opener's public
 maximum plus responder's HCP is below the selected 33-HCP NT slam guideline.

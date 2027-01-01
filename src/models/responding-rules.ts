@@ -7,7 +7,7 @@ import {
   guidelineOf17Applies, majorDirectThreeNtApplies, majorTwoLevelNewSuitApplies, minorRaiseApplies,
   majorTwoLevelNewSuitPublicMeaning, responderNewSuitAfterOvercallPublicMeaning,
   jumpOvercallNegativeDoublePublicMeaning, preemptNewSuitPublicMeaning,
-  minorSupportNewSuitApplies, refineLongMajorSupportLimitRaiseFallback,
+  minorSupportNewSuitApplies, shortMinorResponseApplies, refineLongMajorSupportLimitRaiseFallback,
   refineMajorSupportNewSuitFirst, refineMajorTwoLevelNewSuitByLength,
   refineNaturalMajorGameOver2Nt, refineNewSuitByExtraLevels, refineOneLevelNewSuitAfterMinor,
   refineRaisePartnerSuitBy1, refineRaisePartnerSuitBy2, refineRaiseToLevel,
@@ -107,6 +107,52 @@ export const ResponseBidRules: BidRule[] = [
       };
     },
     meaning: 'Natural club response at the two level, forcing to game only by an unpassed responder.',
+  },
+  //
+  // Normal minor responses retain their four-card requirements.  These fallback
+  // rules have the same public meanings, never a separate short-suit signal.
+  {
+    id: 'respond-to-1c-w/-short-1d',
+    kind: 'responseBid',
+    title: 'Keep the auction open with a three-card diamond response',
+    auctionContext: { stage: 'responding', interference: 'none', auction: ['1C'] },
+    calls: ['1D'],
+    callCategory: ['forcing', 'natural'],
+    deriveCallPublicMeaning: (calls, context) => ({ calls: responderPreviouslyPassed(context.dealer, context.auction) ? [] : calls }),
+    priority: { rank: 90 },
+    appliesWhen: shortMinorResponseApplies,
+    meaning: 'A natural 1D response normally shows four or more diamonds, but may be made with three to keep the auction open.',
+    guidance: ['Opener should rebid according to the normal suit expectations.  Responder must remember the actual length when deciding the contract.'],
+  },
+  //
+  {
+    id: 'respond-to-1d-w/-short-2c-standard',
+    kind: 'responseBid',
+    title: 'Keep the auction open with three clubs under Standard',
+    auctionContext: { stage: 'responding', interference: 'none', auction: ['1D'] },
+    calls: ['2C'],
+    callCategory: ['forcing', 'natural'],
+    agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
+    deriveCallPublicMeaning: (calls, context) => ({ calls: responderPreviouslyPassed(context.dealer, context.auction) ? [] : calls }),
+    priority: { rank: 90 },
+    appliesWhen: shortMinorResponseApplies,
+    meaning: 'Natural 2C, occasionally on three clubs when no ordinary response is suitable; forcing for one round.',
+    guidance: ['Opener should rebid normally.  Responder may need to redirect the auction if opener raises clubs.'],
+  },
+  //
+  {
+    id: 'respond-to-1d-w/-short-2c-two-over-one',
+    kind: 'responseBid',
+    title: 'Establish the 2/1 game force with three clubs when needed',
+    auctionContext: { stage: 'responding', interference: 'none', auction: ['1D'] },
+    calls: ['2C'],
+    callCategory: ['gameForcing', 'natural'],
+    agreement: { setting: 'twoLevelNewSuitResponse', value: 'twoOverOne' },
+    deriveCallPublicMeaning: (calls, context) => ({ calls: responderPreviouslyPassed(context.dealer, context.auction) ? [] : calls }),
+    priority: { rank: 90 },
+    appliesWhen: shortMinorResponseApplies,
+    meaning: 'Natural 2C, occasionally on three clubs when no ordinary response is suitable; forcing to game.',
+    guidance: ['Opener should rebid normally.  Responder may need to redirect the auction if opener raises clubs.'],
   },
   //
   //// Minor openings -- Natural notrump responses

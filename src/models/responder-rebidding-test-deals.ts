@@ -90,6 +90,32 @@ export const RESPONDER_REBID_AFTER_MINIMUM_1NT_TEST_DEALS: RuleTestDeal[] = [
     ] }],
     rejectedResponderRebidCalls: ['3S', '3NT'],
   },
+  {
+    description: '17 HCP after a short diamond response and minimum 1NT: place game.',
+    practiceAuction: ['1C', 'Pass', '1D', 'Pass', '1NT', 'Pass', '3NT'],
+    north: { S: 'K72', H: 'Q84', D: 'K5', C: 'A9762' },
+    east: { S: 'J85', H: 'AT92', D: 'T742', C: 'K3' },
+    south: { S: 'A63', H: 'KJ7', D: 'AQ8', C: 'QJ54' },
+    west: { S: 'QT94', H: '653', D: 'J963', C: 'T8' },
+    expectedOpeningCalls: [{ call: '1C', ruleIds: ['open-convenient-minor'] }],
+    expectedResponseCalls: [{ call: '1D', ruleIds: ['respond-to-1c-w/-short-1d'] }],
+    expectedOpenerRebidCalls: [{ call: '1NT', ruleIds: ['opener-rebid-1nt-after-minor-one-level-new-suit'] }],
+    expectedResponderRebidCalls: [{ call: '3NT', ruleIds: ['responder-rebid-3nt-after-minor-one-level-minimum-1nt'] }],
+    rejectedResponderRebidCalls: ['Pass'],
+  },
+  {
+    description: '16 HCP and three diamonds: choose 3NT after normal diamond support.',
+    practiceAuction: ['1C', 'Pass', '1D', 'Pass', '2D', 'Pass', '3NT'],
+    north: { S: 'K7', H: 'Q8', D: 'KJ95', C: 'A9762' },
+    east: { S: 'J852', H: 'AT42', D: '742', C: 'K3' },
+    south: { S: 'A63', H: 'KJ7', D: 'AQ8', C: 'QT54' },
+    west: { S: 'QT94', H: '9653', D: 'T63', C: 'J8' },
+    expectedOpeningCalls: [{ call: '1C', ruleIds: ['open-convenient-minor'] }],
+    expectedResponseCalls: [{ call: '1D', ruleIds: ['respond-to-1c-w/-short-1d'] }],
+    expectedOpenerRebidCalls: [{ call: '2D', ruleIds: ['opener-rebid-simple-raise-after-minor-one-level-new-suit'] }],
+    expectedResponderRebidCalls: [{ call: '3NT', ruleIds: ['responder-rebid-3nt-after-minor-one-level-raise'] }],
+    rejectedResponderRebidCalls: ['Pass'],
+  },
 ];
 
 //// After opener raises responder's one-level major
@@ -847,6 +873,20 @@ export const RESPONDER_REBID_AFTER_STANDARD_TWO_LEVEL_TEST_DEALS: RuleTestDeal[]
     expectedResponderRebidCalls: [{ call: '3NT', ruleIds: ['responder-rebid-standard-two-level-game-3nt'] }],
     rejectedResponderRebidCalls: ['Pass'],
   },
+  {
+    description: '16 HCP with a short club response: choose 3NT opposite minimum 2NT.',
+    practiceAuction: ['1D', 'Pass', '2C', 'Pass', '2NT', 'Pass', '3NT'],
+    requiredSystem: { twoLevelNewSuitResponse: 'standard' },
+    north: { S: 'K72', H: 'Q84', D: 'KJ95', C: 'A76' },
+    east: { S: 'J85', H: 'AT92', D: '74', C: 'KT92' },
+    south: { S: 'A63', H: 'KJ7', D: 'AQ82', C: 'Q54' },
+    west: { S: 'QT94', H: '653', D: 'T63', C: 'J83' },
+    expectedOpeningCalls: [{ call: '1D', ruleIds: ['open-convenient-minor'] }],
+    expectedResponseCalls: [{ call: '2C', ruleIds: ['respond-to-1d-w/-short-2c-standard'] }],
+    expectedOpenerRebidCalls: [{ call: '2NT', ruleIds: ['opener-rebid-2nt-after-minor-standard-two-level-new-suit'] }],
+    expectedResponderRebidCalls: [{ call: '3NT', ruleIds: ['responder-rebid-standard-two-level-game-3nt'] }],
+    rejectedResponderRebidCalls: ['Pass'],
+  },
 ];
 
 //// After a 2/1 game-forcing two-level new-suit response
@@ -943,5 +983,19 @@ export const RESPONDER_REBID_AFTER_TWO_OVER_ONE_TEST_DEALS: RuleTestDeal[] = [
     expectedOpenerRebidCalls: [{ call: '2S', ruleIds: ['opener-rebid-major-after-minor-two-over-one-new-suit'] }],
     expectedResponderRebidCalls: [{ call: '2NT', ruleIds: ['responder-rebid-two-over-one-forcing-2nt'] }],
     rejectedResponderRebidCalls: ['Pass', '3NT'],
+  },
+  {
+    description: '16 HCP with a short club response: choose 3NT after normal club support.',
+    practiceAuction: ['1D', 'Pass', '2C', 'Pass', '3C', 'Pass', '3NT'],
+    requiredSystem: { twoLevelNewSuitResponse: 'twoOverOne' },
+    north: { S: 'K72', H: 'Q8', D: 'KJ95', C: 'A976' },
+    east: { S: 'J85', H: 'AT93', D: 'T63', C: 'JT2' },
+    south: { S: 'A63', H: 'KJ7', D: 'AQ82', C: 'Q54' },
+    west: { S: 'QT94', H: '6542', D: '74', C: 'K83' },
+    expectedOpeningCalls: [{ call: '1D', ruleIds: ['open-convenient-minor'] }],
+    expectedResponseCalls: [{ call: '2C', ruleIds: ['respond-to-1d-w/-short-2c-two-over-one'] }],
+    expectedOpenerRebidCalls: [{ call: '3C', ruleIds: ['opener-rebid-simple-raise-after-minor-two-over-one-new-suit'] }],
+    expectedResponderRebidCalls: [{ call: '3NT', ruleIds: ['responder-rebid-two-over-one-game-3nt'] }],
+    rejectedResponderRebidCalls: ['Pass'],
   },
 ];

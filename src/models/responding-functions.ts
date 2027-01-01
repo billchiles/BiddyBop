@@ -525,6 +525,39 @@ export function minorRaiseApplies (_call: Call, context: RuleEvalContext, minHcp
   };
 }
 
+/// A strong unpassed responder can use a three-card minor when no ordinary new
+/// suit or natural NT response describes the hand.  The ordinary direct 3NT
+/// response covers balanced 13–15 HCP; keep that treatment ahead of this fallback.
+export function shortMinorResponseApplies (call: Call, context: RuleEvalContext): AppliesWhenResult {
+  const opening = getPartnerOpeningBid(context);
+  const suit = call === '1D' && opening?.strain === 'C' ? 'D' :
+    call === '2C' && opening?.strain === 'D' ? 'C' : null;
+  if (suit === null) return { success: false, telemetryLines: ['Not a short minor response.'] };
+  const f = context.handFacts;
+  const passed = responderPreviouslyPassed(context.dealer, context.auction);
+  const length = f.lengths[suit];
+  const noMajor = f.lengths.H < 4 && f.lengths.S < 4;
+  const ordinaryNt = f.balanced && f.hcp >= 13 && f.hcp <= 15;
+  const success = !passed && f.hcp >= 13 && length === 3 && noMajor && !ordinaryNt;
+  return {
+    success,
+    telemetryLines: [
+      `${success ? 'PASS' : 'FAIL'}: three-card ${suit} fallback; ${f.hcp} HCP, ${length} cards, ` +
+      `no four-card major=${noMajor}, ordinary NT=${ordinaryNt}, passed=${passed}.`,
+    ],
+    callEvidence: {
+      shortMinorResponse: { suit, length, hcp: f.hcp, balanced: f.balanced,
+        noMajor, ordinaryNt, previouslyPassed: passed },
+      requirements: [
+        { kind: 'hcp', actual: f.hcp, min: 13, passed: f.hcp >= 13 },
+        { kind: 'suitLength', suit, actual: length, exact: 3, passed: length === 3 },
+        { kind: 'noFourCardMajor', actual: noMajor, passed: noMajor },
+        { kind: 'responderPreviouslyPassed', actual: passed, required: false, passed: !passed },
+      ],
+    },
+  };
+}
+
 /// minorSupportNewSuitApplies handles the strong responder who plans to show minor support later.
 /// Four diamonds support 1D; five clubs support 1C.  The immediate forcing response must still be
 /// a natural new suit with four or more cards.
