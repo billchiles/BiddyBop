@@ -315,8 +315,8 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
   const scopeBoundary = result.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
   if (scopeBoundary !== undefined && candidates.length === 0 && reasons.length === 0) {
     lines.push('Choosing a bid here requires additional judgment.');
-    appendStandardNtSlamRange(lines, result);
-    appendRuleExplanation(lines, scopeBoundary);
+    if (status.kind === 'scopeBoundary') lines.push(...getScopeBoundaryExplanationLines(status));
+    else appendRuleExplanation(lines, scopeBoundary);
     lines.push('  The app cannot reliably recommend a particular bid here.');
   } else if (result.userCallMatchingRules.length === 0) {
     if (reasons.length > 0) {
@@ -363,8 +363,8 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
   if (scopeBoundary !== undefined && candidates.length === 0 && reasons.length > 0) {
     lines.push('');
     lines.push('Additional auction guidance:');
-    appendStandardNtSlamRange(lines, result);
-    appendRuleExplanation(lines, scopeBoundary);
+    if (status.kind === 'scopeBoundary') lines.push(...getScopeBoundaryExplanationLines(status));
+    else appendRuleExplanation(lines, scopeBoundary);
     lines.push('  This explanation does not recommend Pass.');
   }
   // Rule guidance already ends with a blank line; don't add a second one.
@@ -388,17 +388,18 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
   return lines;
 }
 
-/// Show the evaluated Standard NT range at an unresolved slam decision, even if the
-/// student entered a call other than 3NT.  Do not grade the slam choice from this evidence.
-function appendStandardNtSlamRange (lines: string[], result: BidEvalResult): void {
-  const evidence = result.ruleDiagnostics.flatMap((item) => item.candidates)
-    .map((item) => item.callEvidence?.naturalResponderRebid)
-    .find((e) => e?.kind === 'standardTwoLevel' && e.decision === 'gameNt' &&
-      e.balanced && e.minimumNtStrength?.slamPossible === true);
+/// Both the preview and the recorded unjudged call use the evaluated boundary evidence.
+export function getScopeBoundaryExplanationLines (
+    status: Extract<BiddingTurnStatus, { kind: 'scopeBoundary' }>): string[] {
+  const lines: string[] = [];
+  const evidence = status.naturalResponderRebid;
   const range = evidence?.minimumNtStrength;
-  if (evidence === undefined || range === undefined) return;
-  lines.push(`Your ${evidence.hcp} HCP opposite opener's ${range.openerMin}–${range.openerMax} HCP ` +
-    `give the partnership ${range.combinedMin}–${range.combinedMax} HCP.  Slam may be worth investigating.`);
+  if (evidence !== undefined && range !== undefined) {
+    lines.push(`Your ${evidence.hcp} HCP opposite opener's ${range.openerMin}–${range.openerMax} HCP ` +
+      `give the partnership ${range.combinedMin}–${range.combinedMax} HCP.  Slam may be worth investigating.`);
+  }
+  appendRuleExplanation(lines, status.rule);
+  return lines;
 }
 
 /// Explain the already evaluated alternative without changing the student's result or auction.
@@ -462,7 +463,7 @@ function buildUnjudgedCallExplanation(title: string, call: Call,
   switch (status.kind) {
     case 'scopeBoundary':
       lines.push(`The app cannot judge ${call} at this auction-specific decision boundary.`);
-      appendRuleExplanation(lines, status.rule);
+      lines.push(...getScopeBoundaryExplanationLines(status));
       lines.push('This explanation does not recommend Pass or another particular call.');
       break;
     case 'noApplicableRule':

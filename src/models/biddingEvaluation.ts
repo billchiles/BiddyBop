@@ -213,7 +213,8 @@ export type BiddingTurnStatus =
   // A modeled stage has at least one concrete candidate bid that qualifies for this hand.
   | { kind: 'supported'; stage: BidStage }
   // A rule explicitly explains why the trainer cannot select further calls here.
-  | { kind: 'scopeBoundary'; stage: BidStage; rule: BidRule }
+  | { kind: 'scopeBoundary'; stage: BidStage; rule: BidRule;
+      naturalResponderRebid?: CallEvidence['naturalResponderRebid'] }
   // A modeled stage exists, but no concrete rule or explanatory boundary qualifies.
   // Treat this as a missing rule treatment, not successful termination.
   | { kind: 'noApplicableRule'; stage: BidStage; hasAuctionTreatment: boolean }
@@ -236,7 +237,15 @@ export function getBiddingTurnStatus (board: Board, auction: Call[],
   if (getApplicableCandidateCalls(currentRules).length > 0) return { kind: 'supported', stage };
   // did we hit a judgment boundary
   const boundary = currentRules.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
-  if (boundary !== undefined) return { kind: 'scopeBoundary', stage, rule: boundary };
+  if (boundary !== undefined) {
+    // Preserve evaluated NT strength for the unjudged preview and subsequent call feedback.
+    const naturalResponderRebid = currentRules.ruleDiagnostics.flatMap((item) => item.candidates)
+      .map((item) => item.callEvidence?.naturalResponderRebid)
+      .find((e) => e?.kind === 'standardTwoLevel' && e.decision === 'gameNt' &&
+        e.balanced && e.minimumNtStrength?.slamPossible === true);
+    return { kind: 'scopeBoundary', stage, rule: boundary,
+      ...(naturalResponderRebid === undefined ? {} : { naturalResponderRebid }) };
+  }
   return { kind: 'noApplicableRule', stage, hasAuctionTreatment: currentRules.ruleDiagnostics.some(
     ({ rule }) => rule.kind !== 'scopeBoundary') };
 }
