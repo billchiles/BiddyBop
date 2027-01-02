@@ -537,7 +537,8 @@ export function shortMinorResponseApplies (call: Call, context: RuleEvalContext)
   const passed = responderPreviouslyPassed(context.dealer, context.auction);
   const length = f.lengths[suit];
   const noMajor = f.lengths.H < 4 && f.lengths.S < 4;
-  const ordinaryNt = f.balanced && f.hcp >= 13 && f.hcp <= 15;
+  const ordinaryNtRange = f.hcp >= 13 && f.hcp <= 15;
+  const ordinaryNt = ordinaryNtRange && f.balanced;
   const success = !passed && f.hcp >= 13 && length === 3 && noMajor && !ordinaryNt;
   return {
     success,
@@ -546,13 +547,15 @@ export function shortMinorResponseApplies (call: Call, context: RuleEvalContext)
       `no four-card major=${noMajor}, ordinary NT=${ordinaryNt}, passed=${passed}.`,
     ],
     callEvidence: {
-      shortMinorResponse: { suit, length, hcp: f.hcp, balanced: f.balanced,
-        noMajor, ordinaryNt, previouslyPassed: passed },
       requirements: [
         { kind: 'hcp', actual: f.hcp, min: 13, passed: f.hcp >= 13 },
         { kind: 'suitLength', suit, actual: length, exact: 3, passed: length === 3 },
         { kind: 'noFourCardMajor', actual: noMajor, passed: noMajor },
         { kind: 'responderPreviouslyPassed', actual: passed, required: false, passed: !passed },
+        // Within the direct 3NT strength range, only an unbalanced hand needs this fallback.
+        // Outside that range, balance is not a qualification requirement.
+        ...(ordinaryNtRange ? [{ kind: 'shapeProperty' as const, property: 'balanced' as const,
+          actual: f.balanced, required: false, passed: !f.balanced }] : []),
       ],
     },
   };

@@ -16,7 +16,7 @@ import { getBidExplanationLines, getMatchedCallExplanationLines, getRecordedCall
          getCompetitiveResponseLines, getStage6BCompetitiveAlternativeLines,
          getJumpResponseLines, getJumpResponseFailureLines,
          getNaturalNewSuitOvercallLines,
-         getMinorResponseSupportLines, getMajorNoSupportLines, getMajorSupportLines,
+         getMinorResponseSupportLines, getMinorResponseFailureLines, getMajorNoSupportLines, getMajorSupportLines,
          getMajorDirectThreeNtLines, getMajorDirectThreeNtFailureLines,
          getNaturalAdvanceLines, getNaturalOneNtAdvanceLines,
          getTakeoutAdvanceFailureLines, getStrongTwoCResponseLines,
@@ -2012,6 +2012,9 @@ function runShortMinorResponseTests (): number {
         check(getMinorResponseSupportLines(result, matched).some((line) =>
           line.includes('three diamonds') && line.includes('forcing')), 'positive fallback explanation');
         check(getMinorResponseFailureLines(result).length === 0, 'no contradictory four-card rejection');
+      } else if (test.hand.D.length === 3 && test.hand.S.length < 4 && test.hcp >= 13) {
+        check(getMinorResponseFailureLines(result).some((line) => line.includes('ordinary direct 3NT response')),
+          'explain balanced hand in the ordinary NT range');
       }
       const publicMeaning = getCallPublicMeaning('1D', makeAuctionPublicContext('N', prefix, system), system);
       check(publicMeaning.status === 'known' && publicMeaning.categories.includes('forcing') &&
@@ -5888,6 +5891,9 @@ function runInitialResponseExplanationRuleIdentityTests (): number {
     'respond-to-minor-w/-new-suit-one-level-priority',
     'respond-to-1d-w/-2c-standard',
     'respond-to-1d-w/-2c-two-over-one',
+    'respond-to-1c-w/-short-1d',
+    'respond-to-1d-w/-short-2c-standard',
+    'respond-to-1d-w/-short-2c-two-over-one',
     'respond-to-minor-w/-1nt',
     'respond-to-minor-w/-2nt',
     'respond-to-minor-w/-3nt',

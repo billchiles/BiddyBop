@@ -2063,12 +2063,13 @@ export function getMinorResponseSupportLines(result: BidEvalResult, rule: BidRul
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const hcp = minorRequirement(candidate, 'hcp');
-  const shortMinor = candidate.callEvidence?.shortMinorResponse;
+  const shortMinor = shortMinorResponseRequirements(candidate);
   if (shortMinor !== undefined) {
-    const suit = shortMinor.suit === 'D' ? 'diamonds' : 'clubs';
+    const { length, strength, ntShape } = shortMinor;
+    const suit = length.suit === 'D' ? 'diamonds' : 'clubs';
     const force = rule.callCategory?.includes('gameForcing') === true ? 'forces the partnership to game' : 'forces opener to bid once';
-    return [`Your ${shortMinor.hcp} HCP warrant a forcing continuation.  You have no ordinary four-card new suit, and ` +
-      (shortMinor.balanced ? 'your hand is too strong for the ordinary direct 3NT response. ' :
+    return [`Your ${strength.actual} HCP warrant a forcing continuation.  You have no ordinary four-card new suit, and ` +
+      (ntShape === undefined ? 'your strength exceeds the ordinary direct 3NT response range. ' :
         'your distribution does not qualify for an ordinary balanced NT response. ') +
       `Bid your three ${suit} to keep the auction open.  This response ${force}.  ` +
       `If opener raises, remember that an eight-card fit is not necessarily established [${rule.id}].`];
@@ -2165,13 +2166,16 @@ export function getMinorResponseFailureLines(result: BidEvalResult): string[] {
     const ruleId = diagnostic.rule.id;
     const candidate = diagnostic.candidates.find((item) => item.call === entered);
     if (candidate?.ruleApplies !== false) continue;
-    const shortMinor = candidate.callEvidence?.shortMinorResponse;
+    const shortMinor = shortMinorResponseRequirements(candidate);
     if (shortMinor !== undefined) {
-      if (shortMinor.length !== 3) continue;
-      if (shortMinor.previouslyPassed) lines.push(`The short minor fallback is for an unpassed responder [${ruleId}].`);
-      if (shortMinor.hcp < 13) lines.push(`The three-card minor fallback requires 13+ HCP; you have ${shortMinor.hcp} [${ruleId}].`);
-      if (!shortMinor.noMajor) lines.push(`Respond in your four-card or longer major instead of using the short minor fallback [${ruleId}].`);
-      if (shortMinor.ordinaryNt) lines.push(`Your balanced ${shortMinor.hcp} HCP qualify for the ordinary direct 3NT response; a short minor is unnecessary [${ruleId}].`);
+      const { length, strength, noMajor, unpassed, ntShape } = shortMinor;
+      if (!length.passed) continue;
+      if (!unpassed.passed) lines.push(`The short minor fallback is for an unpassed responder [${ruleId}].`);
+      if (!strength.passed) lines.push(`The three-card minor fallback requires ${strength.min}+ HCP; you have ${strength.actual} [${ruleId}].`);
+      if (!noMajor.passed) lines.push(`Respond in your four-card or longer major instead of using the short minor fallback [${ruleId}].`);
+      if (ntShape?.passed === false && noMajor.passed) {
+        lines.push(`Your balanced ${strength.actual} HCP qualify for the ordinary direct 3NT response; a short minor is unnecessary [${ruleId}].`);
+      }
       continue;
     }
     const hcp = minorRequirement(candidate, 'hcp');
@@ -2220,6 +2224,24 @@ function isNaturalTwoClubResponseToOneDiamond (rule: BidRule): boolean {
   return rule.kind === 'responseBid' && rule.auctionContext?.stage === 'responding' &&
     rule.auctionContext.auction?.length === 1 && rule.auctionContext.auction[0] === '1D' &&
     rule.calls?.includes('2C') === true && rule.agreement?.setting === 'twoLevelNewSuitResponse';
+}
+
+/// Recognize the fallback by its auction and evaluated requirements, not its rule ID.
+/// The same evidence serves successful and unsuccessful calls; no private bid flag is retained.
+function shortMinorResponseRequirements (candidate: CandidateCallMatch) {
+  const auction = candidate.rule.auctionContext;
+  const length = minorRequirement(candidate, 'suitLength');
+  const strength = minorRequirement(candidate, 'hcp');
+  const noMajor = minorRequirement(candidate, 'noFourCardMajor');
+  const unpassed = minorRequirement(candidate, 'responderPreviouslyPassed');
+  if (auction?.stage !== 'responding' || auction.auction?.length !== 1 ||
+      !((auction.auction[0] === '1C' && candidate.call === '1D' && length?.suit === 'D') ||
+        (auction.auction[0] === '1D' && candidate.call === '2C' && length?.suit === 'C')) ||
+      length?.exact !== 3 || strength?.min === undefined ||
+      noMajor === undefined || unpassed === undefined) return undefined;
+  const ntShape = candidate.callEvidence?.requirements?.find((item) =>
+    item.kind === 'shapeProperty' && item.property === 'balanced' && item.required === false);
+  return { length, strength, noMajor, unpassed, ntShape };
 }
 
 function minorRequirement<K extends Requirement['kind']>(candidate: CandidateCallMatch,

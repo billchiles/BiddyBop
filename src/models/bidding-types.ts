@@ -619,8 +619,6 @@ export interface CallEvidence {
           'majorGameOverJacoby' }
     // Pass/NT fallbacks may have several qualifying suit alternatives, including ties.
     | { preferredCalls: Call[]; reason: 'suitBeforeNaturalNt' };
-  shortMinorResponse?: { suit: 'C' | 'D'; length: number; hcp: number;
-    balanced: boolean; noMajor: boolean; ordinaryNt: boolean; previouslyPassed: boolean };
   minorResponseSelection?: {
     preferredCall: Call | null;
     retainedCalls: Call[];
