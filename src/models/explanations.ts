@@ -8133,6 +8133,11 @@ export function getNaturalResponderRebidLines(
             return [`Your balanced ${e.hcp}-HCP hand can describe its shape with natural 2NT without promising an unbid-suit stopper. ${e.knownMajorFit ? 'You also have three-card support for opener\'s known five-card major; that fit remains an alternative to explore.' : 'No eight-card fit with opener\'s major is known from your hand.'} This economical description does not limit your strength. The 2/1 game force remains active ${id}.`];
           case 'gameNt':
             return [`Your balanced ${e.hcp}-HCP hand has game values and the required unbid-suit stoppers for 3NT. ${e.knownMajorFit ? 'Three-card support for opener\'s five-card major also gives an eight-card fit worth considering.' : 'No eight-card opener-major fit is known.'} ${id}`];
+          case 'openingMinorRaise': {
+            const fit = minorRequirement(candidate, 'guaranteedFit');
+            if (fit === undefined) return [];
+            return [`Opener has shown at least ${fit.partnerMinimum} diamonds; your ${fit.ownLength} establish at least ${fit.combinedMinimum} combined trumps.  The economical 3D raise shows support without limiting strength and retains the existing game force, leaving room to investigate notrump or slam ${id}.`];
+          }
           case 'openingSlowRaise':
             return [`Your ${e.supportPoints} support points and ${e.openingLength}-card support for opener's major qualify for a slower game-forcing raise. Instead of jumping directly to four of opener's major, it leaves room to consider controls and possible slam interest; opener must continue ${id}.`];
           case 'openingGame': case 'secondMajorGame':
@@ -8146,8 +8151,8 @@ export function getNaturalResponderRebidLines(
       case 'minorOneLevel': {
         const range = e.minimumNtStrength;
         if (range !== undefined) return [`Your balanced ${e.hcp}-HCP hand opposite opener's ${range.openerMin}–${range.openerMax} HCP gives ${range.combinedMin}–${range.combinedMax} combined HCP, enough for 3NT ${id}.`];
-        return [`Your balanced ${e.hcp}-HCP hand and stoppers in both unbid majors support 3NT after opener's diamond raise. ` +
-          (e.responseLength === 3 ? 'Your three diamonds do not guarantee an eight-card fit. ' : '') + id];
+        return [`Your balanced ${e.hcp}-HCP hand and stoppers in both unbid majors support 3NT after opener's ${e.openerRebid === '2C' ? 'club repeat' : 'diamond raise'}. ` +
+          (e.openerRebid === '2D' && e.responseLength === 3 ? 'Your three diamonds do not guarantee an eight-card fit. ' : '') + id];
       }
       case 'standardTwoLevel':
         switch (e.decision) {
@@ -8159,7 +8164,9 @@ export function getNaturalResponderRebidLines(
             return [`With ${e.hcp} HCP and ${e.openingLength} diamonds, prefer opener's repeated five-card-or-longer diamonds. This is nonforcing after the Standard one-round force has been satisfied ${id}.`];
           case 'passNt': case 'gameNt': {
             const range = e.minimumNtStrength;
-            if (range === undefined) return [];
+            if (range === undefined) return e.decision === 'gameNt' && e.openingSuit === 'D' && e.responseSuit === 'C' &&
+              (e.openerRebid === '2D' || e.openerRebid === '3C') ?
+              [`Your balanced ${e.hcp}-HCP hand and basic stoppers in both unbid majors support 3NT after opener's ${e.openerRebid === '2D' ? 'diamond repeat' : 'club raise'}.  Notrump game requires fewer tricks than a minor game ${id}.`] : [];
             const strength = `Your balanced ${e.hcp}-HCP hand opposite opener's ${range.openerMin}–${range.openerMax} HCP ` +
               `2NT rebid gives the partnership ${range.combinedMin}–${range.combinedMax} HCP.`;
             return [strength + (e.decision === 'passNt' ?

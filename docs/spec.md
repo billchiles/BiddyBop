@@ -717,6 +717,24 @@ Responder uses actual suit length when choosing the contract; natural 3NT after
 requires ordinary balanced game values and stoppers in the unbid majors.  Further
 forcing minor-support decisions are deferred.
 
+Strong minor-support hands with no four-card major, fewer than three cards in the
+other minor, and no suitable direct NT response receive explicit judgment guidance.
+The analogous long-major-support gap under newSuitThenRaise is also a boundary;
+Jacoby 2NT, splinters, and the existing conservative limit-raise fallback remain
+available when their agreements and hand requirements qualify. Direct Blackwood
+must not become the automatic sole response for these exceptional support hands;
+its public meaning and ordinary qualification elsewhere remain unchanged.
+
+Quiet natural 3NT after 1C–1D–2C, Standard 1D–2C–2D, or Standard 1D–2C–3C
+uses the selected balanced 13–16 HCP window and basic stoppers in both unbid majors.
+After 2/1 1D–2C–2D, natural 3D with 13+ HCP and three or more diamonds confirms
+at least an eight-card fit opposite the five-card repeat; it does not limit strength
+and retains the established game force. No new Standard forcing minor raise,
+direct responder game raise, two-card response, or inverted minor agreement is introduced.
+These selected thresholds are conservative trainer policy, informed by Karen Walker
+(https://www.kwbridge.com/rebids2.htm) and Larry Cohen's 1D–2C treatment
+(https://larryco.com/bridge-articles/two-over-one-gf-part-10-after-1d-2c).
+
 After Standard 1D–2C–2NT (or the corresponding major-opening auction), a balanced
 responder may Pass with 11–12 HCP or choose 3NT with 13+ HCP when opener's public
 maximum plus responder's HCP is below the selected 33-HCP NT slam guideline.

@@ -8,6 +8,7 @@ import {
   majorTwoLevelNewSuitPublicMeaning, responderNewSuitAfterOvercallPublicMeaning,
   jumpOvercallNegativeDoublePublicMeaning, preemptNewSuitPublicMeaning,
   minorSupportNewSuitApplies, shortMinorResponseApplies, refineLongMajorSupportLimitRaiseFallback,
+  exceptionalMinorSupportResponse, exceptionalMajorSupportResponse, directSuitBlackwoodApplies,
   refineMajorSupportNewSuitFirst, refineMajorTwoLevelNewSuitByLength,
   refineNaturalMajorGameOver2Nt, refineNewSuitByExtraLevels, refineOneLevelNewSuitAfterMinor,
   refineRaisePartnerSuitBy1, refineRaisePartnerSuitBy2, refineRaiseToLevel,
@@ -254,6 +255,23 @@ export const ResponseBidRules: BidRule[] = [
     meaning: 'Start with a forcing new-suit response and plan to show the minor support later.',
   },
   //
+  {
+    id: 'respond-to-minor-boundary-exceptional-strong-support',
+    kind: 'scopeBoundary',
+    title: 'Strong minor support without a suitable forcing response',
+    auctionContext: { stage: 'responding', interference: 'none', openerLevel: 1, openerStrain: 'minor' },
+    scopeBoundaryWhen: (context) => ({
+      success: exceptionalMinorSupportResponse(context),
+      telemetryLines: ['Strong minor support without an ordinary new suit, short-minor fallback or direct NT response.'],
+    }),
+    meaning: 'Your hand has game-going strength and long support for opener’s minor, but the selected agreements do not supply a suitable forcing response.',
+    guidance: [
+      'Neither major has the required four cards. The other minor has fewer than three cards, too short even for our exceptional short-minor response.',
+      'Our natural direct NT responses require balanced distribution and limited strength (1NT 6–10, 2NT 11–12, 3NT 13–15 HCP); your hand is outside those requirements. The ordinary minor limit raise is only invitational.',
+      'Jumping to five of the minor may avoid missing game, but may bypass a better 3NT contract or miss slam potential. Ace asking is not a substitute for exploring strain and strength. Further judgment or a different partnership agreement is needed.',
+    ],
+  },
+  //
   //// Minor openings -- Jump shifts and rare ace asking
   {
     id: 'respond-to-minor-w/-weak-jump-shift-modern',
@@ -303,7 +321,8 @@ export const ResponseBidRules: BidRule[] = [
     calls: ['4NT'],
     callCategory: ['forcing', 'conventional'],
     priority: { rank: -100, note: 'Specialized ace asking; deliberately present last.' },
-    appliesWhen: { hcp: { min: 20 } },
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: directSuitBlackwoodApplies,
     guidance: ['Rare and specialized: Blackwood is not a general slam try.',
                'Use it only when the partnership already has enough playing strength to consider ' +
                'slam and ace count is the specific remaining information needed to choose the ' +
@@ -614,6 +633,24 @@ export const ResponseBidRules: BidRule[] = [
     meaning: 'Non-forcing preemptive raise to game w/ long support and fewer than 10 total points.',
   },
   //
+  {
+    id: 'respond-to-major-boundary-exceptional-strong-support',
+    kind: 'scopeBoundary',
+    title: 'Strong major support without a suitable forcing response',
+    auctionContext: { stage: 'responding', interference: 'none', openerLevel: 1, openerStrain: 'major' },
+    agreement: { setting: 'majorGameForceWithSupport', value: 'newSuitThenRaise' },
+    scopeBoundaryWhen: (context, system) => ({
+      success: exceptionalMajorSupportResponse(context, system),
+      telemetryLines: ['Game-going major support but no usable side-suit response under new-suit-then-raise.'],
+    }),
+    meaning: 'Your support values warrant game, but the selected new-suit-then-raise treatment has no suitable starting bid.',
+    guidance: [
+      'A new major requires four spades over 1H or five hearts over 1S. A new minor normally needs four cards, or at least three for the exceptional fallback. Your side suits are too short.',
+      'An ordinary 1NT response or limit raise would not show these game-going support values. Jacoby 2NT could provide a forcing raise if adopted by the partnership; it is not enabled under this agreement.',
+      'Jumping to four of the major might secure game but risks missing slam, and under our agreements it normally shows a weak preemptive raise. Do not treat direct Blackwood as a general solution.',
+    ],
+  },
+  //
   //// Major openings -- New suits and natural notrump without support
   {
     // maybeSuppress1NTForOneLevelNewSuit prefers the qualifying one-level new suit to 1NT.
@@ -849,7 +886,8 @@ export const ResponseBidRules: BidRule[] = [
     calls: ['4NT'],
     callCategory: ['forcing', 'conventional'],
     priority: { rank: -100, note: 'Specialized ace asking; deliberately present last.' },
-    appliesWhen: { hcp: { min: 20 } },
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: directSuitBlackwoodApplies,
     guidance: ['Rare and specialized: Blackwood is not a general slam try.',
                'Use it only when the partnership already has enough playing strength to consider ' +
                'slam and ace count is the specific remaining information needed to choose the ' +

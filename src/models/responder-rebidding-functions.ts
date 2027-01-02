@@ -837,7 +837,7 @@ export function responderTwoOverOneGamePublicMeaning (calls: Call[], context: Au
 /// sound notrump strain; economical descriptions are forcing, not final contracts.
 export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext,
     choice: 'openingGame' | 'openingSlowRaise' | 'secondMajorGame' |
-            'repeatResponse' | 'gameNt' | 'forcingNt' | 'passReachedGame'): AppliesWhenResult {
+            'repeatResponse' | 'gameNt' | 'forcingNt' | 'passReachedGame' | 'openingMinorRaise'): AppliesWhenResult {
   const info = getResponderTwoOverOne(context);
   if (info === null) return { success: false, telemetryLines: ['Not a natural 2/1 game-force auction.'] };
   const f = context.handFacts;
@@ -849,6 +849,7 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
   const knownOpeningFit = openingMajor && info.kind === 'repeatOpening' &&
     f.lengths[info.opening] >= 2;
   const knownMajorFit = openingMajor && f.lengths[info.opening] >= 3;
+  const diamondFit = choice === 'openingMinorRaise' ? guaranteedFitRequirement(context, 'D', 5, 8) : undefined;
   let success = false;
   switch (choice) {
     case 'passReachedGame': {
@@ -861,6 +862,10 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
     case 'openingGame':
       success = ordinary && knownOpeningFit && call === `4${info.opening}` &&
         supportPoints <= 17; break;
+    case 'openingMinorRaise':
+      success = info.opening === 'D' && info.response === 'C' && info.rebid === '2D' &&
+        call === '3D' && f.hcp >= 13 && diamondFit?.passed === true;
+      break;
     case 'openingSlowRaise':
       success = openingMajor && f.lengths[info.opening] >= 3 &&
         supportPoints >= 17 && call === `3${info.opening}` &&
@@ -895,7 +900,8 @@ export function responderTwoOverOneApplies (call: Call, context: RuleEvalContext
     `${success ? 'PASS' : 'FAIL'}: 2/1 ${choice} after ${info.opening}/${info.response}/${info.rebid}; ` +
     `HCP ${f.hcp}, support points ${supportPoints}, original/response lengths ` +
     `${f.lengths[info.opening]}/${f.lengths[info.response]}.`,
-  ], callEvidence: { naturalResponderRebid: {
+  ], callEvidence: { ...(diamondFit === undefined ? {} : { requirements: [diamondFit,
+      { kind: 'hcp' as const, actual: f.hcp, min: 13, passed: f.hcp >= 13 }] }), naturalResponderRebid: {
       kind: 'twoOverOne', decision: choice, hcp: f.hcp,
       lengthPoints: f.totalPointsWLength,
       supportPoints: f.totalPointsWShortage,
@@ -1058,29 +1064,39 @@ export function getResponderStandardTwoLevel (context: AuctionEvalContext):
   return { opening: opening[1] as Suit, response: response[1] as Suit, rebid, kind };
 }
 
-//// Natural NT continuations after 1C–1D
+//// Natural NT continuations after a new minor response to one of a minor
 
-/// Opener has either shown 12–14 balanced HCP or made a normal minimum diamond raise.
-/// A diamond raise uses shortage valuation, so do not describe it as a balanced HCP range.
-export function responderMinorOneLevelGameNtApplies (_call: Call, context: RuleEvalContext): AppliesWhenResult {
+/// A minimum natural 1NT rebid has a public HCP range; a suit repeat or raise
+/// does not.  Use the conservative ordinary game window and both unbid major
+/// stoppers for the latter.  The rule's auction and agreement select Standard
+/// or the one-level response, independently of the original response length.
+export function responderMinorNewSuitGameNtApplies (_call: Call, context: RuleEvalContext): AppliesWhenResult {
   const opening = getOpeningCallInfo(context.dealer, context.auction);
   const bids = opening === null ? [] : getOpeningPartnershipCalls(context.dealer, context.auction, opening.seat);
   const rebid = bids[2];
+  const oneLevel = bids.length === 3 && bids[0] === '1C' && bids[1] === '1D';
+  const twoLevel = bids.length === 3 && bids[0] === '1D' && bids[1] === '2C';
+  if ((!oneLevel && !twoLevel) || (oneLevel && !['1NT', '2C', '2D'].includes(rebid)) ||
+      (twoLevel && !['2D', '3C'].includes(rebid))) {
+    return { success: false, telemetryLines: ['Not a reviewed natural minor-response continuation.'] };
+  }
+  const openingSuit = oneLevel ? 'C' : 'D';
+  const responseSuit = oneLevel ? 'D' : 'C';
   const f = context.handFacts;
   const nt = rebid === '1NT';
+  const rebidSuit = nt ? null : rebid[1] as Suit;
   const range = nt ? minimumNtStrength(f.hcp, 12, 14) : undefined;
   const missingStoppers = nt ? [] : (['H', 'S'] as Suit[]).filter((suit) => !hasBasicSuitStopper(context, suit));
-  const success = bids.length === 3 && bids[0] === '1C' && bids[1] === '1D' &&
-    f.balanced && f.hcp >= 13 &&
-    (nt ? range?.slamPossible === false : rebid === '2D' && f.hcp <= 16 && missingStoppers.length === 0);
+  const success = f.balanced && f.hcp >= 13 &&
+    (nt ? range?.slamPossible === false : f.hcp <= 16 && missingStoppers.length === 0);
   return {
     success,
-    telemetryLines: [`${success ? 'PASS' : 'FAIL'}: natural 3NT after 1C–1D–${rebid}; ${f.hcp} HCP.`],
+    telemetryLines: [`${success ? 'PASS' : 'FAIL'}: natural 3NT after ${bids.join('–')}; ${f.hcp} HCP.`],
     callEvidence: { naturalResponderRebid: {
-      kind: 'minorOneLevel', decision: 'gameNt', hcp: f.hcp, lengthPoints: f.totalPointsWLength,
-      supportPoints: f.totalPointsWShortage, balanced: f.balanced, openingSuit: 'C', responseSuit: 'D',
-      rebidSuit: nt ? null : 'D', openingLength: f.lengths.C, responseLength: f.lengths.D,
-      rebidLength: nt ? 0 : f.lengths.D, openerRebid: rebid, missingStoppers,
+      kind: oneLevel ? 'minorOneLevel' : 'standardTwoLevel', decision: 'gameNt', hcp: f.hcp, lengthPoints: f.totalPointsWLength,
+      supportPoints: f.totalPointsWShortage, balanced: f.balanced, openingSuit, responseSuit,
+      rebidSuit, openingLength: f.lengths[openingSuit], responseLength: f.lengths[responseSuit],
+      rebidLength: rebidSuit === null ? 0 : f.lengths[rebidSuit], openerRebid: rebid, missingStoppers,
       ...(range === undefined ? {} : { minimumNtStrength: range }), success,
     } },
   };
