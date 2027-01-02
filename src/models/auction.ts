@@ -131,10 +131,18 @@ export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
   return null;
 } // getNextBiddingRuleStage()
 
-/// Recognize only reviewed first responder rebids after an ordinary negative Double.
-/// Both opponents must Pass after the Double; opener's rebid must be the selected
-/// minimum natural NT or cheapest implied minor (both majors already bid).
-/// This public auction calculation is shared with responder's new rules.
+/// getNegativeDoubleResponderRebidInfo recognizes auctions in which opener rebids either a natural
+/// minimum 1NT (12-14 HCP) or an implied minor at the cheapest available level when both majors
+/// have been bid, and responder bid negative double.  For example, it matches the these auction
+/// sequences leading to responder's second bid after a first negative Double bid:
+///   1D - 1S - Double - Pass - 1NT - Pass
+///   1H - 1S - Double - Pass - 2D - Pass
+///
+/// Both opponents must have passed after the Double.  Used to identify the responder-rebid stage
+/// and determine the applicable natural notrump continuation and scope boundary.  Examines only the
+/// public auction, not either partner's hand.  Return null for further interference or other
+/// unsupported opener rebids.
+///
 export function getNegativeDoubleResponderRebidInfo (dealer: Seat, auction: Call[]):
     { opening: Suit; overcall: Suit; rebid: Call; kind: 'minimumNt' | 'minimumMinor' } | null {
   const info = getOpeningCallInfo(dealer, auction);
