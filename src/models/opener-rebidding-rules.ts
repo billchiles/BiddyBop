@@ -1713,6 +1713,7 @@ export const OpenerRebidRules: BidRule[] = [
     },
     calls: ['1NT', '2NT'],
     callCategory: ['natural'],
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
     appliesWhen: openerNegativeDoubleNtApplies,
     meaning: 'Use the ordinary balanced 12-14 or 18-19 HCP NT rebid when that exact level remains.',
     guidance: ['Opener must stop every suit the opponents have bid naturally.  Do not promote an ' +

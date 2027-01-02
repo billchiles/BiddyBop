@@ -23,7 +23,8 @@ import {
   responderCuebidAfterJumpOvercallApplies, responderCuebidAfterOvercallApplies,
   responderJordanTwoNtAfterDoubleApplies, responderNegativeDoubleAfterJumpOvercallApplies,
   responderNegativeDoubleAfterOvercallApplies, responderNotrumpAfterJumpOvercallApplies,
-  responderNotrumpAfterOvercallApplies, responderPassAfterJumpOvercallApplies,
+  responderNotrumpAfterOvercallApplies, responderExceptionalThreeNtAfterOvercallApplies,
+  responderPassAfterJumpOvercallApplies,
   responderWeakJumpRaiseAfterInterferenceApplies, responderWeakTwoLevelNewSuitApplies,
   threeLevelPreemptPassApplies, threeLevelPreemptRaiseApplies, twoNtNaturalMinorForcingApplies,
   weakTwoFourLevelRaiseApplies, weakTwoPassApplies, weakTwoSimpleRaiseApplies
@@ -1494,6 +1495,40 @@ export const ResponseBidRules: BidRule[] = [
              'in the opponent suit.  Not Jacoby or forcing 1NT.',
   },
   //
+  {
+    id: 'respond-over-suit-exceptional-16hcp-3nt',
+    kind: 'responseBid',
+    title: 'Place notrump game with an exceptional 16 HCP after a suit overcall',
+    auctionContext: { stage: 'responding', openerLevel: 1, openerStrain: 'suit',
+                      interference: 'suitOvercall' },
+    calls: ['3NT'],
+    callCategory: ['natural'],
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: responderExceptionalThreeNtAfterOvercallApplies,
+    meaning: 'Natural game placement with exactly 16 HCP, balance, an opposing-suit stopper, no known major fit and no selected forcing alternative.',
+    guidance: ['Ordinary direct 3NT remains 13–15 HCP.  This is a practical exception when competition makes further natural exploration difficult.',
+               'An overcall suggests some opposing strength, but does not rule out slam.  Do not assume a guaranteed enemy HCP count.'],
+  },
+  //
+  {
+    id: 'respond-over-suit-boundary-strong-hand',
+    kind: 'scopeBoundary',
+    title: 'Strong competitive response requiring judgment',
+    auctionContext: { stage: 'responding', openerLevel: 1, openerStrain: 'suit',
+                      interference: 'suitOvercall' },
+    scopeBoundaryWhen: (context) => ({
+      success: context.handFacts.hcp >= 13,
+      telemetryLines: ['Game-going strength without a selected competitive response.'],
+    }),
+    meaning: 'You have game-going strength, but no modeled natural or conventional response fits this hand.',
+    guidance: [
+      'A negative Double requires the specified unbid-suit holdings, normally four cards in both minors when both majors have been bid.  A natural two-level new suit normally requires five cards.',
+      'A support cuebid (a bid of the opponent’s suit) shows invitational-or-better support for opener, not a general forcing or stopper-asking bid.',
+      'Natural notrump requires balance, suitable strength and protection in the opponent’s suit.  Ordinary direct 3NT shows 13–15 HCP; our 16-HCP exception also requires no suitable forcing alternative or known major fit.',
+      'Choosing game, exploring further, or defending the opposing contract requires additional judgment.',
+    ],
+  },
+  //
   //// After an opposing takeout Double -- Competitive responses
   // After a takeout double, the response family changes meaning rather than reusing the
   // uncontested strong-response structure:
@@ -1863,5 +1898,23 @@ export const ResponseBidRules: BidRule[] = [
     meaning: 'Constructive major-suit game bid with 13+ shortage-adjusted support points and 3+ trumps.',
     guidance: ['The weak raise to game with 5+ support remains a separate ' +
                'preemptive alternative; this rule does not calculate playing tricks.'],
+  },
+  //
+  {
+    id: 'respond-over-jump-boundary-strong-hand',
+    kind: 'scopeBoundary',
+    title: 'Strong responder after a jump overcall',
+    auctionContext: { stage: 'responding', openerLevel: 1, openerStrain: 'suit',
+                      interference: 'jumpSuitOvercall' },
+    scopeBoundaryWhen: (context) => ({
+      success: context.handFacts.hcp >= 13,
+      telemetryLines: ['Game-going values with no selected response after preemptive interference.'],
+    }),
+    meaning: 'The preempt has removed bidding room and no modeled constructive call fits this hand.',
+    guidance: [
+      'A natural new suit at the available two or three level needs five cards; a negative Double requires adequate values and the selected unbid-suit holdings.',
+      'A support cuebid (a bid of the opponent’s suit) is available in our selected two-level jump-overcall auctions with game-going major support.  A natural notrump response needs balance, the appropriate limited strength and a stopper.',
+      'Jumping to game may avoid missing game but can bypass the best strain or miss slam.  Further competitive and defensive judgment is outside these selected treatments.',
+    ],
   },
  ];

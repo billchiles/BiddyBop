@@ -3647,6 +3647,12 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
     const call = result.normalizedCall;
     if (hcp === undefined || balanced?.passed !== true ||
         stopper?.passed !== true || stopper.suit === undefined || call === null) return [];
+    if (call === '3NT' && hcp.min === 16 && hcp.max === 16) {
+      return [`Your balanced 16-HCP hand has a stopper in the opponents' ${suitPlural(`1${stopper.suit}` as Call)}. ` +
+        `No selected forcing suit response, negative Double or support cuebid qualifies, and you have no known major fit. ` +
+        `Although ordinary direct 3NT shows 13–15 HCP, placing game is reasonable in this exceptional competitive situation. ` +
+        `The overcall does not rule out slam; this is a practical choice rather than a precise strength guarantee ${id}.`];
+    }
     const meaning = call === '1NT' ? 'nonforcing' :
       call === '2NT' ? 'invitational and nonforcing' : 'a game bid';
     return [`Your balanced hand has ${hcp.actual} HCP and a stopper in the opponents' ` +
@@ -4068,6 +4074,27 @@ export function getCompetitiveResponseFailureLines(result: BidEvalResult): strin
       return [`The weak preemptive ${candidate.call} raise permits at most ` +
         `${facts.maxSupportPoints} total points with shortage; you have ` +
         `${facts.supportPoints} [${id}].`];
+    }
+  }
+  // For a 16-count, explain the exceptional NT treatment before reporting the
+  // ordinary 13–15 limit.  Evidence identifies the treatment without a new ID dependency.
+  if (result.normalizedCall === '3NT') {
+    const exceptional = result.ruleDiagnostics.flatMap((entry) => entry.candidates).find((candidate) => {
+      const strength = minorRequirement(candidate, 'hcp');
+      return isCompetitiveResponderRule(candidate.rule) && candidate.call === '3NT' &&
+        strength?.min === 16 && strength.max === 16 && strength.passed;
+    });
+    if (exceptional !== undefined && !exceptional.ruleApplies) {
+      const id = `[${exceptional.rule.id}]`;
+      const stopper = minorRequirement(exceptional, 'stopper');
+      const balanced = minorRequirement(exceptional, 'balanced');
+      const support = minorRequirement(exceptional, 'partnerSupport');
+      if (balanced?.passed === false) return [`The exceptional 16-HCP 3NT response requires balanced distribution ${id}.`];
+      if (stopper?.passed === false && stopper.suit !== undefined) {
+        return [`The exceptional 16-HCP 3NT response requires a stopper in the opponents' ${suitPlural(`1${stopper.suit}` as Call)}; your hand lacks one ${id}.`];
+      }
+      if (support?.passed === false) return [`With a known major fit, the exceptional 16-HCP 3NT treatment does not apply; describe the fit instead ${id}.`];
+      return [`The exceptional 16-HCP 3NT treatment is for hands without a suitable forcing alternative.  A natural forcing suit, negative Double or support cuebid is available instead ${id}.`];
     }
   }
   const { candidate: nt } = findCallDiagnostic(result, 'respond-over-suit-natural-notrump');
@@ -8148,6 +8175,11 @@ export function getNaturalResponderRebidLines(
             return [`Opener has already bid a natural game. The 2/1 game force is fulfilled, so Pass does not violate the agreement ${id}.`];
         }
         break;
+      case 'negativeDouble': {
+        const range = e.minimumNtStrength;
+        if (range !== undefined) return [`Your balanced ${e.hcp}-HCP hand opposite opener's public ${range.openerMin}–${range.openerMax} HCP gives ${range.combinedMin}–${range.combinedMax} combined HCP.  Opener's natural 1NT also promises an opposing-suit stopper; with no known major fit, 3NT places game ${id}.`];
+        return [`Your balanced ${e.hcp}-HCP hand and basic outside stoppers support natural 3NT after opener's minimum implied-minor rebid.  You have no known major fit; notrump game requires fewer tricks than minor game ${id}.`];
+      }
       case 'minorOneLevel': {
         const range = e.minimumNtStrength;
         if (range !== undefined) return [`Your balanced ${e.hcp}-HCP hand opposite opener's ${range.openerMin}–${range.openerMax} HCP gives ${range.combinedMin}–${range.combinedMax} combined HCP, enough for 3NT ${id}.`];

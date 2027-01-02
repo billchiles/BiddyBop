@@ -1897,6 +1897,14 @@ three-level call into an automatic game. A minimum opener with no selected descr
 Pass and leave responder another turn. If extra values remain but no deterministic action survives,
 a scope boundary explains the competing Pass/bid-on judgment rather than inventing a call.
 
+With both opponents passing after an ordinary negative Double, selected first responder
+rebids now include natural 3NT after opener's minimum 1NT or cheapest implied-minor
+rebid (both majors already bid). After 1NT use the public 12–14 HCP range and the
+33-HCP potential-slam threshold; opener promises an opposing stopper. After an implied
+minor use balanced 13–16 HCP and basic stoppers in outside suits. Avoid a known major
+fit. Other decisions in these reviewed auctions receive judgment guidance; further
+opposing action or a stronger rebid remains outside this selected responder-rebid stage.
+
 After responder's strength-showing Redouble of a takeout Double and advancer's Pass, opener may
 also Pass; this waits for the doubler's next turn and does not create a general penalty-double
 system. If advancer instead makes the selected weak suit escape, opener reaches an explicit
@@ -1908,6 +1916,25 @@ therefore reads responder's physical first action rather than assuming the compa
 auction contains it.
 
 ### Natural notrump and game-going actions
+
+After a natural nonjump suit overcall, ordinary direct NT responses remain 6–10,
+11–12 and 13–15 HCP with balance and an opposing stopper. A separate exceptional
+3NT treatment permits exactly 16 HCP, balance and an opposing stopper when there
+is no known major fit or selected forcing natural suit, negative Double or support
+cuebid. This practical accommodation is not a promise of the opponents' HCP or a
+claim that slam is impossible. Natural new-suit lengths and negative-Double holdings
+remain unchanged (both minors four or longer when both majors were named).
+Strong responders without a suitable action after ordinary or jump suit overcalls
+receive instructional judgment boundaries. Jordan, Redouble, and the opposing 1NT
+boundary retain their existing meanings. See Larry Cohen's After the Opponents
+Overcall (https://www.larryco.com/bridge-articles/after-the-opponents-overcall) for
+the ordinary ranges and suit requirements; the exact 16-count exception is a selected
+trainer policy rather than a universal teaching prescription.
+
+The economical 2/1 diamond raise after 1D–2C–2D also applies following a reviewed
+intervention if the same natural opener rebid and economical 3D remain available,
+advancer passes, and the public game force remains active. No short-minor private
+information or displaced action is used.
 
 After a natural suit overcall, responder's natural 1NT/2NT/3NT bids keep their competitive natural
 meanings on opener's next turn rather than inheriting forcing-1NT or artificial-major-opening

@@ -22,10 +22,42 @@ import { refineSandwichResponderRebid, sandwichResponderRebidApplies, getSandwic
          refineResponderMajorGameTry, responderMajorGameTryApplies,
          getResponderAfterOpenerSplinter, refineResponderOpenerSplinterMajorGame,
          responderOpenerSplinterMajorGameApplies, getResponderAfterStrongJumpShift,
-         responderMinorNewSuitGameNtApplies, responderAfterStrongJumpShiftApplies, responderStrongJumpShiftGamePublicMeaning,
+         responderMinorNewSuitGameNtApplies, negativeDoubleResponderNtPublicMeaning, responderNegativeDoubleGameNtApplies,
+         responderAfterStrongJumpShiftApplies, responderStrongJumpShiftGamePublicMeaning,
          responderStrongJumpShiftMajorFitPublicMeaning, responderAfterOneNtMajorSlamControl } from './responder-rebidding-functions';
 
 export const ResponderRebidRules: BidRule[] = [
+  {
+    id: 'responder-rebid-game-3nt-after-negative-double',
+    kind: 'responderRebid',
+    title: 'Place notrump game after a reviewed minimum negative-Double rebid',
+    auctionContext: { stage: 'responderRebid', interference: 'suitOvercall', sandwichInterference: 'none',
+                      openerLevel: 1, openerStrain: 'suit', responderCall: { kind: 'double' } },
+    calls: ['3NT'], callCategory: ['natural', 'signoff'],
+    callRefinement: (calls, context) => ({ ...negativeDoubleResponderNtPublicMeaning(calls, context),
+      telemetryLines: ['Select only a reviewed minimum NT or implied-minor continuation.'] }),
+    deriveCallPublicMeaning: negativeDoubleResponderNtPublicMeaning,
+    appliesWhen: responderNegativeDoubleGameNtApplies,
+    meaning: 'Natural game placement with sufficient balanced values and suitable protection after opener’s reviewed minimum rebid.',
+    guidance: ['A minimum 1NT rebid promises 12–14 HCP and an opposing stopper.  A cheapest implied-minor rebid instead shows a fit; the selected NT game window is 13–16 HCP with basic outside stoppers.',
+               'Prefer exploring a known major fit; stronger hands may require slam judgment.'],
+  },
+  //
+  {
+    id: 'responder-rebid-boundary-after-negative-double-minimum',
+    kind: 'scopeBoundary',
+    title: 'Further judgment after a minimum negative-Double rebid',
+    auctionContext: { stage: 'responderRebid', interference: 'suitOvercall', sandwichInterference: 'none',
+                      openerLevel: 1, openerStrain: 'suit', responderCall: { kind: 'double' } },
+    scopeBoundaryWhen: (context) => ({
+      success: negativeDoubleResponderNtPublicMeaning(['3NT'], context).calls.length > 0,
+      telemetryLines: ['Reviewed minimum rebid after negative Double; no selected game placement.'],
+    }),
+    meaning: 'The original negative Double has been answered.  Responder now decides whether to stop, invite, choose game or investigate slam.',
+    guidance: ['Use the public strength or fit shown by opener, your actual support and outside stoppers.  A negative Double itself does not limit strength.',
+               'Further partscore, invitation, major-fit and slam decisions in this competitive family require judgment.'],
+  },
+  //
   //// Selected strong 2C responder continuations (no slam bidding system)
   {
     id: 'responder-rebid-strong-2c-waiting-pass-2nt', kind: 'responderRebid',
@@ -491,8 +523,8 @@ export const ResponderRebidRules: BidRule[] = [
     id: 'responder-rebid-two-over-one-raise-opening-diamonds',
     kind: 'responderRebid',
     title: 'Show diamond support economically in the 2/1 game force',
-    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: 'none',
-                      auction: ['1D', '2C', '2D'] },
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: ['none', 'other'],
+                      responderRebidAfterSandwich: 'gameForcing', auction: ['1D', '2C', '2D'] },
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'twoOverOne' },
     calls: ['3D'], callCategory: ['natural', 'gameForcing'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getResponderTwoOverOne(context) === null ? [] : calls }),

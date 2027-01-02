@@ -1197,6 +1197,44 @@ export function responderNegativeDoubleAfterOvercallApplies (_call: Call, contex
   } } };
 }
 
+/// An exceptional 16-count may place game after an ordinary overcall when no
+/// selected forcing description is available.  Reuse the competitive suit, Double
+/// and cuebid qualifications; do not weaken those treatments or assume enemy HCP.
+export function responderExceptionalThreeNtAfterOvercallApplies (call: Call,
+    context: RuleEvalContext): AppliesWhenResult {
+  const auction = getOpenerCallAndOvercallForResponder(context);
+  if (auction === null || call !== '3NT') {
+    return { success: false, telemetryLines: ['Not an exceptional competitive 3NT response.'] };
+  }
+  const f = context.handFacts;
+  const suit = auction.overcall.strain as Suit;
+  const partnerSuit = auction.opening.strain as Suit;
+  const stopper = hasBasicSuitStopper(context, suit);
+  const major = partnerSuit === 'H' || partnerSuit === 'S';
+  const noMajorFit = !major || f.lengths[partnerSuit] < 3;
+  const newSuit = refineResponderNewSuitAfterOvercall(
+    ['1D', '1H', '1S', '2C', '2D', '2H', '2S', '3C', '3D', '3H', '3S'], context);
+  const naturalAlternative = newSuit.calls.length > 0;
+  const doubleAlternative = responderNegativeDoubleAfterOvercallApplies('Double', context).success;
+  const cuebids = refineResponderCuebidAfterOvercall(
+    ['2C', '2D', '2H', '2S', '3C', '3D', '3H', '3S'], context).calls;
+  const cuebidAlternative = cuebids.some((cuebid) => responderCuebidAfterOvercallApplies(cuebid, context).success);
+  const success = f.hcp === 16 && f.balanced && stopper && noMajorFit &&
+    !naturalAlternative && !doubleAlternative && !cuebidAlternative;
+  return { success, telemetryLines: [
+    `${success ? 'PASS' : 'FAIL'}: exceptional 3NT: ${f.hcp} HCP, balanced=${f.balanced}, ` +
+      `opposing stopper=${stopper}, no known major fit=${noMajorFit}.`,
+    `Available forcing alternatives: natural suit=${naturalAlternative}, negative Double=${doubleAlternative}, ` +
+      `support cuebid=${cuebidAlternative}.`,
+  ], callEvidence: { requirements: [
+    { kind: 'hcp', actual: f.hcp, min: 16, max: 16, passed: f.hcp === 16 },
+    { kind: 'balanced', actual: f.balanced, passed: f.balanced },
+    { kind: 'stopper', suit, passed: stopper },
+    ...(major ? [{ kind: 'partnerSupport' as const, suit: partnerSuit,
+      actual: f.lengths[partnerSuit], max: 2, passed: noMajorFit }] : []),
+  ] } };
+}
+
 /// responderNotrumpAfterOvercallApplies checks responder's natural 1NT, 2NT, or 3NT bid
 /// after a suit overcall: suitable HCP, balanced shape, and a stopper in opponent's suit.
 ///

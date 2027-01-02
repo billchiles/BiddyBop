@@ -1055,3 +1055,35 @@ export const RESPONDER_REBID_AFTER_TWO_OVER_ONE_TEST_DEALS: RuleTestDeal[] = [
     rejectedResponderRebidCalls: ['Pass'],
   },
 ];
+
+/// The opponents' actual Passes isolate the reviewed minimum negative-Double rebids.
+export const RESPONDER_REBID_AFTER_NEGATIVE_DOUBLE_TEST_DEALS: RuleTestDeal[] = [
+  {
+    description: 'After negative Double and minimum 1NT, 16 HCP place notrump game using opener\'s public range.',
+    practiceAuction: ['1D', '1S', 'Double', 'Pass', '1NT', 'Pass', '3NT'],
+    north: { S: 'K72', H: 'Q8', D: 'KJ95', C: 'A976' },
+    east: { S: 'QJT98', H: 'AT9', D: 'T6', C: 'KJ8' },
+    south: { S: 'A63', H: 'KJ74', D: 'AQ8', C: 'Q54' },
+    west: { S: '54', H: '6532', D: '7432', C: 'T32' },
+    expectedOpeningCalls: [{ call: '1D', ruleIds: ['open-convenient-minor'] }],
+    expectedOvercallCalls: [{ call: '1S', ruleIds: ['overcall-simple-suit-at-one-level'] }],
+    expectedResponseCalls: [{ call: 'Double', ruleIds: ['respond-over-suit-negative-double'] }],
+    expectedOpenerRebidCalls: [{ call: '1NT', ruleIds: ['opener-rebid-natural-nt-after-negative-double'] }],
+    expectedResponderRebidCalls: [{ call: '3NT', ruleIds: ['responder-rebid-game-3nt-after-negative-double'] }],
+    rejectedResponderRebidCalls: ['Pass'],
+  },
+  {
+    description: 'After both majors are bid, negative Double and minimum 2D, 16 HCP with outside stoppers place notrump game.',
+    practiceAuction: ['1H', '1S', 'Double', 'Pass', '2D', 'Pass', '3NT'],
+    north: { S: 'K7', H: 'AKJ95', D: 'QJ95', C: '82' },
+    east: { S: 'QJT98', H: 'QT8', D: 'T6', C: 'AJ9' },
+    south: { S: 'A63', H: '62', D: 'AK84', C: 'KQT7' },
+    west: { S: '542', H: '743', D: '732', C: '6543' },
+    expectedOpeningCalls: [{ call: '1H', ruleIds: ['open-five-card-major'] }],
+    expectedOvercallCalls: [{ call: '1S', ruleIds: ['overcall-simple-suit-at-one-level'] }],
+    expectedResponseCalls: [{ call: 'Double', ruleIds: ['respond-over-suit-negative-double'] }],
+    expectedOpenerRebidCalls: [{ call: '2D', ruleIds: ['opener-rebid-implied-suit-after-negative-double-minimum'] }],
+    expectedResponderRebidCalls: [{ call: '3NT', ruleIds: ['responder-rebid-game-3nt-after-negative-double'] }],
+    rejectedResponderRebidCalls: ['Pass'],
+  },
+];

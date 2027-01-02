@@ -241,7 +241,7 @@ export function getBiddingTurnStatus (board: Board, auction: Call[],
     // Preserve evaluated NT strength for the unjudged preview and subsequent call feedback.
     const naturalResponderRebid = currentRules.ruleDiagnostics.flatMap((item) => item.candidates)
       .map((item) => item.callEvidence?.naturalResponderRebid)
-      .find((e) => e?.kind === 'standardTwoLevel' && e.decision === 'gameNt' &&
+      .find((e) => (e?.kind === 'standardTwoLevel' || e?.kind === 'negativeDouble') && e.decision === 'gameNt' &&
         e.balanced && e.minimumNtStrength?.slamPossible === true);
     return { kind: 'scopeBoundary', stage, rule: boundary,
       ...(naturalResponderRebid === undefined ? {} : { naturalResponderRebid }) };
@@ -1738,6 +1738,10 @@ function auctionContextRuleMatches (ruleContext: AuctionContext | undefined,
   }
 
   const interference = getDirectInterference(evalContext.dealer, evalContext.auction);
+  // Direct competitive responder rebids are deliberately admitted only for reviewed
+  // families.  Do not expose ordinary quiet continuations merely by reaching this stage.
+  if (evalContext.stage === 'responderRebid' && interference !== 'none' &&
+      ruleContext.interference === undefined) return false;
   // In competitive opener rebid auctions, require the rule to explicitly allow interference or
   // declare the interference condition it matches.
   if (evalContext.stage === 'openerRebid' && interference !== 'none' &&

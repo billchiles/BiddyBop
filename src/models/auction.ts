@@ -122,13 +122,43 @@ export function getNextBiddingRuleStage (dealer: Seat, auction: Call[],
     }
   }
   if (opponentsBid) {
-    return null;
+    return nextSeat === responder && getNegativeDoubleResponderRebidInfo(dealer, auction) !== null
+      ? 'responderRebid' : null;
   }
   if (nextSeat === responder && partnershipCalls.length === 3) {
     return 'responderRebid';
   }
   return null;
 } // getNextBiddingRuleStage()
+
+/// Recognize only reviewed first responder rebids after an ordinary negative Double.
+/// Both opponents must Pass after the Double; opener's rebid must be the selected
+/// minimum natural NT or cheapest implied minor (both majors already bid).
+/// This public auction calculation is shared with responder's new rules.
+export function getNegativeDoubleResponderRebidInfo (dealer: Seat, auction: Call[]):
+    { opening: Suit; overcall: Suit; rebid: Call; kind: 'minimumNt' | 'minimumMinor' } | null {
+  const info = getOpeningCallInfo(dealer, auction);
+  if (info === null || auction.length !== info.index + 6 ||
+      getDirectInterference(dealer, auction) !== 'suitOvercall') return null;
+  const i = info.index;
+  const opening = parseSuitBid(info.call);
+  const overcall = parseSuitBid(auction[i + 1]!);
+  const rebid = auction[i + 4];
+  if (opening === null || opening.level !== 1 || opening.strain === 'NT' ||
+      overcall === null || overcall.strain === 'NT' || overcall.level > 2 ||
+      auction[i + 2] !== 'Double' || auction[i + 3] !== 'Pass' ||
+      auction[i + 5] !== 'Pass' || rebid === undefined ||
+      !isLegalCall(rebid, auction.slice(0, i + 4))) return null;
+  if (rebid === '1NT') {
+    return { opening: opening.strain, overcall: overcall.strain, rebid, kind: 'minimumNt' };
+  }
+  const minor = parseSuitBid(rebid);
+  if ((opening.strain !== 'H' && opening.strain !== 'S') ||
+      (overcall.strain !== 'H' && overcall.strain !== 'S') ||
+      minor === null || (minor.strain !== 'C' && minor.strain !== 'D') ||
+      cheapestBidInStrainAfter(overcall, minor.strain) !== rebid) return null;
+  return { opening: opening.strain, overcall: overcall.strain, rebid, kind: 'minimumMinor' };
+}
 
 /// isSupportedCompetitiveOpenerRebid determines whether the app provides bidding guidance for
 /// opener's first rebid after direct opposing interference.  Coverage depends on the combination of

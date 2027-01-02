@@ -4,7 +4,7 @@ import { oneNtResponseHcpShift } from './bidding-types';
 import { hasPreemptSuitQuality } from './cards';
 import { cheapestBidInStrainAfter, compareSuitBids, getOpeningCallInfo, getOpeningPartnershipCalls,
          getResponderCall, isLegalCall, isContractBid, getStrainFromSuitBid, openerRebidIsReverse, parseSuitBid, responseJump,
-         responderPreviouslyPassed } from './auction';
+         responderPreviouslyPassed, getNegativeDoubleResponderRebidInfo } from './auction';
 import { hasBasicSuitStopper, guaranteedFitRequirement, standardTwoLevelMinimumNtRange } from './common-rule-helpers';
 import type { Seat, Suit } from './cards';
 
@@ -1064,7 +1064,53 @@ export function getResponderStandardTwoLevel (context: AuctionEvalContext):
   return { opening: opening[1] as Suit, response: response[1] as Suit, rebid, kind };
 }
 
-//// Natural NT continuations after a new minor response to one of a minor
+//// Selected natural game placement after a direct negative Double
+
+/// Match only the reviewed physical auction.  The public interpretation must not
+/// depend on the hidden strength or suit lengths of either previous bidder.
+export function negativeDoubleResponderNtPublicMeaning (calls: Call[], context: AuctionEvalContext):
+    { calls: Call[] } {
+  return { calls: getNegativeDoubleResponderRebidInfo(context.dealer, context.auction) === null
+    ? [] : calls.filter((call) => call === '3NT') };
+}
+
+/// Opener's minimum NT promises the selected 12–14 HCP and an opposing stopper.
+/// A cheapest implied-minor rebid has a fit, not a narrowly limited HCP range;
+/// require the ordinary game window and basic stoppers in the outside suits.
+export function responderNegativeDoubleGameNtApplies (_call: Call, context: RuleEvalContext): AppliesWhenResult {
+  const info = getNegativeDoubleResponderRebidInfo(context.dealer, context.auction);
+  if (info === null) return { success: false, telemetryLines: ['Not a reviewed negative-Double continuation.'] };
+  const f = context.handFacts;
+  const nt = info.kind === 'minimumNt';
+  const range = nt ? minimumNtStrength(f.hcp, 12, 14) : undefined;
+  const major = info.opening === 'H' || info.opening === 'S';
+  const knownMajorFit = major && f.lengths[info.opening] >= 3;
+  const rebidSuit = nt ? null : info.rebid[1] as Suit;
+  const outside = nt ? [] : (['C', 'D', 'H', 'S'] as Suit[]).filter((suit) =>
+    suit !== info.opening && suit !== rebidSuit);
+  const missingStoppers = outside.filter((suit) => !hasBasicSuitStopper(context, suit));
+  const strength = f.hcp >= 13 && (range !== undefined ? !range.slamPossible : f.hcp <= 16);
+  const success = strength && f.balanced && !knownMajorFit && missingStoppers.length === 0;
+  const requirements: NonNullable<CallEvidence['requirements']> = [
+    { kind: 'hcp', actual: f.hcp, min: 13, max: nt ? 18 : 16, passed: strength },
+    { kind: 'balanced', actual: f.balanced, passed: f.balanced },
+    ...outside.map((suit) => ({ kind: 'stopper' as const, suit, passed: !missingStoppers.includes(suit) })),
+    ...(major ? [{ kind: 'partnerSupport' as const, suit: info.opening,
+      actual: f.lengths[info.opening], max: 2, passed: !knownMajorFit }] : []),
+  ];
+  return { success, telemetryLines: [
+    `${success ? 'PASS' : 'FAIL'}: natural 3NT after negative Double and ${info.rebid}; ${f.hcp} HCP.`,
+  ], callEvidence: { requirements, naturalResponderRebid: {
+    kind: 'negativeDouble', decision: 'gameNt', hcp: f.hcp, lengthPoints: f.totalPointsWLength,
+    supportPoints: f.totalPointsWShortage, balanced: f.balanced, openingSuit: info.opening,
+    responseSuit: null, rebidSuit, openingLength: f.lengths[info.opening], responseLength: 0,
+    rebidLength: rebidSuit === null ? 0 : f.lengths[rebidSuit], openerRebid: info.rebid,
+    missingStoppers, knownMajorFit,
+    ...(range === undefined ? {} : { minimumNtStrength: range }), success,
+  } } };
+}
+
+/// Natural NT continuations after a new minor response to one of a minor
 
 /// A minimum natural 1NT rebid has a public HCP range; a suit repeat or raise
 /// does not.  Use the conservative ordinary game window and both unbid major

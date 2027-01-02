@@ -106,6 +106,18 @@ export const RESPONDER_AFTER_SUIT_OVERCALL_TEST_DEALS: RuleTestDeal[] = [
     south: { S: '976', H: 'KT', D: '632', C: 'AKQJ8' },
     west: { S: 'J542', H: 'Q853', D: '7', C: 'T642' },
   },
+  {
+    description: '1H-(1S)-3NT: 16 HCP, balance, spade protection and no selected forcing response justify exceptional game placement.',
+    practiceAuction: ['1H', '1S', '3NT'],
+    north: { S: '8', H: 'AKJ95', D: 'Q83', C: 'K762' },
+    east: { S: 'KT9765', H: 'QT8', D: 'JT9', C: 'A' },
+    south: { S: 'AQJ3', H: '62', D: 'AK74', C: 'Q85' },
+    west: { S: '42', H: '743', D: '652', C: 'JT943' },
+    expectedOpeningCalls: [{ call: '1H', ruleIds: ['open-five-card-major'] }],
+    expectedOvercallCalls: [{ call: '1S', ruleIds: ['overcall-simple-suit-at-one-level'] }],
+    expectedResponseCalls: [{ call: '3NT', ruleIds: ['respond-over-suit-exceptional-16hcp-3nt'] }],
+    rejectedResponseCalls: ['Double', '2C', '2D', '2S'],
+  },
 ];
 
 //// Responding after a takeout Double
