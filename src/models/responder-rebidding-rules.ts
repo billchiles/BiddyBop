@@ -11,7 +11,8 @@ import { refineSandwichResponderRebid, sandwichResponderRebidApplies, getSandwic
          responderAfterMajorOneNtStrongApplies, refineResponderAfterMajorOneNtStrongGame,
          responderAfterMinorOneNtApplies, getResponderAfterMinorOneNt, getResponderAfterMinorJumpRepeat,
          responderAfterMinorJumpRepeatApplies, getResponderStandardTwoLevel,
-         refineResponderStandardTwoLevel, responderStandardTwoLevelApplies, getResponderTwoOverOne,
+         refineResponderStandardTwoLevel, responderStandardTwoLevelApplies, responderStandardTwoLevelSlamInterest,
+         getResponderTwoOverOne,
          refineResponderTwoOverOneSuit, responderTwoOverOneApplies, responderTwoOverOneGamePublicMeaning,
          responderTwoOverOneReachedGame, getResponderNtConvention,
          refineResponderNtConventionalMajor, responderNtConventionApplies, getResponderStrongTwoC,
@@ -21,10 +22,42 @@ import { refineSandwichResponderRebid, sandwichResponderRebidApplies, getSandwic
          refineResponderMajorGameTry, responderMajorGameTryApplies,
          getResponderAfterOpenerSplinter, refineResponderOpenerSplinterMajorGame,
          responderOpenerSplinterMajorGameApplies, getResponderAfterStrongJumpShift,
+         responderMinorNewSuitGameNtApplies, negativeDoubleResponderNtPublicMeaning, responderNegativeDoubleGameNtApplies,
          responderAfterStrongJumpShiftApplies, responderStrongJumpShiftGamePublicMeaning,
          responderStrongJumpShiftMajorFitPublicMeaning, responderAfterOneNtMajorSlamControl } from './responder-rebidding-functions';
 
 export const ResponderRebidRules: BidRule[] = [
+  {
+    id: 'responder-rebid-game-3nt-after-negative-double',
+    kind: 'responderRebid',
+    title: 'Place notrump game after a reviewed minimum negative-Double rebid',
+    auctionContext: { stage: 'responderRebid', interference: 'suitOvercall', sandwichInterference: 'none',
+                      openerLevel: 1, openerStrain: 'suit', responderCall: { kind: 'double' } },
+    calls: ['3NT'], callCategory: ['natural', 'signoff'],
+    callRefinement: (calls, context) => ({ ...negativeDoubleResponderNtPublicMeaning(calls, context),
+      telemetryLines: ['Select only a reviewed minimum NT or implied-minor continuation.'] }),
+    deriveCallPublicMeaning: negativeDoubleResponderNtPublicMeaning,
+    appliesWhen: responderNegativeDoubleGameNtApplies,
+    meaning: 'Natural game placement with sufficient balanced values and suitable protection after opener’s reviewed minimum rebid.',
+    guidance: ['A minimum 1NT rebid promises 12–14 HCP and an opposing stopper.  A cheapest implied-minor rebid instead shows a fit; the selected NT game window is 13–16 HCP with basic outside stoppers.',
+               'Prefer exploring a known major fit; stronger hands may require slam judgment.'],
+  },
+  //
+  {
+    id: 'responder-rebid-boundary-after-negative-double-minimum',
+    kind: 'scopeBoundary',
+    title: 'Further judgment after a minimum negative-Double rebid',
+    auctionContext: { stage: 'responderRebid', interference: 'suitOvercall', sandwichInterference: 'none',
+                      openerLevel: 1, openerStrain: 'suit', responderCall: { kind: 'double' } },
+    scopeBoundaryWhen: (context) => ({
+      success: negativeDoubleResponderNtPublicMeaning(['3NT'], context).calls.length > 0,
+      telemetryLines: ['Reviewed minimum rebid after negative Double; no selected game placement.'],
+    }),
+    meaning: 'The original negative Double has been answered.  Responder now decides whether to stop, invite, choose game or investigate slam.',
+    guidance: ['Use the public strength or fit shown by opener, your actual support and outside stoppers.  A negative Double itself does not limit strength.',
+               'Further partscore, invitation, major-fit and slam decisions in this competitive family require judgment.'],
+  },
+  //
   //// Selected strong 2C responder continuations (no slam bidding system)
   {
     id: 'responder-rebid-strong-2c-waiting-pass-2nt', kind: 'responderRebid',
@@ -481,9 +514,23 @@ export const ResponderRebidRules: BidRule[] = [
       !['repeatOpening', 'secondSuit', 'twoNt'].includes(getResponderTwoOverOne(context)?.kind ?? '')
         ? { calls: [] } : refineResponderTwoOverOneSuit(calls, context, 'repeatResponse'),
     appliesWhen: (call, context) => responderTwoOverOneApplies(call, context, 'repeatResponse'),
-    meaning: 'Natural six-card suit; unlike Standard, a 3-level repetition is forcing to game.',
+    meaning: 'Natural six-card suit without an upper strength limit; unlike Standard, a 3-level repetition is forcing to game.',
     guidance: ['Opener must not Pass below game. Support the long suit when suitable or ' +
                'continue describing shape and notrump suitability; the final strain is unresolved.'],
+  },
+  //
+  {
+    id: 'responder-rebid-two-over-one-raise-opening-diamonds',
+    kind: 'responderRebid',
+    title: 'Show diamond support economically in the 2/1 game force',
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: ['none', 'other'],
+                      responderRebidAfterSandwich: 'gameForcing', auction: ['1D', '2C', '2D'] },
+    agreement: { setting: 'twoLevelNewSuitResponse', value: 'twoOverOne' },
+    calls: ['3D'], callCategory: ['natural', 'gameForcing'],
+    deriveCallPublicMeaning: (calls, context) => ({ calls: getResponderTwoOverOne(context) === null ? [] : calls }),
+    appliesWhen: (call, context) => responderTwoOverOneApplies(call, context, 'openingMinorRaise'),
+    meaning: 'Confirm diamond support opposite five or more diamonds without limiting strength. The previously established game force remains active.',
+    guidance: ['Keep room to investigate notrump, a minor game or slam rather than jumping to five diamonds.'],
   },
   //
   {
@@ -509,7 +556,7 @@ export const ResponderRebidRules: BidRule[] = [
     calls: ['2NT'], callCategory: ['natural', 'gameForcing'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getResponderTwoOverOne(context) === null ? [] : calls }),
     appliesWhen: (call, context) => responderTwoOverOneApplies(call, context, 'forcingNt'),
-    meaning: 'A natural 2NT rebid describes a balanced hand and remains game forcing; ' +
+    meaning: 'A natural 2NT rebid describes a balanced hand without limiting strength and remains game forcing; ' +
              'no unbid-suit stopper is promised and opener must continue.',
     guidance: ['Opener should further describe suit length, a fit, or notrump suitability. ' +
                'Neither partner may stop below game under this 2/1 agreement.'],
@@ -570,7 +617,7 @@ export const ResponderRebidRules: BidRule[] = [
     callRefinement: (calls, context) => refineResponderStandardTwoLevel(calls, context, 'repeatResponse'),
     callCategory: ['natural', 'signoff'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'repeat' ? refineResponderStandardTwoLevel(calls, context, 'repeatResponse').calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'repeatResponse'),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'repeatResponse'),
     meaning: 'With minimum values and six or more cards in the response suit, rebid it nonforcing ' +
              'after opener has satisfied the one-round force.',
   },
@@ -585,7 +632,7 @@ export const ResponderRebidRules: BidRule[] = [
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     calls: ['Pass'], callCategory: ['signoff'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'raise' ? calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'passRaise'),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'passRaise'),
     meaning: "Opener has raised responder's natural suit, and minimum responder values can stop in partscore.",
   },
   //
@@ -596,7 +643,7 @@ export const ResponderRebidRules: BidRule[] = [
     auctionContext: { stage: 'responderRebid', sandwichInterference: 'none', auction: ['1D', '2C', '2D'] },
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     calls: ['3D'], callCategory: ['natural', 'signoff'],
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'preferDiamonds'),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'preferDiamonds'),
     meaning: "With minimum values and three or more diamonds, prefer opener's five-card-or-longer suit.",
   },
   //
@@ -609,11 +656,11 @@ export const ResponderRebidRules: BidRule[] = [
                       responderCall: { kind: 'newSuit', level: 2, jump: 0 }, openerRebidCall: '2NT' },
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     calls: ['Pass'], callCategory: ['signoff'],
-    deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'minimumNt' ? calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'passNt'),
+    deriveCallPublicMeaning: (calls, context) => ({ calls: getResponderStandardTwoLevel(context)?.kind === 'minimumNt' ? calls : [] }),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'passNt'),
     meaning: "A balanced 11-12 HCP responder may stop in 2NT opposite opener's minimum " +
-             '12-14 HCP rebid; the Standard two-level response forced only one round.',
-    guidance: ['At 12 HCP, game can be close: the partnership may have 24-26 HCP. ' +
+             'balanced rebid; the Standard two-level response forced only one round.',
+    guidance: ['At 12 HCP, game can be close. ' +
                'Passing is a reasonable minimum treatment; stoppers, honors and the quality ' +
                'of the long suit may instead favor 3NT. This is not an automatic game bid.'],
   },
@@ -627,9 +674,9 @@ export const ResponderRebidRules: BidRule[] = [
                       responderCall: { kind: 'newSuit', level: 2, jump: 0 }, openerRebidCall: '2NT' },
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     calls: ['3NT'], callCategory: ['natural', 'signoff'],
-    deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'minimumNt' ? calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'gameNt'),
-    meaning: 'Balanced game-going responder values justify 3NT opposite a minimum 2NT rebid.',
+    deriveCallPublicMeaning: (calls, context) => ({ calls: getResponderStandardTwoLevel(context)?.kind === 'minimumNt' ? calls : [] }),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'gameNt'),
+    meaning: 'Balanced game-going responder values justify 3NT opposite a minimum 2NT rebid when slam strength is not indicated.',
   },
   //
   {
@@ -644,7 +691,7 @@ export const ResponderRebidRules: BidRule[] = [
     callRefinement: (calls, context) => refineResponderStandardTwoLevel(calls, context, 'majorGame'),
     callCategory: ['natural', 'signoff'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'raise' ? refineResponderStandardTwoLevel(calls, context, 'majorGame').calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'majorGame'),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'majorGame'),
     meaning: 'With game values and a known heart fit after opener raises, choose 4H.',
   },
   //
@@ -658,8 +705,51 @@ export const ResponderRebidRules: BidRule[] = [
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     calls: ['Pass'], callCategory: ['signoff'],
     deriveCallPublicMeaning: (calls, context) => ({ calls: getSandwichResponderRebidInfo(context) === null ? [] : (getResponderStandardTwoLevel(context)?.kind === 'gameNt' ? calls : []) }),
-    appliesWhen: (call, context) => responderStandardTwoLevelApplies(call, context, 'passGame'),
+    appliesWhen: (call, context, system) => responderStandardTwoLevelApplies(call, context, system, 'passGame'),
     meaning: "Opener has placed the contract in notrump game after a Standard natural response.",
+  },
+  //
+  {
+    id: 'responder-rebid-standard-two-level-game-3nt-after-diamond-repeat',
+    kind: 'responderRebid',
+    title: 'Choose notrump game after Standard 1D–2C–2D',
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: 'none',
+                      auction: ['1D', '2C', '2D'] },
+    agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
+    calls: ['3NT'], callCategory: ['natural', 'signoff'],
+    deriveCallPublicMeaning: (calls) => ({ calls }),
+    appliesWhen: responderMinorNewSuitGameNtApplies,
+    meaning: 'Balanced 13–16 HCP and basic stoppers in both unbid majors support notrump game after the minimum diamond repeat.',
+  },
+  //
+  {
+    id: 'responder-rebid-standard-two-level-game-3nt-after-club-raise',
+    kind: 'responderRebid',
+    title: 'Choose notrump game after Standard 1D–2C–3C',
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: 'none',
+                      auction: ['1D', '2C', '3C'] },
+    agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
+    calls: ['3NT'], callCategory: ['natural', 'signoff'],
+    deriveCallPublicMeaning: (calls) => ({ calls }),
+    appliesWhen: responderMinorNewSuitGameNtApplies,
+    meaning: 'Balanced 13–16 HCP and basic stoppers in both unbid majors support notrump game rather than committing to five clubs.',
+  },
+  //
+  {
+    id: 'responder-rebid-boundary-standard-two-level-nt-slam',
+    kind: 'scopeBoundary',
+    title: 'Possible notrump slam opposite a minimum balanced rebid',
+    auctionContext: { stage: 'responderRebid', sandwichInterference: 'none', openerLevel: 1, openerStrain: 'suit',
+                      responderCall: { kind: 'newSuit', level: 2, jump: 0 }, openerRebidCall: '2NT' },
+    agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
+    scopeBoundaryWhen: (context, system) => ({
+      success: responderStandardTwoLevelSlamInterest(context, system),
+      telemetryLines: ['Check possible combined NT slam strength using opener’s public range.'],
+    }),
+    meaning: 'The partnership may have slam strength opposite opener’s minimum balanced rebid.',
+    guidance: ['With no agreed trump suit, quantitative 4NT may be an appropriate slam invitation.  ' +
+               'Honor quality and playing strength matter; neither slam nor a particular invitation ' +
+               'is automatic.  The app does not judge this slam decision, including stopping in 3NT.'],
   },
   //
   {
@@ -671,7 +761,7 @@ export const ResponderRebidRules: BidRule[] = [
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     scopeBoundaryWhen: (context, system) => ({
       success: system.twoLevelNewSuitResponse === 'standard' &&
-        getResponderStandardTwoLevel(context) !== null,
+        getResponderStandardTwoLevel(context) !== null && !responderStandardTwoLevelSlamInterest(context, system),
       telemetryLines: ['Check the natural Standard one-round-forcing response and opener rebid.'],
     }),
     meaning: 'The Standard two-level response forced opener to bid once, but did not ' +
@@ -1200,6 +1290,58 @@ export const ResponderRebidRules: BidRule[] = [
              'not implement that convention or its continuations.',
     guidance: ['Those decisions depend on too many variables and judgment for this app to ' +
                'reliably recommend one bid, including Pass.'],
+  },
+  //
+  //// After a natural diamond response to 1C, including a possible short response
+  {
+    id: 'responder-rebid-3nt-after-minor-one-level-minimum-1nt',
+    kind: 'responderRebid',
+    title: 'Choose notrump game after 1C–1D–1NT',
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: 'none',
+                      auction: ['1C', '1D', '1NT'] },
+    calls: ['3NT'], callCategory: ['natural', 'signoff'],
+    deriveCallPublicMeaning: (calls) => ({ calls }),
+    appliesWhen: responderMinorNewSuitGameNtApplies,
+    meaning: 'Place game in notrump with balanced values opposite opener’s minimum 12–14 HCP rebid, below the selected slam guideline.',
+  },
+  //
+  {
+    id: 'responder-rebid-3nt-after-minor-one-level-raise',
+    kind: 'responderRebid',
+    title: 'Choose notrump game after 1C–1D–2D',
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: 'none',
+                      auction: ['1C', '1D', '2D'] },
+    calls: ['3NT'], callCategory: ['natural', 'signoff'],
+    deriveCallPublicMeaning: (calls) => ({ calls }),
+    appliesWhen: responderMinorNewSuitGameNtApplies,
+    meaning: 'With ordinary balanced game values and stoppers in the unbid majors, choose notrump game.',
+    guidance: ['A three-card diamond response does not guarantee an eight-card fit after the raise.  A natural NT contract may be preferable.'],
+  },
+  //
+  {
+    id: 'responder-rebid-3nt-after-minor-one-level-repeat',
+    kind: 'responderRebid',
+    title: 'Choose notrump game after 1C–1D–2C',
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: 'none',
+                      auction: ['1C', '1D', '2C'] },
+    calls: ['3NT'], callCategory: ['natural', 'signoff'],
+    deriveCallPublicMeaning: (calls) => ({ calls }),
+    appliesWhen: responderMinorNewSuitGameNtApplies,
+    meaning: 'Balanced 13–16 HCP and basic stoppers in both unbid majors support notrump game after opener repeats clubs.',
+  },
+  //
+  {
+    id: 'responder-rebid-boundary-after-minor-one-level-response',
+    kind: 'scopeBoundary',
+    title: 'Further judgment after a natural diamond response to 1C',
+    auctionContext: { stage: 'responderRebid', interference: 'none', sandwichInterference: 'none',
+                      openerCalls: ['1C'], responderCall: { kind: 'newSuit', level: 1, strain: 'D' } },
+    scopeBoundaryWhen: (context) => ({
+      success: context.handFacts.hcp >= 13,
+      telemetryLines: ['Strong responder must choose a suitable game or further forcing exploration.'],
+    }),
+    meaning: 'The original natural 1D response forced one round; it need not establish diamonds as trumps.',
+    guidance: ['If opener raises diamonds, remember your actual diamond length; a three-card response may leave only seven combined trumps.  Consider notrump with suitable stoppers, or returning to clubs with support. Further forcing minor-support and slam decisions require judgment.'],
   },
   //
   //// After opener's strong natural 2NT rebid

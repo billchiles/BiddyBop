@@ -8,7 +8,7 @@ import { getHandFacts, SEATS, SUITS, type Board, type Hand, type Seat } from '..
 import type { RuleTestDeal, RuleTestDealBucketId } from '../models/test-deals-registry';
 import { type BidStage, type BiddingSystem, type Call } from '../models/bidding-types';
 import { DealCompass } from './DealCompass';
-import { getBidExplanationLines, getRecordedCallExplanationLines, getRuleExplanationLines,
+import { getBidExplanationLines, getRecordedCallExplanationLines, getScopeBoundaryExplanationLines,
          getOutstandingForceGuidance, formatExplanationHeading, isExplanationHeading } from '../models/explanations';
 
 ///
@@ -571,7 +571,7 @@ function getNextTurnGuidance (seat: Seat, status: BiddingTurnStatus, practiceCom
         // If a rule explicitly identifies why this call is beyond our bidding guidance, include
         // that rule's explanation.
         lines.push('Why this turn is not evaluated:');
-        lines.push(...getRuleExplanationLines(status.rule));
+        lines.push(...getScopeBoundaryExplanationLines(status));
       }
     } else {
       // Provide guidance based on auction completion and app's ability to evaluate the next
@@ -586,7 +586,7 @@ function getNextTurnGuidance (seat: Seat, status: BiddingTurnStatus, practiceCom
         lines.push('', formatExplanationHeading(`${getSeatLabel(seat)} to call — ${getStageLabel(status.stage)}`),
           `The app cannot reliably evaluate ${getSeatLabel(seat)}'s decision in ` +
           'this auction. The following explanation describes why:');
-        lines.push(...getRuleExplanationLines(status.rule));
+        lines.push(...getScopeBoundaryExplanationLines(status));
         lines.push('This does not recommend Pass or any other particular call.');
         break;
       case 'noApplicableRule':

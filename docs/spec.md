@@ -669,8 +669,11 @@ not exact wording.
   choices.  In this family `4NT` is quantitative, not Blackwood.
 
 - After Standard `1D-2C`, `2H`/`2S` retain ordinary reverse strength.  A cheap `2D` rebid can be
-  five cards when a minimum opener has no better call; responder's five-card club promise means
-  three-card opener support is enough for the natural club raise.
+  five cards when a minimum opener has no better call.  Responder normally shows four or more
+  clubs (11+ HCP in Standard, 13+ and unpassed in 2/1); ordinary club raises require four-card
+  opener support.  Standard 2NT shows balanced 12–14 HCP, or 12–15 when the opening 1NT range
+  is 16–18.  Extra strength without an accurate natural rebid or normal club support receives
+  judgment guidance rather than an artificial raise or an automatic game bid.
 
 - After 2/1 game-forcing `1D-2C`, opener describes shape without traditional reverse-strength
   implications: rebid `2D` with five or more diamonds; otherwise show a four-card major up the
@@ -690,12 +693,54 @@ rebid, or a competitive auction.
 ### Responder's natural 2NT after a 2/1 game force and New Minor Forcing boundary
 
 In an uncontested two-over-one game force, responder's natural 2NT after an
-opener suit rebid describes a balanced 13–16 HCP hand without a preferred known
-major fit. It **does not** require responder to hold a stopper in any unbid suit;
+opener suit rebid describes a balanced 13+ HCP hand without a preferred known
+major fit, with no upper strength limit. It **does not** require responder to hold a stopper in any unbid suit;
 the game force remains in effect and opener must continue. Natural 3NT remains a
 separate contract-placement decision and requires the selected basic stoppers
 in every remaining unbid suit, balanced shape, game-going strength, and no
-preferred major fit.
+preferred major fit.  Economical forcing repetitions of a six-card response suit and slow
+major raises with the selected support and extra values likewise have no upper strength limit.
+Direct game placement and acceptance retain their ordinary game-strength windows.
+
+### Exceptional natural three-card minor responses
+
+After an uncontested 1C or 1D opening, an unpassed responder with 13+ HCP may
+occasionally bid a three-card unbid minor (1D or 2C) when no four-card major exists
+and no ordinary direct natural NT response fits.  Balanced 13–15 HCP still has the
+ordinary 3NT treatment.  The public meanings and forcing obligations are unchanged:
+1D and Standard 2C force one round; 2/1 2C forces game.  No two-card responses or
+new competitive treatment are introduced.  Opener assumes normal four-card length
+and retains ordinary support requirements and shortage valuation, including direct
+minor-game raises.  Explanations distinguish normal support from a guaranteed fit.
+Responder uses actual suit length when choosing the contract; natural 3NT after
+1C–1D–1NT uses the public 12–14 HCP range, and after 1C–1D–2D or 2/1 1D–2C–3C
+requires ordinary balanced game values and stoppers in the unbid majors.  Further
+forcing minor-support decisions are deferred.
+
+Strong minor-support hands with no four-card major, fewer than three cards in the
+other minor, and no suitable direct NT response receive explicit judgment guidance.
+The analogous long-major-support gap under newSuitThenRaise is also a boundary;
+Jacoby 2NT, splinters, and the existing conservative limit-raise fallback remain
+available when their agreements and hand requirements qualify. Direct Blackwood
+must not become the automatic sole response for these exceptional support hands;
+its public meaning and ordinary qualification elsewhere remain unchanged.
+
+Quiet natural 3NT after 1C–1D–2C, Standard 1D–2C–2D, or Standard 1D–2C–3C
+uses the selected balanced 13–16 HCP window and basic stoppers in both unbid majors.
+After 2/1 1D–2C–2D, natural 3D with 13+ HCP and three or more diamonds confirms
+at least an eight-card fit opposite the five-card repeat; it does not limit strength
+and retains the established game force. No new Standard forcing minor raise,
+direct responder game raise, two-card response, or inverted minor agreement is introduced.
+These selected thresholds are conservative trainer policy, informed by Karen Walker
+(https://www.kwbridge.com/rebids2.htm) and Larry Cohen's 1D–2C treatment
+(https://larryco.com/bridge-articles/two-over-one-gf-part-10-after-1d-2c).
+
+After Standard 1D–2C–2NT (or the corresponding major-opening auction), a balanced
+responder may Pass with 11–12 HCP or choose 3NT with 13+ HCP when opener's public
+maximum plus responder's HCP is below the selected 33-HCP NT slam guideline.
+Use the same minimum balanced 2NT range as opener: 12–14, or 12–15 specifically
+after 1D–2C with the 16–18 opening NT agreement.  Possible slam strength receives
+judgment guidance; quantitative 4NT is not an executable continuation in this family.
 
 After a one-level natural major response and opener's 12–14 HCP balanced 1NT
 rebid, the trainer's natural signoffs and invitations remain in place. With
@@ -1135,7 +1180,7 @@ Fallback Pass qualifies through 17 HCP unless constructive competition or a judg
 | 1S–P–2D | 3C, 2H |
 | 1S–P–2H | 3C, 3D |
 
-Standard: normally 11+ HCP, one-round force, not GF. 1D–2C and 1S–2H normally show five cards, other natural two-level responses four, but newSuitThenRaise can use a three-card minor fallback; do not infer stronger public promise or private intended GF. 2/1 with unpassed responder: normally 13+ HCP and established GF, including 1D–2C under app agreement. Later West interference does not cancel prior GF. Standard immediate force may be interrupted.
+Standard: normally 11+ HCP, one-round force, not GF. 1S–2H normally shows five cards; other natural two-level responses, including 1D–2C, normally show four, but newSuitThenRaise can use a three-card minor fallback; do not infer stronger public promise or private intended GF. 2/1 with unpassed responder: normally 13+ HCP and established GF, including 1D–2C under app agreement. Later West interference does not cancel prior GF. Standard immediate force may be interrupted.
 
 Standard natural intervention: economical two-level good 6+ with 13+ HCP or exceptional five with 16+ HCP; economical three-level good 6+ with 15+ HCP. Objective honor test; no additional subjective playing-strength evaluator. No positive Double, NT or established-GF natural intervention. Greater strength is appropriate against two opponents showing values. Ordinary fallback Pass and exceptional-hand boundaries are described below.
 
@@ -1250,13 +1295,13 @@ contract, subject to further bidding.
 
 **Standard two-level new suit.** The original one-round force is interrupted. Preserve
 ordinary support with 12–16 shortage points, using three cards for responder's five-card
-club suit after 1D–2C or five-card heart suit after 1S–2H, otherwise the existing four-card
-support criterion. Retain unchanged six-card major repeats (12–16 length points), nonreverse
+heart suit after 1S–2H and four cards for other ordinary natural responses, including 1D–2C. Retain unchanged six-card major repeats (12–16 length points), nonreverse
 second suits (12–18 length points), genuine reverses (17–21 length points, longer first suit)
 and qualifying voluntary major jump repeats. Standard 1D–2C's normal five-card 2D repeat
 and voluntary 3D jump are blocked by every modeled sandwich overcall in that auction;
-do not enable those declarations or manufacture an alternative repeat. Natural 2NT (12–14 HCP)
-and 3NT (18–19 HCP) require balanced shape and an actual opposing-suit stopper. Retain
+do not enable those declarations or manufacture an alternative repeat. Natural 2NT (12–14 HCP,
+or 12–15 specifically after 1D–2C with the 16–18 opening NT agreement) and 3NT (18–19 HCP)
+require balanced shape and an actual opposing-suit stopper. Retain
 independently qualifying game placements. Minimum fallback Pass uses 12–16 appropriately
 valued points and extra values without an action reach a boundary.
 
@@ -1852,6 +1897,14 @@ three-level call into an automatic game. A minimum opener with no selected descr
 Pass and leave responder another turn. If extra values remain but no deterministic action survives,
 a scope boundary explains the competing Pass/bid-on judgment rather than inventing a call.
 
+With both opponents passing after an ordinary negative Double, selected first responder
+rebids now include natural 3NT after opener's minimum 1NT or cheapest implied-minor
+rebid (both majors already bid). After 1NT use the public 12–14 HCP range and the
+33-HCP potential-slam threshold; opener promises an opposing stopper. After an implied
+minor use balanced 13–16 HCP and basic stoppers in outside suits. Avoid a known major
+fit. Other decisions in these reviewed auctions receive judgment guidance; further
+opposing action or a stronger rebid remains outside this selected responder-rebid stage.
+
 After responder's strength-showing Redouble of a takeout Double and advancer's Pass, opener may
 also Pass; this waits for the doubler's next turn and does not create a general penalty-double
 system. If advancer instead makes the selected weak suit escape, opener reaches an explicit
@@ -1863,6 +1916,25 @@ therefore reads responder's physical first action rather than assuming the compa
 auction contains it.
 
 ### Natural notrump and game-going actions
+
+After a natural nonjump suit overcall, ordinary direct NT responses remain 6–10,
+11–12 and 13–15 HCP with balance and an opposing stopper. A separate exceptional
+3NT treatment permits exactly 16 HCP, balance and an opposing stopper when there
+is no known major fit or selected forcing natural suit, negative Double or support
+cuebid. This practical accommodation is not a promise of the opponents' HCP or a
+claim that slam is impossible. Natural new-suit lengths and negative-Double holdings
+remain unchanged (both minors four or longer when both majors were named).
+Strong responders without a suitable action after ordinary or jump suit overcalls
+receive instructional judgment boundaries. Jordan, Redouble, and the opposing 1NT
+boundary retain their existing meanings. See Larry Cohen's After the Opponents
+Overcall (https://www.larryco.com/bridge-articles/after-the-opponents-overcall) for
+the ordinary ranges and suit requirements; the exact 16-count exception is a selected
+trainer policy rather than a universal teaching prescription.
+
+The economical 2/1 diamond raise after 1D–2C–2D also applies following a reviewed
+intervention if the same natural opener rebid and economical 3D remain available,
+advancer passes, and the public game force remains active. No short-minor private
+information or displaced action is used.
 
 After a natural suit overcall, responder's natural 1NT/2NT/3NT bids keep their competitive natural
 meanings on opener's next turn rather than inheriting forcing-1NT or artificial-major-opening

@@ -525,6 +525,80 @@ export function minorRaiseApplies (_call: Call, context: RuleEvalContext, minHcp
   };
 }
 
+/// A strong unpassed responder can use a three-card minor when no ordinary new
+/// suit or natural NT response describes the hand.  The ordinary direct 3NT
+/// response covers balanced 13–15 HCP; keep that treatment ahead of this fallback.
+export function shortMinorResponseApplies (call: Call, context: RuleEvalContext): AppliesWhenResult {
+  const opening = getPartnerOpeningBid(context);
+  const suit = call === '1D' && opening?.strain === 'C' ? 'D' :
+    call === '2C' && opening?.strain === 'D' ? 'C' : null;
+  if (suit === null) return { success: false, telemetryLines: ['Not a short minor response.'] };
+  const f = context.handFacts;
+  const passed = responderPreviouslyPassed(context.dealer, context.auction);
+  const length = f.lengths[suit];
+  const noMajor = f.lengths.H < 4 && f.lengths.S < 4;
+  const ordinaryNtRange = f.hcp >= 13 && f.hcp <= 15;
+  const ordinaryNt = ordinaryNtRange && f.balanced;
+  const success = !passed && f.hcp >= 13 && length === 3 && noMajor && !ordinaryNt;
+  return {
+    success,
+    telemetryLines: [
+      `${success ? 'PASS' : 'FAIL'}: three-card ${suit} fallback; ${f.hcp} HCP, ${length} cards, ` +
+      `no four-card major=${noMajor}, ordinary NT=${ordinaryNt}, passed=${passed}.`,
+    ],
+    callEvidence: {
+      requirements: [
+        { kind: 'hcp', actual: f.hcp, min: 13, passed: f.hcp >= 13 },
+        { kind: 'suitLength', suit, actual: length, exact: 3, passed: length === 3 },
+        { kind: 'noFourCardMajor', actual: noMajor, passed: noMajor },
+        { kind: 'responderPreviouslyPassed', actual: passed, required: false, passed: !passed },
+        // Within the direct 3NT strength range, only an unbalanced hand needs this fallback.
+        // Outside that range, balance is not a qualification requirement.
+        ...(ordinaryNtRange ? [{ kind: 'shapeProperty' as const, property: 'balanced' as const,
+          actual: f.balanced, required: false, passed: !f.balanced }] : []),
+      ],
+    },
+  };
+}
+
+/// Exceptional strong support when the selected natural response methods offer no
+/// usable side suit.  Other qualifying concrete calls still take precedence over a boundary.
+export function exceptionalMinorSupportResponse (context: RuleEvalContext): boolean {
+  const opening = getPartnerOpeningBid(context);
+  if (opening === null || (opening.strain !== 'C' && opening.strain !== 'D')) return false;
+  const f = context.handFacts;
+  const other = opening.strain === 'C' ? 'D' : 'C';
+  return !responderPreviouslyPassed(context.dealer, context.auction) &&
+    f.hcp >= 13 && !f.hasFourCardMajor && f.lengths[other] <= 2 &&
+    (!f.balanced || f.hcp >= 16);
+}
+
+/// Jacoby 2NT solves this problem when enabled.  Otherwise reuse the existing
+/// normal/short-minor new-suit selection; splinters and the conservative limit
+/// raise retain their own qualification and take precedence over a boundary.
+export function exceptionalMajorSupportResponse (context: RuleEvalContext, system: BiddingSystem): boolean {
+  const opening = getPartnerOpeningBid(context);
+  if (opening === null || (opening.strain !== 'H' && opening.strain !== 'S') ||
+      system.majorGameForceWithSupport !== 'newSuitThenRaise') return false;
+  const f = context.handFacts;
+  return !responderPreviouslyPassed(context.dealer, context.auction) &&
+    f.lengths[opening.strain] >= 4 && f.totalPointsWShortage >= 13 &&
+    refineMajorSupportNewSuitFirst(['1S', '2C', '2D', '2H'], context).calls.length === 0;
+}
+
+/// Preserve direct Blackwood's existing strength treatment elsewhere.  Do not
+/// turn an otherwise unresolved long-support hand into an automatic ace ask.
+export function directSuitBlackwoodApplies (_call: Call, context: RuleEvalContext,
+    system: BiddingSystem): AppliesWhenResult {
+  const hcp = context.handFacts.hcp;
+  const exceptional = exceptionalMinorSupportResponse(context) || exceptionalMajorSupportResponse(context, system);
+  const success = hcp >= 20 && !exceptional;
+  return { success, telemetryLines: [
+    `${hcp >= 20 ? 'PASS' : 'FAIL'}: direct Blackwood requires 20+ HCP; actual ${hcp}.`,
+    `${exceptional ? 'FAIL' : 'PASS'}: do not use ace asking as a substitute for an unavailable forcing support response.`,
+  ], callEvidence: { requirements: [{ kind: 'hcp', actual: hcp, min: 20, passed: hcp >= 20 }] } };
+}
+
 /// minorSupportNewSuitApplies handles the strong responder who plans to show minor support later.
 /// Four diamonds support 1D; five clubs support 1C.  The immediate forcing response must still be
 /// a natural new suit with four or more cards.
@@ -1121,6 +1195,44 @@ export function responderNegativeDoubleAfterOvercallApplies (_call: Call, contex
       exact: exactlyFourSpades && suit === 'S' ? 4 : undefined,
     })),
   } } };
+}
+
+/// An exceptional 16-count may place game after an ordinary overcall when no
+/// selected forcing description is available.  Reuse the competitive suit, Double
+/// and cuebid qualifications; do not weaken those treatments or assume enemy HCP.
+export function responderExceptionalThreeNtAfterOvercallApplies (call: Call,
+    context: RuleEvalContext): AppliesWhenResult {
+  const auction = getOpenerCallAndOvercallForResponder(context);
+  if (auction === null || call !== '3NT') {
+    return { success: false, telemetryLines: ['Not an exceptional competitive 3NT response.'] };
+  }
+  const f = context.handFacts;
+  const suit = auction.overcall.strain as Suit;
+  const partnerSuit = auction.opening.strain as Suit;
+  const stopper = hasBasicSuitStopper(context, suit);
+  const major = partnerSuit === 'H' || partnerSuit === 'S';
+  const noMajorFit = !major || f.lengths[partnerSuit] < 3;
+  const newSuit = refineResponderNewSuitAfterOvercall(
+    ['1D', '1H', '1S', '2C', '2D', '2H', '2S', '3C', '3D', '3H', '3S'], context);
+  const naturalAlternative = newSuit.calls.length > 0;
+  const doubleAlternative = responderNegativeDoubleAfterOvercallApplies('Double', context).success;
+  const cuebids = refineResponderCuebidAfterOvercall(
+    ['2C', '2D', '2H', '2S', '3C', '3D', '3H', '3S'], context).calls;
+  const cuebidAlternative = cuebids.some((cuebid) => responderCuebidAfterOvercallApplies(cuebid, context).success);
+  const success = f.hcp === 16 && f.balanced && stopper && noMajorFit &&
+    !naturalAlternative && !doubleAlternative && !cuebidAlternative;
+  return { success, telemetryLines: [
+    `${success ? 'PASS' : 'FAIL'}: exceptional 3NT: ${f.hcp} HCP, balanced=${f.balanced}, ` +
+      `opposing stopper=${stopper}, no known major fit=${noMajorFit}.`,
+    `Available forcing alternatives: natural suit=${naturalAlternative}, negative Double=${doubleAlternative}, ` +
+      `support cuebid=${cuebidAlternative}.`,
+  ], callEvidence: { requirements: [
+    { kind: 'hcp', actual: f.hcp, min: 16, max: 16, passed: f.hcp === 16 },
+    { kind: 'balanced', actual: f.balanced, passed: f.balanced },
+    { kind: 'stopper', suit, passed: stopper },
+    ...(major ? [{ kind: 'partnerSupport' as const, suit: partnerSuit,
+      actual: f.lengths[partnerSuit], max: 2, passed: noMajorFit }] : []),
+  ] } };
 }
 
 /// responderNotrumpAfterOvercallApplies checks responder's natural 1NT, 2NT, or 3NT bid

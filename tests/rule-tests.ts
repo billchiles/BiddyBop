@@ -16,7 +16,7 @@ import { getBidExplanationLines, getMatchedCallExplanationLines, getRecordedCall
          getCompetitiveResponseLines, getStage6BCompetitiveAlternativeLines,
          getJumpResponseLines, getJumpResponseFailureLines,
          getNaturalNewSuitOvercallLines,
-         getMinorResponseSupportLines, getMajorNoSupportLines, getMajorSupportLines,
+         getMinorResponseSupportLines, getMinorResponseFailureLines, getMajorNoSupportLines, getMajorSupportLines,
          getMajorDirectThreeNtLines, getMajorDirectThreeNtFailureLines,
          getNaturalAdvanceLines, getNaturalOneNtAdvanceLines,
          getTakeoutAdvanceFailureLines, getStrongTwoCResponseLines,
@@ -167,6 +167,10 @@ function runAllRuleTests (): void {
     runSandwichResponderRebidTests,
     runSandwichResponderSecondSuitGuidanceTests,
     runStandardDiamondRebidGuidanceTests,
+    runNaturalTwoClubResponseTests,
+    runShortMinorResponseTests,
+    runExceptionalStrongSupportTests,
+    runCompetitiveStrongResponderTests,
     runAuctionAppropriateFailureExplanationTests,
     runSandwichOvercallerRebidTests,
     runSandwichNaturalOneNtAdvanceTests,
@@ -240,6 +244,7 @@ function runAllRuleTests (): void {
     runResponderMinorOneNtAndPassedHandTests,
     runResponderStandardTwoLevelContextTests,
     runResponderTwoOverOneContextTests,
+    runStrongNaturalResponderContinuationTests,
     runPracticeContinuationTests,
     runResponderAfterMajorGameTryTests,
     runResponderAfterOpenerSplinterTests,
@@ -1953,7 +1958,7 @@ function runStandardDiamondRebidGuidanceTests (): number {
   const { board } = makeRuleTestBoard({
     description: 'Standard minimum diamond rebid with an alternative club raise',
     practiceAuction: [...auction, '2D'],
-    north: { S: 'A', H: 'KJ42', D: 'KJ972', C: 'T82' },
+    north: { S: 'A', H: 'KJ4', D: 'KJ972', C: 'T842' },
     south: { S: 'K72', H: 'Q83', D: 'A5', C: 'Q9653' },
   });
   const system = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
@@ -1966,6 +1971,443 @@ function runStandardDiamondRebidGuidanceTests (): number {
     call === '3C') && lines.some((line) => line.includes('Five diamonds are also acceptable')) ? 0 : 1;
   if (failures !== 0) console.error('FAIL Standard diamond rebid guidance with alternative raise.');
   console.log(`${failures} ***FAILURES***. Standard five-card diamond rebid guidance.`);
+  return failures;
+}
+
+/// The exceptional response must not lower ordinary length requirements or give opener
+/// private knowledge of responder's short suit.
+function runShortMinorResponseTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const check = (pass: boolean, message: string) => {
+    checks++;
+    if (!pass) {
+      failures++;
+      console.error(`FAIL short minor response: ${message}.`);
+    }
+  };
+  const standard = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
+  const twoOverOne = { ...standard, twoLevelNewSuitResponse: 'twoOverOne' as const };
+  const north = { S: 'K72', H: 'Q84', D: 'K5', C: 'A9762' };
+  const strong = { S: 'A63', H: 'KJ7', D: 'AQ8', C: 'QJ54' };
+  const cases = [
+    { hand: strong, hcp: 17, yes: true },
+    { hand: { ...strong, C: 'QT54' }, hcp: 16, yes: true },
+    { hand: { ...strong, C: 'JT54' }, hcp: 15, yes: false },
+    { hand: { ...strong, H: 'J97', C: 'QT54' }, hcp: 13, yes: false },
+    { hand: { ...strong, H: 'T97', C: 'QT54' }, hcp: 12, yes: false },
+    { hand: { ...strong, S: 'A653', C: 'QJ5' }, hcp: 17, yes: false },
+    { hand: { ...strong, D: 'AQ83', C: 'QJ5' }, hcp: 17, yes: false },
+    { hand: { ...strong, D: 'AQ', C: 'QJ854' }, hcp: 17, yes: false },
+  ];
+  const diamondId = 'respond-to-1c-w/-short-1d';
+  const prefix: Call[] = ['1C', 'Pass'];
+  for (const test of cases) {
+    const { board } = makeRuleTestBoard({ description: 'Short diamond threshold',
+      practiceAuction: [...prefix, '1D'], north, south: test.hand });
+    check(getHandFacts(board.deal.S).hcp === test.hcp, `diamond fixture ${test.hcp} HCP`);
+    for (const system of [standard, twoOverOne]) {
+      const result = evaluateUserCall('1D', board, prefix, system);
+      const matched = result.userCallMatchingRules.find(({ id }) => id === diamondId);
+      check((matched !== undefined) === test.yes, `diamond fallback ${JSON.stringify(test.hand)}`);
+      if (matched !== undefined) {
+        check(getMinorResponseSupportLines(result, matched).some((line) =>
+          line.includes('three diamonds') && line.includes('forcing')), 'positive fallback explanation');
+        check(getMinorResponseFailureLines(result).length === 0, 'no contradictory four-card rejection');
+      } else if (test.hand.D.length === 3 && test.hand.S.length < 4 && test.hcp >= 13) {
+        check(getMinorResponseFailureLines(result).some((line) => line.includes('ordinary direct 3NT response')),
+          'explain balanced hand in the ordinary NT range');
+      }
+      const publicMeaning = getCallPublicMeaning('1D', makeAuctionPublicContext('N', prefix, system), system);
+      check(publicMeaning.status === 'known' && publicMeaning.categories.includes('forcing') &&
+        !publicMeaning.categories.includes('gameForcing'), 'same public one-round force');
+    }
+  }
+  const { board: unbalanced } = makeRuleTestBoard({ description: 'Unbalanced 13-HCP short minor',
+    practiceAuction: [...prefix, '1D'], north: { S: 'K72', H: 'J76', D: 'Q5', C: 'AKT76' }, south: { S: '84', H: 'AQ', D: 'A83', C: 'QJ5432' } });
+  check(evaluateUserCall('1D', unbalanced, prefix, standard).userCallMatchingRules.some(({ id }) =>
+    id === diamondId), 'unbalanced 13-HCP fallback');
+  const { board: passed } = makeRuleTestBoard({ description: 'Previously passed short minor responder',
+    practiceAuction: ['Pass', 'Pass', '1C', 'Pass', '1D'], north: strong, south: north });
+  check(!evaluateUserCall('1D', passed, ['Pass', 'Pass', '1C', 'Pass'], standard)
+    .userCallMatchingRules.some(({ id }) => id === diamondId), 'passed-hand isolation');
+  const { board: original } = makeRuleTestBoard({ description: 'Strong short diamond responder',
+    practiceAuction: [...prefix, '1D'], north, south: strong });
+  check(!evaluateUserCall('1D', original, ['1C', 'Double'], standard)
+    .userCallMatchingRules.some(({ id }) => id === diamondId), 'direct competition isolation');
+  const { board: otherPartner } = makeRuleTestBoard({ description: 'Hidden opener strength changes',
+    practiceAuction: [...prefix, '1D'], north: { ...north, S: '972' }, south: strong });
+  const ids = (board: Board) => getApplicableCandidateCalls(evaluateUserCall('1D', board, prefix, standard))
+    .map(({ call, rule }) => [call, rule.id]);
+  check(JSON.stringify(ids(original)) === JSON.stringify(ids(otherPartner)), 'hidden hand invariance');
+
+  const clubPrefix: Call[] = ['1D', 'Pass'];
+  const clubNorth = { S: 'K72', H: 'Q84', D: 'KJ95', C: 'A76' };
+  const clubSouth = { S: 'A63', H: 'KJ7', D: 'AQ82', C: 'Q54' };
+  const clubCases = [
+    { hand: clubSouth, yes: true },
+    { hand: { ...clubSouth, C: 'J54' }, yes: false },
+    { hand: { ...clubSouth, S: 'A653', D: 'AQ8' }, yes: false },
+    { hand: { ...clubSouth, D: 'AQ8', C: 'QT54' }, yes: false },
+    { hand: { ...clubSouth, D: 'AQ832', C: 'Q4' }, yes: false },
+  ];
+  for (const test of clubCases) {
+    const { board } = makeRuleTestBoard({ description: 'Short club threshold',
+      practiceAuction: [...clubPrefix, '2C'], north: clubNorth, south: test.hand });
+    for (const system of [standard, twoOverOne]) {
+      const id = system.twoLevelNewSuitResponse === 'standard' ?
+        'respond-to-1d-w/-short-2c-standard' : 'respond-to-1d-w/-short-2c-two-over-one';
+      const result = evaluateUserCall('2C', board, clubPrefix, system);
+      check(result.userCallMatchingRules.some((rule) => rule.id === id) === test.yes,
+        `club fallback ${JSON.stringify(test.hand)}`);
+      if (test.yes) check(getMinorResponseFailureLines(result).length === 0, 'no contradictory club rejection');
+      const meaning = getCallPublicMeaning('2C', makeAuctionPublicContext('N', clubPrefix, system), system);
+      check(meaning.status === 'known' && meaning.categories.includes(
+        system.twoLevelNewSuitResponse === 'standard' ? 'forcing' : 'gameForcing'), 'club public force');
+    }
+  }
+  const { board: raiseDiamond } = makeRuleTestBoard({ description: 'Normal opener support of short diamonds',
+    practiceAuction: ['1C', 'Pass', '1D', 'Pass', '2D'],
+    north: { S: 'K7', H: 'Q8', D: 'KJ95', C: 'A9762' }, south: { S: 'A63', H: 'KJ7', D: 'AQ8', C: 'QT54' } });
+  const raise = evaluateUserCall('2D', raiseDiamond, ['1C', 'Pass', '1D', 'Pass'], standard);
+  const rule = raise.userCallMatchingRules.find(({ id }) => id === 'opener-rebid-simple-raise-after-minor-one-level-new-suit');
+  check(rule !== undefined && getOpenerOneLevelNewSuitRebidLines(raise, rule).some((line) =>
+    line.includes('may have bid with a three-card diamond suit')), 'normal four-card support and accurate wording');
+  const { board: raiseClub } = makeRuleTestBoard({ description: 'Normal opener support of short clubs',
+    practiceAuction: ['1D', 'Pass', '2C', 'Pass', '3C'], north: { S: 'K72', H: 'Q8', D: 'KJ95', C: 'A976' }, south: clubSouth });
+  for (const system of [standard, twoOverOne]) {
+    const result = evaluateUserCall('3C', raiseClub, ['1D', 'Pass', '2C', 'Pass'], system);
+    const rule = result.userCallMatchingRules.find(({ id }) => id === (system.twoLevelNewSuitResponse === 'standard' ?
+      'opener-rebid-simple-raise-after-minor-standard-two-level-new-suit' :
+      'opener-rebid-simple-raise-after-minor-two-over-one-new-suit'));
+    check(rule !== undefined && getOpenerTwoLevelNewSuitRebidLines(result, rule).some((line) =>
+      line.includes('may have bid with a three-card club suit')), 'normal club support and accurate wording');
+  }
+  console.log(`${failures} ***FAILURES***. Short minor responses: ${checks} checks.\n`);
+  return failures;
+}
+
+/// Strong support without a natural starting bid requires judgment, not an automatic ace ask.
+/// Quiet minor continuations must use only public suit promises and responder's actual hand.
+function runExceptionalStrongSupportTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const check = (pass: boolean, message: string) => {
+    checks++;
+    if (!pass) {
+      failures++;
+      console.error(`FAIL exceptional strong support: ${message}.`);
+    }
+  };
+  const standard = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const,
+    majorGameForceWithSupport: 'newSuitThenRaise' as const };
+  const twoOverOne = { ...standard, twoLevelNewSuitResponse: 'twoOverOne' as const };
+  const minorNorth = { S: 'K72', H: 'Q84', D: 'KQ5', C: 'Q982' };
+  const majorNorth = { S: 'K9872', H: 'A83', D: 'K95', C: 'Q4' };
+  const boundaryCases = [
+    { opening: '1C' as Call, north: minorNorth, south: { S: 'A63', H: 'KJ7', D: 'A8', C: 'KJ654' }, family: 'minor' },
+    { opening: '1C' as Call, north: minorNorth, south: { S: 'AQ3', H: 'KJ7', D: 'A8', C: 'AKJ65' }, family: 'minor' },
+    { opening: '1D' as Call, north: { S: 'K72', H: 'Q84', D: 'Q982', C: 'KQ5' },
+      south: { S: 'A63', H: 'KJ7', D: 'KJ654', C: 'A8' }, family: 'minor' },
+    { opening: '1S' as Call, north: majorNorth, south: { S: 'AQJ65', H: 'KJ74', D: 'Q2', C: '73' }, family: 'major' },
+    { opening: '1S' as Call, north: majorNorth, south: { S: 'AQJT6', H: 'KQJ7', D: 'A2', C: 'K3' }, family: 'major' },
+  ];
+  for (const test of boundaryCases) {
+    const auction: Call[] = [test.opening, 'Pass'];
+    const { board } = makeRuleTestBoard({ description: 'Exceptional strong support',
+      practiceAuction: auction, north: test.north, south: test.south });
+    for (const system of [standard, twoOverOne]) {
+      const status = getBiddingTurnStatus(board, auction, system);
+      const id = `respond-to-${test.family}-boundary-exceptional-strong-support`;
+      check(status.kind === 'scopeBoundary' && status.rule.id === id, `boundary ${test.opening}/${getHandFacts(board.deal.S).hcp}`);
+      const result = evaluateUserCall('4NT', board, auction, system);
+      check(getApplicableCandidateCalls(result).length === 0, 'no automatic Blackwood or other signoff');
+      const meaning = getCallPublicMeaning('4NT', makeAuctionPublicContext('N', auction, system), system);
+      check(meaning.status === 'known' && meaning.categories.includes('conventional') &&
+        meaning.categories.includes('forcing'), 'Blackwood public meaning unchanged');
+      const entered: Call = test.family === 'minor' ? (test.opening === '1C' ? '5C' : '5D') : '4S';
+      const lines = getBidExplanationLines({ title: 'Review', call: entered, status,
+        result: evaluateUserCall(entered, board, auction, system), handFacts: getHandFacts(board.deal.S),
+        auctionLength: auction.length, previewLines: [], seatLabel: 'S', recordedUnjudged: false });
+      check(lines.some((line) => line.includes('slam')) &&
+        lines.some((line) => line.includes(test.family === 'minor' ? 'fewer than three' : 'Jacoby 2NT')),
+        'boundary delivers instructional reasons');
+      if (test.family === 'major') {
+        const jacoby = { ...system, majorGameForceWithSupport: 'jacoby2NT' as const };
+        const supported = evaluateUserCall('2NT', board, auction, jacoby);
+        check(supported.userCallMatchingRules.some(({ id }) => id === 'respond-to-major-w/-support-jacoby-2nt-agreement') &&
+          getBiddingTurnStatus(board, auction, jacoby).kind === 'supported', 'Jacoby remains available by agreement');
+      }
+    }
+  }
+  const { board: natural } = makeRuleTestBoard({ description: 'Strong hand with natural side suit',
+    practiceAuction: ['1C', 'Pass', '1H'], north: minorNorth, south: { S: 'AQ3', H: 'KJ76', D: 'A8', C: 'AKJ6' } });
+  check(evaluateUserCall('4NT', natural, ['1C', 'Pass'], standard).userCallMatchingRules.some(({ id }) =>
+    id === 'respond-to-minor-w/-4nt-blackwood'), 'unrelated Blackwood qualification unchanged');
+  const cases = [
+    { auction: ['1C', 'Pass', '1D', 'Pass', '2C', 'Pass'] as Call[],
+      north: { S: 'K72', H: 'Q8', D: 'K5', C: 'AJ9762' }, south: { S: 'A63', H: 'KJ7', D: 'AQ82', C: 'Q54' }, id: 'responder-rebid-3nt-after-minor-one-level-repeat' },
+    { auction: ['1D', 'Pass', '2C', 'Pass', '2D', 'Pass'] as Call[],
+      north: { S: 'K72', H: 'Q8', D: 'KJ965', C: 'A76' }, south: { S: 'A63', H: 'KJ7', D: 'AQ8', C: 'QT54' }, id: 'responder-rebid-standard-two-level-game-3nt-after-diamond-repeat' },
+    { auction: ['1D', 'Pass', '2C', 'Pass', '3C', 'Pass'] as Call[],
+      north: { S: 'K72', H: 'Q8', D: 'KJ95', C: 'A976' }, south: { S: 'A63', H: 'KJ7', D: 'AQ82', C: 'Q54' }, id: 'responder-rebid-standard-two-level-game-3nt-after-club-raise' },
+  ];
+  for (const test of cases) {
+    const { board } = makeRuleTestBoard({ description: 'Natural minor-response notrump game',
+      practiceAuction: [...test.auction, '3NT'], north: test.north, south: test.south });
+    const result = evaluateUserCall('3NT', board, test.auction, standard);
+    const rule = result.userCallMatchingRules.find(({ id }) => id === test.id);
+    check(rule !== undefined && getNaturalResponderRebidLines(result, rule, getHandFacts(board.deal.S))
+      .some((line) => line.includes('stoppers in both unbid majors')), `3NT and evidence ${test.id}`);
+    const meaning = getCallPublicMeaning('3NT', makeAuctionPublicContext('N', test.auction, standard), standard);
+    check(meaning.status === 'known' && meaning.categories.includes('natural') &&
+      meaning.categories.includes('signoff'), 'public natural game signoff');
+    // Remove responder's heart stopper, while retaining ordinary game values.
+    const { board: unstopped } = makeRuleTestBoard({ description: 'Missing major stopper',
+      practiceAuction: [...test.auction, '3NT'], north: test.north,
+      south: { ...test.south, H: 'JT7', S: 'AQ3' } });
+    check(!evaluateUserCall('3NT', unstopped, test.auction, standard).userCallMatchingRules.some(({ id }) =>
+      id === test.id), 'missing outside stopper disqualifies the selected 3NT');
+    if (test.auction[0] === '1D') check(!evaluateUserCall('3NT', board, test.auction, twoOverOne)
+      .userCallMatchingRules.some(({ id }) => id === test.id), 'Standard NT rule does not cross agreements');
+  }
+  const diamondPrefix: Call[] = ['1D', 'Pass', '2C', 'Pass', '2D', 'Pass'];
+  const diamondId = 'responder-rebid-two-over-one-raise-opening-diamonds';
+  const diamondNorth = { S: 'K73', H: 'KQ5', D: 'AQT95', C: '83' };
+  const diamondSouth = { S: 'AQ', H: '87', D: 'KJ87', C: 'AQJ76' };
+  for (const south of [diamondSouth, { ...diamondSouth, D: 'KJ8', C: 'AQJ976' },
+      { ...diamondSouth, D: 'KJ', C: 'AQJT976' }]) {
+    const { board } = makeRuleTestBoard({ description: 'Guaranteed fit for delayed diamond raise',
+      practiceAuction: [...diamondPrefix, '3D'], north: diamondNorth, south });
+    const result = evaluateUserCall('3D', board, diamondPrefix, twoOverOne);
+    const matched = result.userCallMatchingRules.find(({ id }) => id === diamondId);
+    check((matched !== undefined) === (south.D.length >= 3), `diamond fit with ${south.D.length} cards`);
+    const fit = result.ruleDiagnostics.flatMap((item) => item.candidates).find((item) =>
+      item.rule.id === diamondId && item.call === '3D')?.callEvidence?.requirements?.find((item) => item.kind === 'guaranteedFit');
+    check(fit?.kind === 'guaranteedFit' && fit.partnerMinimum === 5 &&
+      fit.combinedMinimum === 5 + south.D.length && fit.passed === (south.D.length >= 3),
+      'structured public fit evidence');
+    check(!evaluateUserCall('3D', board, diamondPrefix, standard).userCallMatchingRules.some(({ id }) => id === diamondId),
+      'no game-forcing raise under Standard');
+    if (matched !== undefined) check(getNaturalResponderRebidLines(result, matched, getHandFacts(board.deal.S))
+      .some((line) => line.includes('existing game force')), 'forcing raise explanation');
+  }
+  const publicMeaning = getCallPublicMeaning('3D', makeAuctionPublicContext('N', diamondPrefix, twoOverOne), twoOverOne);
+  check(publicMeaning.status === 'known' && publicMeaning.categories.includes('gameForcing'), 'public forcing diamond raise');
+  check(getOutstandingForce('N', [...diamondPrefix, '3D', 'Pass'], twoOverOne)?.kind === 'gameForce',
+    'game force remains outstanding');
+  console.log(`${failures} ***FAILURES***. Exceptional strong support: ${checks} checks.\n`);
+  return failures;
+}
+
+/// Exceptional competitive NT does not weaken normal suit or negative-Double lengths.
+/// Verify selected negative-Double continuations and preserve the earlier game force
+/// when the economical diamond raise is still available after sandwich interference.
+function runCompetitiveStrongResponderTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const check = (pass: boolean, message: string) => {
+    checks++;
+    if (!pass) {
+      failures++;
+      console.error(`FAIL competitive strong responder: ${message}.`);
+    }
+  };
+  const standard = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
+  const twoOverOne = { ...standard, twoLevelNewSuitResponse: 'twoOverOne' as const };
+  const prefix: Call[] = ['1H', '1S'];
+  const north = { S: '8', H: 'AKJ95', D: 'Q83', C: 'K762' };
+  const south = { S: 'AQJ3', H: '62', D: 'AK74', C: 'Q85' };
+  const exceptionalId = 'respond-over-suit-exceptional-16hcp-3nt';
+  const ordinaryId = 'respond-over-suit-natural-notrump';
+  const cases = [
+    { hand: south, hcp: 16, exceptional: true, ordinary: false, alternative: null },
+    { hand: { ...south, S: 'AQT3' }, hcp: 15, exceptional: false, ordinary: true, alternative: null },
+    { hand: { ...south, C: 'QJ5' }, hcp: 17, exceptional: false, ordinary: false, alternative: null },
+    { hand: { S: 'T943', H: 'Q2', D: 'AK74', C: 'AQJ' }, hcp: 16, exceptional: false, ordinary: false, alternative: null },
+    { hand: { S: 'AQ3', H: '62', D: 'AK74', C: 'QJ85' }, hcp: 16, exceptional: false, ordinary: false, alternative: 'Double' },
+    { hand: { S: 'AQ3', H: '62', D: 'AKJ74', C: 'Q85' }, hcp: 16, exceptional: false, ordinary: false, alternative: '2D' },
+    { hand: { S: 'AQJ3', H: 'Q62', D: 'AK7', C: '853' }, hcp: 16, exceptional: false, ordinary: false, alternative: '2S' },
+  ];
+  for (const test of cases) {
+    const { board } = makeRuleTestBoard({ description: 'Competitive NT threshold',
+      practiceAuction: [...prefix, '3NT'], north, south: test.hand });
+    check(getHandFacts(board.deal.S).hcp === test.hcp, `fixture strength ${test.hcp}`);
+    for (const system of [standard, twoOverOne]) {
+      const result = evaluateUserCall('3NT', board, prefix, system);
+      const exceptional = result.userCallMatchingRules.find(({ id }) => id === exceptionalId);
+      check((exceptional !== undefined) === test.exceptional, `exceptional 3NT ${JSON.stringify(test.hand)}`);
+      check(result.userCallMatchingRules.some(({ id }) => id === ordinaryId) === test.ordinary, 'ordinary range unchanged');
+      const candidates = getApplicableCandidateCalls(result);
+      if (test.alternative !== null) check(candidates.some(({ call }) => call === test.alternative), 'retain forcing alternative');
+      if (test.exceptional) {
+        check(exceptional !== undefined && getCompetitiveResponseLines(result, exceptional).some((line) =>
+          line.includes('ordinary direct 3NT shows 13–15 HCP') && line.includes('does not rule out slam')),
+          'distinct exceptional success explanation');
+        check(!candidates.some(({ call }) => call === 'Double' || call === '2D' || call === '2C'),
+          'ordinary 4–3 negative Double and four-card competitive new suits remain unavailable');
+      }
+      if (!test.exceptional && !test.ordinary && test.alternative === null) {
+        const status = getBiddingTurnStatus(board, prefix, system);
+        check(status.kind === 'scopeBoundary' && status.rule.id === 'respond-over-suit-boundary-strong-hand',
+          'strong judgment boundary');
+        if (test.hcp === 16) check(getCompetitiveResponseFailureLines(result).some((line) =>
+          line.includes('exceptional 16-HCP') && line.includes('lacks one')), 'specific missing-stopper feedback');
+      }
+      const meaning = getCallPublicMeaning('3NT', makeAuctionPublicContext('N', prefix, system), system);
+      check(meaning.status === 'known' && meaning.categories.includes('natural'), 'public NT meaning unchanged');
+    }
+  }
+  const { board: jump } = makeRuleTestBoard({ description: 'Same strong hand after a jump overcall',
+    practiceAuction: ['1H', '2S', '3NT'], north, south });
+  const jumpStatus = getBiddingTurnStatus(jump, ['1H', '2S'], standard);
+  check(jumpStatus.kind === 'scopeBoundary' && jumpStatus.rule.id === 'respond-over-jump-boundary-strong-hand',
+    'jump overcall receives judgment rather than the exception');
+
+  const continuationId = 'responder-rebid-game-3nt-after-negative-double';
+  const ntPrefix: Call[] = ['1D', '1S', 'Double', 'Pass', '1NT', 'Pass'];
+  const minorPrefix: Call[] = ['1H', '1S', 'Double', 'Pass', '2D', 'Pass'];
+  const ntNorth = { S: 'K72', H: 'Q8', D: 'KJ95', C: 'A976' };
+  const ntSouth = { S: 'A63', H: 'KJ74', D: 'AQ8', C: 'Q54' };
+  const minorNorth = { S: 'K7', H: 'AKJ95', D: 'QJ95', C: '82' };
+  const minorSouth = { S: 'A63', H: '62', D: 'AK84', C: 'KQT7' };
+  for (const test of [
+    { auction: ntPrefix, north: ntNorth, south: ntSouth, yes: true },
+    { auction: ntPrefix, north: ntNorth, south: { ...ntSouth, C: 'KJ4' }, yes: true },
+    { auction: ntPrefix, north: ntNorth, south: { ...ntSouth, C: 'KQJ' }, yes: false },
+    { auction: minorPrefix, north: minorNorth, south: minorSouth, yes: true },
+    { auction: minorPrefix, north: minorNorth, south: { ...minorSouth, S: 'T63', C: 'KQJ7' }, yes: false },
+  ]) {
+    const { board } = makeRuleTestBoard({ description: 'Selected negative Double continuation',
+      practiceAuction: [...test.auction, '3NT'], north: test.north, south: test.south });
+    for (const system of [standard, twoOverOne]) {
+      check(getNextBiddingRuleStage(board.dealer, test.auction, system) === 'responderRebid', 'reviewed second turn');
+      const result = evaluateUserCall('3NT', board, test.auction, system);
+      const matched = result.userCallMatchingRules.find(({ id }) => id === continuationId);
+      check((matched !== undefined) === test.yes, `natural game placement ${test.auction.join(' ')} ${JSON.stringify(test.south)}`);
+      check(result.ruleDiagnostics.every(({ rule }) => rule.auctionContext?.interference === 'suitOvercall'),
+        'no quiet responder-rebid rules leak into direct competition');
+      if (matched !== undefined) check(getNaturalResponderRebidLines(result, matched, getHandFacts(board.deal.S)).some((line) =>
+        line.includes(test.auction[4] === '1NT' ? 'combined HCP' : 'outside stoppers')), 'continuation explanation');
+      else check(getBiddingTurnStatus(board, test.auction, system).kind === 'scopeBoundary', 'unresolved continuation boundary');
+      const meaning = getCallPublicMeaning('3NT', makeAuctionPublicContext('N', test.auction, system), system);
+      check(meaning.status === 'known' && meaning.categories.includes('natural') && meaning.categories.includes('signoff'),
+        'public game signoff');
+    }
+  }
+  check(getNextBiddingRuleStage('N', ['1H', '1S', 'Double', '2S', '3D', 'Pass'], standard) === null,
+    'no wider direct second-turn stage with advancer action');
+  check(getNextBiddingRuleStage('N', ['1H', '1S', 'Double', 'Pass', '3D', 'Pass'], standard) === null,
+    'no automatic game after a stronger jump rebid');
+  check(getCallPublicMeaning('1NT', makeAuctionPublicContext('N', ntPrefix.slice(0, 4), standard), standard)
+    .categories.includes('natural'), 'opener minimum NT is publicly natural');
+
+  const diamondNorth = { S: 'K73', H: 'KQ5', D: 'AQT95', C: '83' };
+  const diamondSouth = { S: 'AQ', H: '87', D: 'KJ87', C: 'AQJ76' };
+  const quiet: Call[] = ['1D', 'Pass', '2C', 'Pass', '2D', 'Pass'];
+  const sandwich: Call[] = ['1D', 'Pass', '2C', 'Double', '2D', 'Pass'];
+  const { board: diamonds } = makeRuleTestBoard({ description: 'Unchanged forcing diamond raise',
+    practiceAuction: [...quiet, '3D'], north: diamondNorth, south: diamondSouth });
+  const diamondId = 'responder-rebid-two-over-one-raise-opening-diamonds';
+  for (const auction of [quiet, sandwich]) {
+    const result = evaluateUserCall('3D', diamonds, auction, twoOverOne);
+    check(result.userCallMatchingRules.some(({ id }) => id === diamondId), 'same economical 2/1 diamond raise');
+    check(!evaluateUserCall('3D', diamonds, auction, standard).userCallMatchingRules.some(({ id }) => id === diamondId),
+      'no forcing Standard raise');
+    check(getCallPublicMeaning('3D', makeAuctionPublicContext('N', auction, twoOverOne), twoOverOne)
+      .categories.includes('gameForcing'), 'public game force retained');
+    check(getOutstandingForce('N', [...auction, '3D', 'Pass'], twoOverOne)?.kind === 'gameForce',
+      'outstanding game force retained');
+  }
+  check(!evaluateUserCall('3D', diamonds, ['1D', 'Pass', '2C', 'Double', '2D', '3D'], twoOverOne)
+    .userCallMatchingRules.some(({ id }) => id === diamondId), 'no displaced diamond raise');
+
+  const shortNorth = { S: 'K72', H: 'Q8', D: 'KJ95', C: 'A976' };
+  for (const shortSouth of [{ S: 'A63', H: 'KJ7', D: 'AQ82', C: 'Q54' },
+      { S: 'A63', H: 'KJ7', D: 'AQ8', C: 'QT54' }]) {
+    const { board } = makeRuleTestBoard({ description: 'Short minor and subsequent interference',
+      practiceAuction: ['1D', 'Pass', '2C', '2H', '3C'], north: shortNorth, south: shortSouth });
+    for (const system of [standard, twoOverOne]) {
+      check(evaluateUserCall('2C', board, ['1D', 'Pass'], system).userCallMatchingRules.length > 0,
+        'quiet short or ordinary minor response qualifies');
+      check(!evaluateUserCall('2C', board, ['1D', '1S'], system).userCallMatchingRules.some(({ id }) =>
+        id === 'respond-over-suit-new-suit-two-level'), 'direct competitive club response still requires five');
+      const response = getCallPublicMeaning('2C', makeAuctionPublicContext('N', ['1D', 'Pass'], system), system);
+      check(response.status === 'known' && response.categories.includes(system.twoLevelNewSuitResponse === 'standard' ?
+        'forcing' : 'gameForcing'), 'short and ordinary response have identical public meaning');
+      check(evaluateUserCall('3C', board, ['1D', 'Pass', '2C', '2H'], system).userCallMatchingRules.some(({ id }) =>
+        id === (system.twoLevelNewSuitResponse === 'standard' ? 'opener-rebid-simple-raise-after-minor-standard-two-level-new-suit' :
+          'opener-rebid-simple-raise-after-minor-two-over-one-new-suit')), 'normal four-card opener support after intervention');
+    }
+  }
+  console.log(`${failures} ***FAILURES***. Competitive strong responder: ${checks} checks.\n`);
+  return failures;
+}
+
+/// Protect normal club length, strength, support and public forcing distinctions after 1D–2C.
+function runNaturalTwoClubResponseTests (): number {
+  let failures = 0;
+  const standard = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
+  const twoOverOne = { ...standard, twoLevelNewSuitResponse: 'twoOverOne' as const };
+  const north = { S: 'J875', H: 'KJ9', D: 'KQJ7', C: 'QJ' };
+  const south = { S: 'T63', H: 'AQ7', D: 'AT6', C: 'AK83' };
+  const cases = [
+    { hand: { ...south, D: 'AT63', C: 'AK8' }, hcp: 17, standard: false, twoOverOne: false },
+    { hand: { ...south, H: 'Q87', C: 'A483' }, hcp: 10, standard: false, twoOverOne: false },
+    { hand: { ...south, H: '875' }, hcp: 11, standard: true, twoOverOne: false },
+    { hand: { ...south, H: 'A87', C: 'A483' }, hcp: 12, standard: true, twoOverOne: false },
+    { hand: { ...south, H: 'Q87' }, hcp: 13, standard: true, twoOverOne: true },
+    { hand: south, hcp: 17, standard: true, twoOverOne: true },
+    { hand: { ...south, S: 'T6', C: 'AK863' }, hcp: 17, standard: true, twoOverOne: true },
+  ];
+  for (const test of cases) {
+    const auction: Call[] = ['1D', 'Pass'];
+    const { board } = makeRuleTestBoard({ description: 'Natural two-club response threshold',
+      practiceAuction: [...auction, '2C'], north, south: test.hand });
+    for (const [system, expected, id] of [
+      [standard, test.standard, 'respond-to-1d-w/-2c-standard'],
+      [twoOverOne, test.twoOverOne, 'respond-to-1d-w/-2c-two-over-one'],
+    ] as const) {
+      const result = evaluateUserCall('2C', board, auction, system);
+      if (getHandFacts(board.deal.S).hcp !== test.hcp ||
+          result.userCallMatchingRules.some((rule) => rule.id === id) !== expected) {
+        failures++;
+        console.error(`FAIL ordinary 2C threshold: ${test.hcp} HCP, ${test.hand.C.length} clubs, ${system.twoLevelNewSuitResponse}.`);
+      }
+    }
+  }
+  const prefix: Call[] = ['1D', 'Pass', '2C', 'Pass'];
+  const { board: fifteen } = makeRuleTestBoard({ description: 'Balanced 15-HCP diamond opener',
+    practiceAuction: [...prefix, '2NT'],
+    north: { S: 'AQ7', H: 'KJ9', D: 'AT86', C: 'J95' },
+    south: { S: 'KT6', H: 'AQ7', D: 'K32', C: 'AK83' } });
+  const alternate = { ...standard, oneNtOpening: '16-18' as const };
+  if (evaluateUserCall('2NT', fifteen, prefix, standard).userCallMatchingRules.length !== 0 ||
+      !evaluateUserCall('2NT', fifteen, prefix, alternate).userCallMatchingRules.some((rule) =>
+        rule.id === 'opener-rebid-2nt-after-minor-standard-two-level-new-suit')) {
+    failures++;
+    console.error('FAIL agreement-dependent Standard minimum 2NT.');
+  }
+  const { board: strong } = makeRuleTestBoard({ description: 'Strong unbalanced diamond opener without club fit',
+    practiceAuction: [...prefix, '5C'],
+    north: { S: 'AQ4', H: '4', D: 'AKJ972', C: 'K82' },
+    south: { S: 'K72', H: 'Q83', D: 'Q5', C: 'AJ653' } });
+  const result = evaluateUserCall('5C', strong, prefix, standard);
+  if (getApplicableCandidateCalls(result).length !== 0 ||
+      !result.applicableRules.some((rule) =>
+        rule.id === 'opener-rebid-boundary-exceptional-strong-after-minor-standard-two-level-new-suit')) {
+    failures++;
+    console.error('FAIL exceptional strong Standard diamond opener boundary.');
+  }
+  const support = result.ruleDiagnostics.find((item) =>
+    item.rule.id === 'opener-rebid-game-raise-after-minor-standard-two-level-new-suit')
+    ?.candidates.find((item) => item.call === '5C')?.callEvidence?.requirements
+    ?.find((item) => item.kind === 'partnerSupport');
+  if (support?.kind !== 'partnerSupport' || support.actual !== 3 || support.min !== 4 || support.passed) {
+    failures++;
+    console.error('FAIL structured insufficient club support evidence.');
+  }
+  console.log(`${failures} ***FAILURES***. Natural 1D–2C response and opener rebids.\n`);
   return failures;
 }
 
@@ -5708,6 +6150,9 @@ function runInitialResponseExplanationRuleIdentityTests (): number {
     'respond-to-minor-w/-new-suit-one-level-priority',
     'respond-to-1d-w/-2c-standard',
     'respond-to-1d-w/-2c-two-over-one',
+    'respond-to-1c-w/-short-1d',
+    'respond-to-1d-w/-short-2c-standard',
+    'respond-to-1d-w/-short-2c-two-over-one',
     'respond-to-minor-w/-1nt',
     'respond-to-minor-w/-2nt',
     'respond-to-minor-w/-3nt',
@@ -10649,6 +11094,141 @@ function runResponderStandardTwoLevelContextTests (): number {
   console.log('  Also excludes minimum signoffs immediately after an opener reverse.\n');
   return failures;
 }
+/// Descriptive 2/1 bids do not limit strength; Standard NT game placement uses the
+/// public maximum of opener's selected minimum range instead of hidden partner cards.
+function runStrongNaturalResponderContinuationTests (): number {
+  let failures = 0;
+  let checks = 0;
+  const check = (pass: boolean, message: string) => {
+    checks++;
+    if (!pass) {
+      failures++;
+      console.error(`FAIL strong natural responder: ${message}.`);
+    }
+  };
+  const standard = { ...defaultBiddingSystem, twoLevelNewSuitResponse: 'standard' as const };
+  const alternate = { ...standard, oneNtOpening: '16-18' as const };
+  const twoOverOne = { ...standard, twoLevelNewSuitResponse: 'twoOverOne' as const };
+  const standardPrefix: Call[] = ['1D', 'Pass', '2C', 'Pass', '2NT', 'Pass'];
+  const forcingPrefix: Call[] = ['1D', 'Pass', '2C', 'Pass', '2S', 'Pass'];
+  const north = { S: 'J875', H: 'KJ9', D: 'KQJ7', C: 'QJ' };
+  const original = { S: 'T63', H: 'AQ7', D: 'AT6', C: 'AK83' };
+  const cases = [
+    { hcp: 13, south: { ...original, D: 'T63' } },
+    { hcp: 16, south: { ...original, S: 'Q63', C: 'A483' } },
+    { hcp: 17, south: original },
+    { hcp: 18, south: { ...original, S: 'A63', C: 'A483' } },
+    { hcp: 19, south: { ...original, S: 'Q63' } },
+    { hcp: 21, south: { ...original, S: 'A63' } },
+  ];
+  for (const test of cases) {
+    const { board } = makeRuleTestBoard({ description: 'Strong balanced responder after natural 2C',
+      practiceAuction: [...standardPrefix, '3NT'], north, south: test.south });
+    check(getHandFacts(board.deal.S).hcp === test.hcp, `fixture ${test.hcp} HCP`);
+    for (const system of [standard, alternate]) {
+      const max = system.oneNtOpening === '16-18' ? 15 : 14;
+      const slam = test.hcp + max >= 33;
+      const result = evaluateUserCall('3NT', board, standardPrefix, system);
+      const rule = result.userCallMatchingRules.find(({ id }) =>
+        id === 'responder-rebid-standard-two-level-game-3nt');
+      check((rule !== undefined) === !slam, `Standard ${test.hcp} opposite 12–${max}`);
+      check(result.applicableRules.some(({ id }) =>
+        id === 'responder-rebid-boundary-standard-two-level-nt-slam') === slam,
+        `Standard slam boundary ${test.hcp} opposite 12–${max}`);
+      const candidate = result.ruleDiagnostics.flatMap((item) => item.candidates).find((item) =>
+        item.rule.id === 'responder-rebid-standard-two-level-game-3nt' && item.call === '3NT');
+      const range = candidate?.callEvidence?.naturalResponderRebid?.minimumNtStrength;
+      check(range?.openerMin === 12 && range.openerMax === max &&
+        range.combinedMin === test.hcp + 12 && range.combinedMax === test.hcp + max &&
+        range.slamPossible === slam, `public NT strength evidence ${test.hcp}/${max}`);
+      if (rule !== undefined) {
+        check(getNaturalResponderRebidLines(result, rule, getHandFacts(board.deal.S)).some((line) =>
+          line.includes(`${test.hcp + 12}–${test.hcp + max} HCP`)), 'delivered combined strength');
+      }
+      if (slam) {
+        const entered = evaluateUserCall('4NT', board, standardPrefix, system);
+        const lines = getBidExplanationLines({
+          title: 'Entered', call: '4NT', status: getBiddingTurnStatus(board, standardPrefix, system),
+          result: entered, handFacts: getHandFacts(board.deal.S), auctionLength: standardPrefix.length,
+          previewLines: [], seatLabel: 'S', recordedUnjudged: false,
+        });
+        check(lines.some((line) => line.includes(`${test.hcp + 12}–${test.hcp + max} HCP`)) &&
+          lines.some((line) => line.includes('quantitative 4NT')), 'slam judgment guidance');
+      }
+      const publicMeaning = getCallPublicMeaning('3NT',
+        makeAuctionPublicContext(board.dealer, standardPrefix, system), system);
+      check(publicMeaning.status === 'known' && publicMeaning.categories.includes('natural') &&
+        publicMeaning.categories.includes('signoff'), 'quiet Standard 3NT public meaning');
+    }
+    const forcing = evaluateUserCall('2NT', board, forcingPrefix, twoOverOne);
+    check(forcing.userCallMatchingRules.some(({ id }) =>
+      id === 'responder-rebid-two-over-one-forcing-2nt'), `forcing 2NT at ${test.hcp} HCP`);
+    const game = evaluateUserCall('3NT', board, forcingPrefix, twoOverOne);
+    check(game.userCallMatchingRules.some(({ id }) =>
+      id === 'responder-rebid-two-over-one-game-3nt') === (test.hcp <= 16),
+      `unchanged 2/1 direct game ceiling at ${test.hcp} HCP`);
+    check(!getApplicableCandidateCalls(forcing).some(({ call }) => call === 'Pass'),
+      'no below-game Pass');
+  }
+
+  // The original deal and physical auction, including North's first Pass.
+  const unrotated: Call[] = ['Pass', '1D', 'Pass', '2C', 'Pass', '2S', 'Pass'];
+  const { board: originalBoard } = makeRuleTestBoard({
+    description: 'Original strong responder deal with North passing first',
+    practiceAuction: [...unrotated, '2NT'],
+    north: { S: '94', H: 'T543', D: '84', C: 'T9654' },
+    east: north, south: { S: 'AKQ2', H: '862', D: '9532', C: '72' }, west: original,
+  });
+  check(evaluateUserCall('2NT', originalBoard, unrotated, twoOverOne).userCallMatchingRules.some(({ id }) =>
+    id === 'responder-rebid-two-over-one-forcing-2nt'), 'unrotated 2/1 original auction');
+  const unrotatedStandard: Call[] = ['Pass', '1D', 'Pass', '2C', 'Pass', '2NT', 'Pass'];
+  check(evaluateUserCall('3NT', originalBoard, unrotatedStandard, standard).userCallMatchingRules.some(({ id }) =>
+    id === 'responder-rebid-standard-two-level-game-3nt'), 'unrotated Standard original auction');
+  check(getOutstandingForce('N', [...unrotated, '2NT', 'Pass'], twoOverOne)?.kind === 'gameForce',
+    'economical 2NT retains the game force');
+  check(getOutstandingForce('N', [...unrotatedStandard, '3NT', 'Pass'], standard) === null,
+    'Standard 3NT has no continuing force');
+
+  // A six-card natural repetition keeps the game force even with extras; a five-card
+  // holding does not become sufficient simply because responder is strong.
+  const longPrefix: Call[] = ['1S', 'Pass', '2C', 'Pass', '2S', 'Pass'];
+  const longNorth = { S: 'AKQ986', H: 'K74', D: 'Q5', C: 'T2' };
+  const longSouth = { S: '4', H: 'AQ5', D: 'K32', C: 'AKQJ87' };
+  for (const south of [longSouth, { ...longSouth, D: 'K326', C: 'AKQJ8' }]) {
+    const { board } = makeRuleTestBoard({ description: 'Strong natural club repetition',
+      practiceAuction: [...longPrefix, '3C'], north: longNorth, south });
+    check(getHandFacts(board.deal.S).hcp === 19, 'strong repeat fixture');
+    check(evaluateUserCall('3C', board, longPrefix, twoOverOne).userCallMatchingRules.some(({ id }) =>
+      id === 'responder-rebid-two-over-one-repeat-long-suit') === (south.C.length === 6),
+      `forcing repeat with ${south.C.length} clubs`);
+    check(!evaluateUserCall('3C', board, longPrefix, standard).userCallMatchingRules.some(({ id }) =>
+      id === 'responder-rebid-standard-two-level-repeat-response'), 'Standard nonforcing repeat stays limited');
+  }
+  const slowPrefix: Call[] = ['1S', 'Pass', '2D', 'Pass', '2H', 'Pass'];
+  const { board: slow } = makeRuleTestBoard({ description: 'Strong slow major raise',
+    practiceAuction: [...slowPrefix, '3S'],
+    north: { S: 'KQJ98', H: 'AQ72', D: '62', C: 'K9' },
+    south: { S: 'A75', H: '4', D: 'AKQJ5', C: 'AQ85' },
+  });
+  check(getHandFacts(slow.deal.S).totalPointsWShortage >= 22, 'slow raise fixture has extras');
+  check(evaluateUserCall('3S', slow, slowPrefix, twoOverOne).userCallMatchingRules.some(({ id }) =>
+    id === 'responder-rebid-two-over-one-slow-major-raise'), 'slow raise still qualifies with 22+ support points');
+  check(!evaluateUserCall('4S', slow, slowPrefix, twoOverOne).userCallMatchingRules.some(({ id }) =>
+    id === 'responder-rebid-two-over-one-opening-major-game'), 'no widened direct major signoff');
+  // Change the hidden opener's holdings without changing the acting hand or auction.
+  const { board: otherPartner } = makeRuleTestBoard({ description: 'Hidden opener strength changes',
+    practiceAuction: [...standardPrefix, '3NT'],
+    north: { ...north, S: '9875' }, south: original });
+  const { board: firstPartner } = makeRuleTestBoard({ description: 'Original opener',
+    practiceAuction: [...standardPrefix, '3NT'], north, south: original });
+  const candidateIds = (board: Board) => getApplicableCandidateCalls(
+    evaluateUserCall('3NT', board, standardPrefix, standard)).map(({ call, rule }) => [call, rule.id]);
+  check(JSON.stringify(candidateIds(otherPartner)) === JSON.stringify(candidateIds(firstPartner)),
+    'hidden opener strength does not affect qualification');
+  console.log(`${failures} ***FAILURES***. Strong natural responder continuations: ${checks} checks.\n`);
+  return failures;
+}
+
 /// 2/1 continuations must retain the game force, but the same natural auction in
 /// Standard may have completed a one-round force. The support check also distinguishes
 /// three-card heart support from an insufficient three-card minor fit.

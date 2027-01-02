@@ -495,9 +495,8 @@ export const OPENER_REBID_AFTER_MINOR_STANDARD_TWO_LEVEL_NEW_SUIT_TEST_DEALS: Ru
     west: { S: 'T96', H: 'T54', D: 'T87', C: 'AJT4' },
   },
   {
-    description: '1D-2C-3C Standard: 12 HCP / 15 shortage points with three clubs; responder ' +
-                 'promised 5+, so the eight-card fit is known and both 3C and 2D remain candidates.',
-    practiceAuction: ['1D', 'Pass', '2C', 'Pass', '3C'],
+    description: '1D-2C-2D Standard: minimum opener has five diamonds but only three clubs; repeat diamonds rather than raise clubs.',
+    practiceAuction: ['1D', 'Pass', '2C', 'Pass', '2D'],
     requiredSystem: { twoLevelNewSuitResponse: 'standard' },
     expectedOpeningCalls: [
       { call: '1D', ruleIds: ['open-convenient-minor'] },
@@ -508,16 +507,15 @@ export const OPENER_REBID_AFTER_MINOR_STANDARD_TWO_LEVEL_NEW_SUIT_TEST_DEALS: Ru
     ],
     expectedOpenerRebidCalls: [
       { call: '2D', ruleIds: ['opener-rebid-repeat-diamonds-after-minor-standard-two-level-new-suit'] },
-      { call: '3C', ruleIds: ['opener-rebid-simple-raise-after-minor-standard-two-level-new-suit'] },
     ],
+    rejectedOpenerRebidCalls: ['3C'],
     north: { S: 'A', H: 'KJ42', D: 'KJ972', C: 'T82' },
     south: { S: 'K72', H: 'Q83', D: 'A5', C: 'Q9653' },
     east: { S: 'Q986', H: 'AT96', D: '643', C: 'AJ' },
     west: { S: 'JT543', H: '75', D: 'QT8', C: 'K74' },
   },
   {
-    description: '1D-2C Standard: 15 HCP gives 17 total points with six diamonds and 18 ' +
-                 'shortage points with club support; both 3D and 4C describe the medium hand.',
+    description: '1D-2C Standard: 17 length points and six diamonds support 3D; three clubs do not support 4C.',
     practiceAuction: ['1D', 'Pass', '2C', 'Pass', '3D'],
     requiredSystem: { twoLevelNewSuitResponse: 'standard' },
     expectedOpeningCalls: [
@@ -529,8 +527,8 @@ export const OPENER_REBID_AFTER_MINOR_STANDARD_TWO_LEVEL_NEW_SUIT_TEST_DEALS: Ru
     ],
     expectedOpenerRebidCalls: [
       { call: '3D', ruleIds: ['opener-rebid-jump-repeat-diamonds-after-minor-standard-two-level-new-suit'] },
-      { call: '4C', ruleIds: ['opener-rebid-jump-raise-after-minor-standard-two-level-new-suit'] },
     ],
+    rejectedOpenerRebidCalls: ['4C'],
     north: { S: 'AQ4', H: '4', D: 'KQJ972', C: 'K82' },
     south: { S: 'K72', H: 'Q83', D: 'A5', C: 'Q9653' },
     east: { S: 'T653', H: 'KT972', D: '8', C: 'A74' },
@@ -557,8 +555,7 @@ export const OPENER_REBID_AFTER_MINOR_STANDARD_TWO_LEVEL_NEW_SUIT_TEST_DEALS: Ru
     west: { S: '63', H: 'A965', D: 'QT864', C: 'T4' },
   },
   {
-    description: '1D-2C Standard: 16 HCP becomes 19 total points with seven diamonds and 20 ' +
-                 'shortage points with club support; both 5D and 5C are supported game choices.',
+    description: '1D-2C Standard: 19 length points and seven diamonds support 5D; three clubs do not support 5C.',
     practiceAuction: ['1D', 'Pass', '2C', 'Pass', '5D'],
     requiredSystem: { twoLevelNewSuitResponse: 'standard' },
     expectedOpeningCalls: [
@@ -569,12 +566,70 @@ export const OPENER_REBID_AFTER_MINOR_STANDARD_TWO_LEVEL_NEW_SUIT_TEST_DEALS: Ru
       { call: '2C', ruleIds: ['respond-to-1d-w/-2c-standard'] },
     ],
     expectedOpenerRebidCalls: [
-      { call: '5C', ruleIds: ['opener-rebid-game-raise-after-minor-standard-two-level-new-suit'] },
       { call: '5D', ruleIds: ['opener-rebid-game-in-diamonds-after-minor-standard-two-level-new-suit'] },
     ],
+    rejectedOpenerRebidCalls: ['5C'],
     north: { S: 'A4', H: 'K', D: 'KQJ9876', C: 'K84' },
     south: { S: 'K72', H: 'Q83', D: 'A5', C: 'Q9653' },
     east: { S: 'QJT9', H: 'JT72', D: '43', C: 'AT7' },
+    west: { S: '8653', H: 'A9654', D: 'T2', C: 'J2' },
+  },
+  {
+    description: '1D-2C-3C Standard: four clubs support the natural response; five diamonds also permit 2D.',
+    practiceAuction: ['1D', 'Pass', '2C', 'Pass', '3C'],
+    requiredSystem: { twoLevelNewSuitResponse: 'standard' },
+    expectedOpeningCalls: [
+      { call: '1D', ruleIds: ['open-convenient-minor'] },
+    ],
+    expectedResponseCalls: [
+      { call: '2NT', ruleIds: ['respond-to-minor-w/-2nt'] },
+      { call: '2C', ruleIds: ['respond-to-1d-w/-2c-standard'] },
+    ],
+    expectedOpenerRebidCalls: [
+      { call: '2D', ruleIds: ['opener-rebid-repeat-diamonds-after-minor-standard-two-level-new-suit'] },
+      { call: '3C', ruleIds: ['opener-rebid-simple-raise-after-minor-standard-two-level-new-suit'] },
+    ],
+    north: { S: 'A', H: 'KJ4', D: 'KJ972', C: 'T842' },
+    south: { S: 'K72', H: 'Q83', D: 'A5', C: 'Q9653' },
+    east: { S: 'Q986', H: 'AT96', D: '643', C: 'AJ' },
+    west: { S: 'JT543', H: '752', D: 'QT8', C: 'K7' },
+  },
+  {
+    description: '1D-2C-4C Standard: 18 shortage points with four clubs invite five of the minor.',
+    practiceAuction: ['1D', 'Pass', '2C', 'Pass', '4C'],
+    requiredSystem: { twoLevelNewSuitResponse: 'standard' },
+    expectedOpeningCalls: [
+      { call: '1D', ruleIds: ['open-convenient-minor'] },
+    ],
+    expectedResponseCalls: [
+      { call: '2NT', ruleIds: ['respond-to-minor-w/-2nt'] },
+      { call: '2C', ruleIds: ['respond-to-1d-w/-2c-standard'] },
+    ],
+    expectedOpenerRebidCalls: [
+      { call: '4C', ruleIds: ['opener-rebid-jump-raise-after-minor-standard-two-level-new-suit'] },
+    ],
+    north: { S: 'AQ4', H: '4', D: 'KQJ97', C: 'K842' },
+    south: { S: 'K72', H: 'Q83', D: 'A5', C: 'Q9653' },
+    east: { S: 'T653', H: 'KT972', D: '82', C: 'A7' },
+    west: { S: 'J98', H: 'AJ65', D: 'T643', C: 'JT' },
+  },
+  {
+    description: '1D-2C-5C Standard: 20 shortage points with four clubs justify a natural game raise.',
+    practiceAuction: ['1D', 'Pass', '2C', 'Pass', '5C'],
+    requiredSystem: { twoLevelNewSuitResponse: 'standard' },
+    expectedOpeningCalls: [
+      { call: '1D', ruleIds: ['open-convenient-minor'] },
+    ],
+    expectedResponseCalls: [
+      { call: '2NT', ruleIds: ['respond-to-minor-w/-2nt'] },
+      { call: '2C', ruleIds: ['respond-to-1d-w/-2c-standard'] },
+    ],
+    expectedOpenerRebidCalls: [
+      { call: '5C', ruleIds: ['opener-rebid-game-raise-after-minor-standard-two-level-new-suit'] },
+    ],
+    north: { S: 'A4', H: 'K', D: 'KQJ987', C: 'K874' },
+    south: { S: 'K72', H: 'Q83', D: 'A5', C: 'Q9653' },
+    east: { S: 'QJT9', H: 'JT72', D: '643', C: 'AT' },
     west: { S: '8653', H: 'A9654', D: 'T2', C: 'J2' },
   },
 ];

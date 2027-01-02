@@ -315,7 +315,8 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
   const scopeBoundary = result.applicableRules.find((rule) => rule.kind === 'scopeBoundary');
   if (scopeBoundary !== undefined && candidates.length === 0 && reasons.length === 0) {
     lines.push('Choosing a bid here requires additional judgment.');
-    appendRuleExplanation(lines, scopeBoundary);
+    if (status.kind === 'scopeBoundary') lines.push(...getScopeBoundaryExplanationLines(status));
+    else appendRuleExplanation(lines, scopeBoundary);
     lines.push('  The app cannot reliably recommend a particular bid here.');
   } else if (result.userCallMatchingRules.length === 0) {
     if (reasons.length > 0) {
@@ -362,7 +363,8 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
   if (scopeBoundary !== undefined && candidates.length === 0 && reasons.length > 0) {
     lines.push('');
     lines.push('Additional auction guidance:');
-    appendRuleExplanation(lines, scopeBoundary);
+    if (status.kind === 'scopeBoundary') lines.push(...getScopeBoundaryExplanationLines(status));
+    else appendRuleExplanation(lines, scopeBoundary);
     lines.push('  This explanation does not recommend Pass.');
   }
   // Rule guidance already ends with a blank line; don't add a second one.
@@ -383,6 +385,20 @@ function buildEvaluatedExplanationLines(title: string, result: BidEvalResult,
         'listed in preference order. Choosing between them may require judgment.');
     }
   }
+  return lines;
+}
+
+/// Both the preview and the recorded unjudged call use the evaluated boundary evidence.
+export function getScopeBoundaryExplanationLines (
+    status: Extract<BiddingTurnStatus, { kind: 'scopeBoundary' }>): string[] {
+  const lines: string[] = [];
+  const evidence = status.naturalResponderRebid;
+  const range = evidence?.minimumNtStrength;
+  if (evidence !== undefined && range !== undefined) {
+    lines.push(`Your ${evidence.hcp} HCP opposite opener's ${range.openerMin}–${range.openerMax} HCP ` +
+      `give the partnership ${range.combinedMin}–${range.combinedMax} HCP.  Slam may be worth investigating.`);
+  }
+  appendRuleExplanation(lines, status.rule);
   return lines;
 }
 
@@ -447,7 +463,7 @@ function buildUnjudgedCallExplanation(title: string, call: Call,
   switch (status.kind) {
     case 'scopeBoundary':
       lines.push(`The app cannot judge ${call} at this auction-specific decision boundary.`);
-      appendRuleExplanation(lines, status.rule);
+      lines.push(...getScopeBoundaryExplanationLines(status));
       lines.push('This explanation does not recommend Pass or another particular call.');
       break;
     case 'noApplicableRule':
@@ -2047,6 +2063,17 @@ export function getMinorResponseSupportLines(result: BidEvalResult, rule: BidRul
   const { diagnostic, candidate } = findCallDiagnostic(result, rule.id);
   if (candidate?.ruleApplies !== true) return [];
   const hcp = minorRequirement(candidate, 'hcp');
+  const shortMinor = shortMinorResponseRequirements(candidate);
+  if (shortMinor !== undefined) {
+    const { length, strength, ntShape } = shortMinor;
+    const suit = length.suit === 'D' ? 'diamonds' : 'clubs';
+    const force = rule.callCategory?.includes('gameForcing') === true ? 'forces the partnership to game' : 'forces opener to bid once';
+    return [`Your ${strength.actual} HCP warrant a forcing continuation.  You have no ordinary four-card new suit, and ` +
+      (ntShape === undefined ? 'your strength exceeds the ordinary direct 3NT response range. ' :
+        'your distribution does not qualify for an ordinary balanced NT response. ') +
+      `Bid your three ${suit} to keep the auction open.  This response ${force}.  ` +
+      `If opener raises, remember that an eight-card fit is not necessarily established [${rule.id}].`];
+  }
   const selection = diagnostic?.callEvidence?.minorResponseSelection;
   if (selection !== undefined) {
     const lines: string[] = [];
@@ -2067,9 +2094,12 @@ export function getMinorResponseSupportLines(result: BidEvalResult, rule: BidRul
       `${strengthRange(hcp)} requirements for ${result.normalizedCall} after a minor opening ` +
       `[${rule.id}].`];
   }
-  if (isNaturalTwoClubResponseToOneDiamond(rule) && hcp !== undefined) {
-    return [`Your ${hcp.actual} HCP and five-card-or-longer clubs meet the ${strengthRange(hcp)} ` +
-      `requirement for 2C under the selected ${rule.callCategory?.includes('gameForcing') === true ?
+  const clubLength = minorRequirement(candidate, 'suitLength');
+  if (isNaturalTwoClubResponseToOneDiamond(rule) && hcp !== undefined &&
+      clubLength?.actual !== undefined && clubLength.min !== undefined) {
+    return [`Your ${hcp.actual} HCP and ${clubLength.actual} clubs meet the ${strengthRange(hcp)} ` +
+      `and ${clubLength.min}-card suit requirements ` +
+      `for 2C under the selected ${rule.callCategory?.includes('gameForcing') === true ?
         'two-over-one game-forcing' : 'Standard forcing'} treatment [${rule.id}].`];
   }
   const support = minorRequirement(candidate, 'minorSupport');
@@ -2115,7 +2145,7 @@ export function getMinorResponseFailureLines(result: BidEvalResult): string[] {
   if (selection !== undefined && newSuit?.rule.calls?.includes(entered)) {
     const considered = selection.considered.find(({ call }) => call === entered);
     if (considered !== undefined && considered.length < 4) {
-      lines.push(`A one-level new-suit response requires at least four cards in the bid suit; ` +
+      lines.push(`An ordinary one-level new-suit response requires at least four cards in the bid suit; ` +
         `you have ${considered.length} [${newSuit.rule.id}].`);
     } else if (considered !== undefined && !selection.retainedCalls.includes(entered) &&
                selection.preferredCall !== null) {
@@ -2136,6 +2166,18 @@ export function getMinorResponseFailureLines(result: BidEvalResult): string[] {
     const ruleId = diagnostic.rule.id;
     const candidate = diagnostic.candidates.find((item) => item.call === entered);
     if (candidate?.ruleApplies !== false) continue;
+    const shortMinor = shortMinorResponseRequirements(candidate);
+    if (shortMinor !== undefined) {
+      const { length, strength, noMajor, unpassed, ntShape } = shortMinor;
+      if (!length.passed) continue;
+      if (!unpassed.passed) lines.push(`The short minor fallback is for an unpassed responder [${ruleId}].`);
+      if (!strength.passed) lines.push(`The three-card minor fallback requires ${strength.min}+ HCP; you have ${strength.actual} [${ruleId}].`);
+      if (!noMajor.passed) lines.push(`Respond in your four-card or longer major instead of using the short minor fallback [${ruleId}].`);
+      if (ntShape?.passed === false && noMajor.passed) {
+        lines.push(`Your balanced ${strength.actual} HCP qualify for the ordinary direct 3NT response; a short minor is unnecessary [${ruleId}].`);
+      }
+      continue;
+    }
     const hcp = minorRequirement(candidate, 'hcp');
     const support = minorRequirement(candidate, 'minorSupport');
     const noMajor = minorRequirement(candidate, 'noFourCardMajor');
@@ -2164,8 +2206,8 @@ export function getMinorResponseFailureLines(result: BidEvalResult): string[] {
       lines.push(`${entered} as a natural notrump response requires a balanced hand ` +
         `[${ruleId}].`);
     }
-    if (suitLength?.passed === false && twoClubs) {
-      lines.push(`A natural 2C response to 1D requires at least five clubs; ` +
+    if (suitLength?.passed === false && suitLength.min !== undefined && twoClubs) {
+      lines.push(`An ordinary natural 2C response to 1D requires at least ${suitLength.min} clubs; ` +
         `you have ${suitLength.actual} [${ruleId}].`);
     }
   }
@@ -2182,6 +2224,24 @@ function isNaturalTwoClubResponseToOneDiamond (rule: BidRule): boolean {
   return rule.kind === 'responseBid' && rule.auctionContext?.stage === 'responding' &&
     rule.auctionContext.auction?.length === 1 && rule.auctionContext.auction[0] === '1D' &&
     rule.calls?.includes('2C') === true && rule.agreement?.setting === 'twoLevelNewSuitResponse';
+}
+
+/// Recognize the fallback by its auction and evaluated requirements, not its rule ID.
+/// The same evidence serves successful and unsuccessful calls; no private bid flag is retained.
+function shortMinorResponseRequirements (candidate: CandidateCallMatch) {
+  const auction = candidate.rule.auctionContext;
+  const length = minorRequirement(candidate, 'suitLength');
+  const strength = minorRequirement(candidate, 'hcp');
+  const noMajor = minorRequirement(candidate, 'noFourCardMajor');
+  const unpassed = minorRequirement(candidate, 'responderPreviouslyPassed');
+  if (auction?.stage !== 'responding' || auction.auction?.length !== 1 ||
+      !((auction.auction[0] === '1C' && candidate.call === '1D' && length?.suit === 'D') ||
+        (auction.auction[0] === '1D' && candidate.call === '2C' && length?.suit === 'C')) ||
+      length?.exact !== 3 || strength?.min === undefined ||
+      noMajor === undefined || unpassed === undefined) return undefined;
+  const ntShape = candidate.callEvidence?.requirements?.find((item) =>
+    item.kind === 'shapeProperty' && item.property === 'balanced' && item.required === false);
+  return { length, strength, noMajor, unpassed, ntShape };
 }
 
 function minorRequirement<K extends Requirement['kind']>(candidate: CandidateCallMatch,
@@ -3587,6 +3647,12 @@ export function getCompetitiveResponseLines(result: BidEvalResult, rule: BidRule
     const call = result.normalizedCall;
     if (hcp === undefined || balanced?.passed !== true ||
         stopper?.passed !== true || stopper.suit === undefined || call === null) return [];
+    if (call === '3NT' && hcp.min === 16 && hcp.max === 16) {
+      return [`Your balanced 16-HCP hand has a stopper in the opponents' ${suitPlural(`1${stopper.suit}` as Call)}. ` +
+        `No selected forcing suit response, negative Double or support cuebid qualifies, and you have no known major fit. ` +
+        `Although ordinary direct 3NT shows 13–15 HCP, placing game is reasonable in this exceptional competitive situation. ` +
+        `The overcall does not rule out slam; this is a practical choice rather than a precise strength guarantee ${id}.`];
+    }
     const meaning = call === '1NT' ? 'nonforcing' :
       call === '2NT' ? 'invitational and nonforcing' : 'a game bid';
     return [`Your balanced hand has ${hcp.actual} HCP and a stopper in the opponents' ` +
@@ -4008,6 +4074,27 @@ export function getCompetitiveResponseFailureLines(result: BidEvalResult): strin
       return [`The weak preemptive ${candidate.call} raise permits at most ` +
         `${facts.maxSupportPoints} total points with shortage; you have ` +
         `${facts.supportPoints} [${id}].`];
+    }
+  }
+  // For a 16-count, explain the exceptional NT treatment before reporting the
+  // ordinary 13–15 limit.  Evidence identifies the treatment without a new ID dependency.
+  if (result.normalizedCall === '3NT') {
+    const exceptional = result.ruleDiagnostics.flatMap((entry) => entry.candidates).find((candidate) => {
+      const strength = minorRequirement(candidate, 'hcp');
+      return isCompetitiveResponderRule(candidate.rule) && candidate.call === '3NT' &&
+        strength?.min === 16 && strength.max === 16 && strength.passed;
+    });
+    if (exceptional !== undefined && !exceptional.ruleApplies) {
+      const id = `[${exceptional.rule.id}]`;
+      const stopper = minorRequirement(exceptional, 'stopper');
+      const balanced = minorRequirement(exceptional, 'balanced');
+      const support = minorRequirement(exceptional, 'partnerSupport');
+      if (balanced?.passed === false) return [`The exceptional 16-HCP 3NT response requires balanced distribution ${id}.`];
+      if (stopper?.passed === false && stopper.suit !== undefined) {
+        return [`The exceptional 16-HCP 3NT response requires a stopper in the opponents' ${suitPlural(`1${stopper.suit}` as Call)}; your hand lacks one ${id}.`];
+      }
+      if (support?.passed === false) return [`With a known major fit, the exceptional 16-HCP 3NT treatment does not apply; describe the fit instead ${id}.`];
+      return [`The exceptional 16-HCP 3NT treatment is for hands without a suitable forcing alternative.  A natural forcing suit, negative Double or support cuebid is available instead ${id}.`];
     }
   }
   const { candidate: nt } = findCallDiagnostic(result, 'respond-over-suit-natural-notrump');
@@ -7276,6 +7363,9 @@ export function getOpenerOneLevelNewSuitRebidLines(result: BidEvalResult, rule: 
   } else {
     return [];
   }
+  if (raise && openingSuit === 'C' && responseSuit === 'D') {
+    explanation += ' Responder normally shows four or more diamonds, but may have bid with a three-card diamond suit.';
+  }
   const alternatives = [...new Set(result.ruleDiagnostics.flatMap((item) => item.candidates)
     .filter((item) => item.ruleApplies && item.call !== call &&
       isOpenerOneLevelNewSuitRule(item.rule)).map((item) => item.call))];
@@ -7330,7 +7420,9 @@ function getOpenerSandwichRebidLines (result: BidEvalResult, candidate: Candidat
       (categories.includes('invitational') ? 'This rebid invites game.' : 'This describes minimum balanced values.');
   } else if (rebidSuit === responseSuit) {
     explanation = `Your ${responseSupport} ${partner} and ${valuation} support ${call}. ` +
-      `Responder has shown at least four cards, so you have an eight-card or longer fit. ` +
+      (openingSuit === 'C' && responseSuit === 'D' ?
+        'Responder normally shows four or more diamonds, but may have bid with a three-card diamond suit. ' :
+        'Responder has shown at least four cards, so you have an eight-card or longer fit. ') +
       (categories.includes('invitational') ? 'This is a voluntary jump raise inviting game.' :
         categories.includes('signoff') ? 'These maximum support values qualify for game.' :
         'This is an economical nonforcing raise.');
@@ -7701,11 +7793,10 @@ export function getOpenerTwoLevelNewSuitRebidLines(result: BidEvalResult, rule: 
       `responder's promised five or more hearts. ${call} reaches game directly; ` +
       `it is not an invitation.`;
   } else if (raise) {
-    const required = agreement === 'twoOverOne' && openingSuit === 'D' ? 4 :
-      ((openingSuit === 'S' && responseSuit === 'H') ||
-       (openingSuit === 'D' && responseSuit === 'C') ? 3 : 4);
-    const fitText = `Responder's ${response} and your ${responseSupport}-card support ` +
-      `meet the ${required}-card support requirement.`;
+    const supportCheck = candidate.callEvidence?.requirements?.find((item) => item.kind === 'partnerSupport');
+    const fitText = supportCheck?.kind === 'partnerSupport' && supportCheck.min !== undefined ?
+      `Responder's ${response} and your ${responseSupport}-card support meet the ${supportCheck.min}-card support requirement.` :
+      `Your ${responseSupport}-card ${response} support qualifies for the raise.`;
     if (categories.includes('signoff')) {
       reason = `${fitText} Your ${shortageValue} qualify for ${totalRequirement} ` +
         `for a direct game raise, rather than a minimum or invitational raise.`;
@@ -7717,12 +7808,11 @@ export function getOpenerTwoLevelNewSuitRebidLines(result: BidEvalResult, rule: 
       reason = `${fitText} Your ${shortageValue} satisfy ${totalRequirement} ` +
         `for a simple raise. This does not promise the extra strength for a jump raise.`;
     } else {
-      reason = `${fitText} An economical raise confirms the fit without consuming more ` +
+      reason = `${fitText} An economical raise shows support without consuming more ` +
         `bidding room. It does not limit opener's strength because game is already forced.`;
     }
-    if (agreement === 'twoOverOne' && openingSuit === 'D') {
-      reason += ` This selected 1D–2C treatment requires four clubs for the 3C raise, ` +
-        `though responder promised five or more.`;
+    if (openingSuit === 'D' && responseSuit === 'C') {
+      reason += ' Responder normally shows four or more clubs, but may have bid with a three-card club suit.';
     }
   } else if (repeat && call[0] === '3') {
     reason = `Your ${openingLength} ${opening} and ${value} meet the six-card requirement ` +
@@ -7730,9 +7820,11 @@ export function getOpenerTwoLevelNewSuitRebidLines(result: BidEvalResult, rule: 
       `minimum economical repeat. The jump is forcing for another round, but does not ` +
       `by itself establish a game force.`;
   } else if (call === '2NT') {
+    const hcpCheck = candidate.callEvidence?.requirements?.find((item) => item.kind === 'hcp');
+    const range = hcpCheck?.kind === 'hcp' ? strengthRange(hcpCheck) : 'minimum HCP';
     reason = agreement === 'standard'
       ? `Your ${hcp} HCP and ${balanced ? 'balanced' : 'unbalanced'} shape satisfy ` +
-        `the natural 12–14 HCP 2NT rebid. This uses HCP, not length points, and ` +
+        `the natural ${range} 2NT rebid. This uses HCP, not length points, and ` +
         `does not establish a game force.`
       : `With ${hcp} HCP and balanced or semi-balanced shape, 2NT describes the ` +
         `hand economically. The game force already exists, so 2NT is not limited ` +
@@ -7742,7 +7834,7 @@ export function getOpenerTwoLevelNewSuitRebidLines(result: BidEvalResult, rule: 
   } else if (call === '3NT') {
     reason = `Your ${hcp} HCP and balanced shape meet the natural 18–19 HCP ` +
       `3NT range. ${call} places the partnership in game rather than making a ` +
-      `12–14 HCP economical 2NT rebid.`;
+      `minimum-strength economical 2NT rebid.`;
   } else if (repeat && categories.includes('signoff')) {
     reason = `Your ${openingLength} ${opening} and ${value} meet the seven-card requirement ` +
       `and ${totalRequirement} for game. This bids game directly rather than repeating ` +
@@ -8065,19 +8157,35 @@ export function getNaturalResponderRebidLines(
       case 'twoOverOne':
         switch (e.decision) {
           case 'forcingNt':
-            return [`Your balanced ${e.hcp}-HCP hand can describe its shape with natural 2NT without promising an unbid-suit stopper. ${e.knownMajorFit ? 'You also have three-card support for opener\'s known five-card major; that fit remains an alternative to explore.' : 'No eight-card fit with opener\'s major is known from your hand.'} The 2/1 game force remains active ${id}.`];
+            return [`Your balanced ${e.hcp}-HCP hand can describe its shape with natural 2NT without promising an unbid-suit stopper. ${e.knownMajorFit ? 'You also have three-card support for opener\'s known five-card major; that fit remains an alternative to explore.' : 'No eight-card fit with opener\'s major is known from your hand.'} This economical description does not limit your strength. The 2/1 game force remains active ${id}.`];
           case 'gameNt':
             return [`Your balanced ${e.hcp}-HCP hand has game values and the required unbid-suit stoppers for 3NT. ${e.knownMajorFit ? 'Three-card support for opener\'s five-card major also gives an eight-card fit worth considering.' : 'No eight-card opener-major fit is known.'} ${id}`];
+          case 'openingMinorRaise': {
+            const fit = minorRequirement(candidate, 'guaranteedFit');
+            if (fit === undefined) return [];
+            return [`Opener has shown at least ${fit.partnerMinimum} diamonds; your ${fit.ownLength} establish at least ${fit.combinedMinimum} combined trumps.  The economical 3D raise shows support without limiting strength and retains the existing game force, leaving room to investigate notrump or slam ${id}.`];
+          }
           case 'openingSlowRaise':
             return [`Your ${e.supportPoints} support points and ${e.openingLength}-card support for opener's major qualify for a slower game-forcing raise. Instead of jumping directly to four of opener's major, it leaves room to consider controls and possible slam interest; opener must continue ${id}.`];
           case 'openingGame': case 'secondMajorGame':
             return [`A known major fit and ${e.supportPoints} support points permit a natural game placement. The original 2/1 game force is satisfied ${id}.`];
           case 'repeatResponse':
-            return [`With ${e.responseLength} cards in your original response suit, repeating it describes the length while remaining game forcing under 2/1 ${id}.`];
+            return [`With ${e.responseLength} cards in your original response suit, repeating it describes the length without limiting strength while remaining game forcing under 2/1 ${id}.`];
           case 'passReachedGame':
             return [`Opener has already bid a natural game. The 2/1 game force is fulfilled, so Pass does not violate the agreement ${id}.`];
         }
         break;
+      case 'negativeDouble': {
+        const range = e.minimumNtStrength;
+        if (range !== undefined) return [`Your balanced ${e.hcp}-HCP hand opposite opener's public ${range.openerMin}–${range.openerMax} HCP gives ${range.combinedMin}–${range.combinedMax} combined HCP.  Opener's natural 1NT also promises an opposing-suit stopper; with no known major fit, 3NT places game ${id}.`];
+        return [`Your balanced ${e.hcp}-HCP hand and basic outside stoppers support natural 3NT after opener's minimum implied-minor rebid.  You have no known major fit; notrump game requires fewer tricks than minor game ${id}.`];
+      }
+      case 'minorOneLevel': {
+        const range = e.minimumNtStrength;
+        if (range !== undefined) return [`Your balanced ${e.hcp}-HCP hand opposite opener's ${range.openerMin}–${range.openerMax} HCP gives ${range.combinedMin}–${range.combinedMax} combined HCP, enough for 3NT ${id}.`];
+        return [`Your balanced ${e.hcp}-HCP hand and stoppers in both unbid majors support 3NT after opener's ${e.openerRebid === '2C' ? 'club repeat' : 'diamond raise'}. ` +
+          (e.openerRebid === '2D' && e.responseLength === 3 ? 'Your three diamonds do not guarantee an eight-card fit. ' : '') + id];
+      }
       case 'standardTwoLevel':
         switch (e.decision) {
           case 'repeatResponse':
@@ -8086,10 +8194,17 @@ export function getNaturalResponderRebidLines(
             return [`Opener raised your suit, and your ${e.supportPoints} support points are minimum values. Under Standard, opener has satisfied the one-round force; you may Pass this partscore ${id}.`];
           case 'preferDiamonds':
             return [`With ${e.hcp} HCP and ${e.openingLength} diamonds, prefer opener's repeated five-card-or-longer diamonds. This is nonforcing after the Standard one-round force has been satisfied ${id}.`];
-          case 'passNt':
-            return [`Your balanced ${e.hcp}-HCP hand is minimum opposite opener's 2NT rebid. Standard does not force game, so Pass is reasonable; with marginal game values, 3NT can also deserve consideration ${id}.`];
-          case 'gameNt':
-            return [`Your balanced ${e.hcp}-HCP hand has game values opposite opener's minimum 2NT rebid, so you can choose 3NT ${id}.`];
+          case 'passNt': case 'gameNt': {
+            const range = e.minimumNtStrength;
+            if (range === undefined) return e.decision === 'gameNt' && e.openingSuit === 'D' && e.responseSuit === 'C' &&
+              (e.openerRebid === '2D' || e.openerRebid === '3C') ?
+              [`Your balanced ${e.hcp}-HCP hand and basic stoppers in both unbid majors support 3NT after opener's ${e.openerRebid === '2D' ? 'diamond repeat' : 'club raise'}.  Notrump game requires fewer tricks than a minor game ${id}.`] : [];
+            const strength = `Your balanced ${e.hcp}-HCP hand opposite opener's ${range.openerMin}–${range.openerMax} HCP ` +
+              `2NT rebid gives the partnership ${range.combinedMin}–${range.combinedMax} HCP.`;
+            return [strength + (e.decision === 'passNt' ?
+              ` Standard does not force game, so Pass is reasonable; with marginal game values, 3NT can also deserve consideration ${id}.` :
+              ` You have game values, so you can choose 3NT ${id}.`)];
+          }
           case 'majorGame':
             return [`Opener raised your heart suit, confirming a fit. Your ${e.supportPoints} support points qualify for game rather than stopping in partscore ${id}.`];
           case 'passGame':

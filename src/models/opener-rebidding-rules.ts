@@ -35,7 +35,8 @@ import {
   openerSecondSuitApplies, openerReverseApplies, openerSuitThreeNtQuantitativeApplies,
   openerDisplacedMinorRepeatApplies, openerSandwichNtApplies, openerSandwichStrengthApplies,
   buildOpenerSandwichContinuationEvidence, openerSandwichTwoLevelStrengthApplies,
-  openerSandwichNaturalNtApplies, openerSandwichInvitationStrengthApplies, openerSandwichMinorRaiseApplies,
+  openerSandwichNaturalNtApplies, openerStandardTwoLevelMinimumNtApplies,
+  openerSandwichInvitationStrengthApplies, openerSandwichMinorRaiseApplies,
   openerMinorRaiseThreeNtApplies, openerMinorRaiseGameApplies, openerMinorRaiseGameBoundaryApplies,
   refineOpenerDisplacedMinorRepeat, refineOpenerVoluntaryJumpRepeat,
   refineForcingOneNtMinorFallback, refineOpenerFiveCardMinorFallback,
@@ -1192,8 +1193,8 @@ export const OpenerRebidRules: BidRule[] = [
       sandwichInterference: 'suitOvercall' },
     calls: ['2NT'], callCategory: ['natural'],
     deriveCallPublicMeaning: declaredCallsPublicMeaning,
-    appliesWhen: (_call, context) => openerSandwichNaturalNtApplies(context, 12, 14, 'hcp', 'balanced'),
-    meaning: 'Natural balanced 12–14 HCP and a basic opposing-suit stopper.',
+    appliesWhen: (_call, context, system) => openerStandardTwoLevelMinimumNtApplies(context, system, 'sandwich'),
+    meaning: 'Natural minimum balanced values and a basic opposing-suit stopper.',
   },
   //
   {
@@ -1712,6 +1713,7 @@ export const OpenerRebidRules: BidRule[] = [
     },
     calls: ['1NT', '2NT'],
     callCategory: ['natural'],
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
     appliesWhen: openerNegativeDoubleNtApplies,
     meaning: 'Use the ordinary balanced 12-14 or 18-19 HCP NT rebid when that exact level remains.',
     guidance: ['Opener must stop every suit the opponents have bid naturally.  Do not promote an ' +
@@ -3396,7 +3398,7 @@ export const OpenerRebidRules: BidRule[] = [
     id: 'opener-rebid-2nt-after-minor-standard-two-level-new-suit',
     callEvidenceBuilder: buildOpenerTwoLevelNewSuitRebidEvidence,
     kind: 'openerRebid',
-    title: 'Rebid 2NT with 12-14 HCP after Standard 1D-2C',
+    title: 'Rebid minimum balanced 2NT after Standard 1D-2C',
     auctionContext: {
       stage: 'openerRebid', sandwichInterference: 'none', openerLevel: 1, openerStrain: 'minor',
       responderCall: { kind: 'newSuit', level: 2, jump: 0 },
@@ -3404,7 +3406,8 @@ export const OpenerRebidRules: BidRule[] = [
     calls: ['2NT'],
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     callCategory: ['natural'],
-    appliesWhen: { hcp: { min: 12, max: 14 }, shape: { balanced: true } },
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: (_call, context, system) => openerStandardTwoLevelMinimumNtApplies(context, system, 'quiet'),
     meaning: 'Describe a minimum balanced hand; a four-card major may be concealed because showing it would reverse.',
   },
   //
@@ -3418,16 +3421,16 @@ export const OpenerRebidRules: BidRule[] = [
       responderCall: { kind: 'newSuit', level: 2, jump: 0 },
     },
     calls: ['3C'],
-    callRefinement: (calls: Call[], context: RuleEvalContext) : CallRefinementResult => {
-      return refineOpenerRaiseResponderSuitToLevel(calls, context, 3);
-    },
+    // Select the raise from the auction; the support constraint records hand qualification.
+    callRefinement: (calls, context) => ({ ...openerRaiseResponderSuitPublicMeaning(calls, context, 3),
+      telemetryLines: ['Keep the natural responder-suit raise.'] }),
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     callCategory: ['natural'],
     deriveCallPublicMeaning: (calls, context) => openerRaiseResponderSuitPublicMeaning(calls, context, 3),
     appliesWhen: { totalPoints: { min: 12, max: 16, valuation: 'shortage' },
-                   supportLength: { min: 3 } },
-    meaning: 'Show an eight-card-or-longer club fit with minimum values.',
-    guidance: ['Responder promised five or more clubs, so three-card opener support is enough.'],
+                   supportLength: { min: 4 } },
+    meaning: 'Show normal four-card or longer club support with minimum values.',
+    guidance: ['Responder normally shows four or more clubs; raise with four-card opener support.'],
   },
   //
   {
@@ -3472,14 +3475,14 @@ export const OpenerRebidRules: BidRule[] = [
       responderCall: { kind: 'newSuit', level: 2, jump: 0 },
     },
     calls: ['4C'],
-    callRefinement: (calls: Call[], context: RuleEvalContext) : CallRefinementResult => {
-      return refineOpenerRaiseResponderSuitToLevel(calls, context, 4);
-    },
+    // Select the raise from the auction; the support constraint records hand qualification.
+    callRefinement: (calls, context) => ({ ...openerRaiseResponderSuitPublicMeaning(calls, context, 4),
+      telemetryLines: ['Keep the natural responder-suit raise.'] }),
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     callCategory: ['invitational', 'natural'],
     deriveCallPublicMeaning: (calls, context) => openerRaiseResponderSuitPublicMeaning(calls, context, 4),
     appliesWhen: { totalPoints: { min: 17, max: 18, valuation: 'shortage' },
-                   supportLength: { min: 3 } },
+                   supportLength: { min: 4 } },
     meaning: 'Show medium values and club support while inviting the minor-suit game.',
   },
   //
@@ -3493,15 +3496,15 @@ export const OpenerRebidRules: BidRule[] = [
       responderCall: { kind: 'newSuit', level: 2, jump: 0 },
     },
     calls: ['5C'],
-    callRefinement: (calls: Call[], context: RuleEvalContext) : CallRefinementResult => {
-      return refineOpenerRaiseResponderSuitToLevel(calls, context, 5);
-    },
+    // Select the raise from the auction; the support constraint records hand qualification.
+    callRefinement: (calls, context) => ({ ...openerRaiseResponderSuitPublicMeaning(calls, context, 5),
+      telemetryLines: ['Keep the natural responder-suit raise.'] }),
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
     callCategory: ['signoff', 'natural'],
     deriveCallPublicMeaning: (calls, context) => openerRaiseResponderSuitPublicMeaning(calls, context, 5),
     appliesWhen: { totalPoints: { min: 19, max: 21, valuation: 'shortage' },
-                   supportLength: { min: 3 } },
-    meaning: 'Bid the club game with maximum values and a known eight-card-or-longer fit.',
+                   supportLength: { min: 4 } },
+    meaning: 'Bid the club game with maximum values and normal four-card club support.',
   },
   //
   {
@@ -3520,6 +3523,25 @@ export const OpenerRebidRules: BidRule[] = [
     meaning: 'Bid game with maximum values and a good seven-card or longer diamond suit.',
   },
 
+  //
+  {
+    id: 'opener-rebid-boundary-exceptional-strong-after-minor-standard-two-level-new-suit',
+    kind: 'scopeBoundary',
+    title: 'Extra strength without an accurate natural rebid after Standard 1D-2C',
+    auctionContext: {
+      stage: 'openerRebid', interference: 'none', sandwichInterference: 'none',
+      openerLevel: 1, openerStrain: 'minor', responderCall: { kind: 'newSuit', level: 2, jump: 0 },
+    },
+    agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
+    scopeBoundaryWhen: (context) => ({
+      success: context.handFacts.totalPointsWLength >= 17 && context.handFacts.lengths.C < 4,
+      telemetryLines: ['Exceptional extra values without normal club support; a concrete rebid takes precedence.'],
+    }),
+    meaning: 'Responder’s 2C is forcing for one round.  Opener has extra strength but no suitable ' +
+             'natural rebid in the usual ranges.  Choosing a continuation requires judgment.',
+    guidance: ['Do not raise clubs to game with inadequate support merely to show extra strength.  ' +
+               'A diamond rebid may be practical, but a normal jump repeat is invitational, not game forcing.'],
+  },
   //
   //// 1D opening -- 2/1 game-forcing 2C response
   // In the 2/1 version of 1D-2C, game is already forced.  Follow the chosen natural treatment:
@@ -3599,9 +3621,9 @@ export const OpenerRebidRules: BidRule[] = [
       responderCall: { kind: 'newSuit', level: 2, jump: 0 },
     },
     calls: ['3C'],
-    callRefinement: (calls: Call[], context: RuleEvalContext) : CallRefinementResult => {
-      return refineOpenerRaiseResponderSuitToLevel(calls, context, 3);
-    },
+    // Select the raise from the auction; the support constraint records hand qualification.
+    callRefinement: (calls, context) => ({ ...openerRaiseResponderSuitPublicMeaning(calls, context, 3),
+      telemetryLines: ['Keep the natural responder-suit raise.'] }),
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'twoOverOne' },
     callCategory: ['gameForcing', 'natural'],
     deriveCallPublicMeaning: (calls, context) => openerRaiseResponderSuitPublicMeaning(calls, context, 3),
@@ -3609,9 +3631,8 @@ export const OpenerRebidRules: BidRule[] = [
     appliesWhen: { supportLength: { min: 4 },
                    suitLengths: [{ suit: 'D', max: 4 }, { suit: 'H', max: 3 },
                                  { suit: 'S', max: 3 }] },
-    meaning: 'Confirm a club fit when a natural notrump rebid is unattractive.',
-    guidance: ['Responder promised five or more clubs; this chosen 2/1 treatment normally uses ' +
-               'four-card opener support for the club raise.'],
+    meaning: 'Show normal club support when a natural notrump rebid is unattractive.',
+    guidance: ['Responder normally shows four or more clubs; this treatment uses four-card opener support.'],
   },
   //
   //// Major opening -- After responder bids 1NT

@@ -1,6 +1,6 @@
 /// Shared Auction and Valuation Helpers: refiners, applicability checks, and related helpers.
 
-import { type AuctionEvalContext, type RuleEvalContext, type CallEvidence, type Call } from './bidding-types';
+import { type AuctionEvalContext, type RuleEvalContext, type CallEvidence, type Call, type BiddingSystem } from './bidding-types';
 import { getCardsForSuit, SUITS, type Suit } from './cards';
 import { getOpeningCallInfo, getPartnerOpeningCall, getResponderCall, parseSuitBid, 
          type ParsedSuitBid } from './auction';
@@ -50,6 +50,17 @@ export function getOpenerOpeningBid (context: AuctionEvalContext): ParsedSuitBid
 export function getPartnerOpeningBid (context: AuctionEvalContext): ParsedSuitBid | null {
   const opening = getPartnerOpeningCall(context.dealer, context.auction, context.seat);
   return opening === null ? null : parseSuitBid(opening);
+}
+
+/// Public minimum balanced 2NT after a Standard natural two-level response.
+/// The alternate opening NT range changes the selected 1D–2C treatment only.
+export function standardTwoLevelMinimumNtRange (context: AuctionEvalContext, system: BiddingSystem):
+    { min: number; max: number } {
+  const opening = getOpenerOpeningBid(context);
+  const response = getResponderBid(context);
+  const max = opening?.strain === 'D' && response?.level === 2 && response.strain === 'C' &&
+    system.oneNtOpening === '16-18' ? 15 : 14;
+  return { min: 12, max };
 }
 
 /// Record the guaranteed combined trump length from the bidder's cards and a reviewed

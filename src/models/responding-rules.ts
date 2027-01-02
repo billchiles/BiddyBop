@@ -7,7 +7,8 @@ import {
   guidelineOf17Applies, majorDirectThreeNtApplies, majorTwoLevelNewSuitApplies, minorRaiseApplies,
   majorTwoLevelNewSuitPublicMeaning, responderNewSuitAfterOvercallPublicMeaning,
   jumpOvercallNegativeDoublePublicMeaning, preemptNewSuitPublicMeaning,
-  minorSupportNewSuitApplies, refineLongMajorSupportLimitRaiseFallback,
+  minorSupportNewSuitApplies, shortMinorResponseApplies, refineLongMajorSupportLimitRaiseFallback,
+  exceptionalMinorSupportResponse, exceptionalMajorSupportResponse, directSuitBlackwoodApplies,
   refineMajorSupportNewSuitFirst, refineMajorTwoLevelNewSuitByLength,
   refineNaturalMajorGameOver2Nt, refineNewSuitByExtraLevels, refineOneLevelNewSuitAfterMinor,
   refineRaisePartnerSuitBy1, refineRaisePartnerSuitBy2, refineRaiseToLevel,
@@ -22,7 +23,8 @@ import {
   responderCuebidAfterJumpOvercallApplies, responderCuebidAfterOvercallApplies,
   responderJordanTwoNtAfterDoubleApplies, responderNegativeDoubleAfterJumpOvercallApplies,
   responderNegativeDoubleAfterOvercallApplies, responderNotrumpAfterJumpOvercallApplies,
-  responderNotrumpAfterOvercallApplies, responderPassAfterJumpOvercallApplies,
+  responderNotrumpAfterOvercallApplies, responderExceptionalThreeNtAfterOvercallApplies,
+  responderPassAfterJumpOvercallApplies,
   responderWeakJumpRaiseAfterInterferenceApplies, responderWeakTwoLevelNewSuitApplies,
   threeLevelPreemptPassApplies, threeLevelPreemptRaiseApplies, twoNtNaturalMinorForcingApplies,
   weakTwoFourLevelRaiseApplies, weakTwoPassApplies, weakTwoSimpleRaiseApplies
@@ -65,7 +67,7 @@ export const ResponseBidRules: BidRule[] = [
   //
   {
     id: 'respond-to-1d-w/-2c-standard',
-    // Natural 2C response to 1D say 5+-card club suit with enough strength for two-level.
+    // Natural 2C response to 1D shows a 4+-card club suit with enough strength for two-level.
     kind: 'responseBid',
     title: 'After 1D, respond 2C with Standard two-level new-suit values',
     auctionContext: { stage: 'responding', interference: 'none', auction: ['1D'] },
@@ -73,7 +75,7 @@ export const ResponseBidRules: BidRule[] = [
     callCategory: ['forcing', 'natural'],
     agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard',
                  note: 'Standard: 11+ and forcing, but not forcing to game.' },
-    appliesWhen: { hcp: { min: 11 }, suitLengths: [{ suit: 'C', min: 5 }] },
+    appliesWhen: { hcp: { min: 11 }, suitLengths: [{ suit: 'C', min: 4 }] },
     meaning: 'Natural club response at the two level, forcing but not game forcing.',
   },
   //
@@ -93,20 +95,66 @@ export const ResponseBidRules: BidRule[] = [
       const hcp = context.handFacts.hcp;
       const clubs = context.handFacts.lengths.C;
       return {
-        success: !passed && hcp >= 13 && clubs >= 5,
+        success: !passed && hcp >= 13 && clubs >= 4,
         telemetryLines: [
           `${!passed ? 'PASS' : 'FAIL'}: a previously passed responder cannot establish a 2/1 game force.`,
           `${hcp >= 13 ? 'PASS' : 'FAIL'}: 13+ HCP required; responder has ${hcp}.`,
-          `${clubs >= 5 ? 'PASS' : 'FAIL'}: five or more clubs required; responder has ${clubs}.`,
+          `${clubs >= 4 ? 'PASS' : 'FAIL'}: four or more clubs required; responder has ${clubs}.`,
         ],
         callEvidence: { requirements: [
           { kind: 'responderPreviouslyPassed', actual: passed, required: false, passed: !passed },
           { kind: 'hcp', actual: hcp, min: 13, passed: hcp >= 13 },
-          { kind: 'suitLength', suit: 'C', actual: clubs, min: 5, passed: clubs >= 5 },
+          { kind: 'suitLength', suit: 'C', actual: clubs, min: 4, passed: clubs >= 4 },
         ] },
       };
     },
     meaning: 'Natural club response at the two level, forcing to game only by an unpassed responder.',
+  },
+  //
+  // Normal minor responses retain their four-card requirements.  These fallback
+  // rules have the same public meanings, never a separate short-suit signal.
+  {
+    id: 'respond-to-1c-w/-short-1d',
+    kind: 'responseBid',
+    title: 'Keep the auction open with a three-card diamond response',
+    auctionContext: { stage: 'responding', interference: 'none', auction: ['1C'] },
+    calls: ['1D'],
+    callCategory: ['forcing', 'natural'],
+    deriveCallPublicMeaning: (calls, context) => ({ calls: responderPreviouslyPassed(context.dealer, context.auction) ? [] : calls }),
+    priority: { rank: 90 },
+    appliesWhen: shortMinorResponseApplies,
+    meaning: 'A natural 1D response normally shows four or more diamonds, but may be made with three to keep the auction open.',
+    guidance: ['Opener should rebid according to the normal suit expectations.  Responder must remember the actual length when deciding the contract.'],
+  },
+  //
+  {
+    id: 'respond-to-1d-w/-short-2c-standard',
+    kind: 'responseBid',
+    title: 'Keep the auction open with three clubs under Standard',
+    auctionContext: { stage: 'responding', interference: 'none', auction: ['1D'] },
+    calls: ['2C'],
+    callCategory: ['forcing', 'natural'],
+    agreement: { setting: 'twoLevelNewSuitResponse', value: 'standard' },
+    deriveCallPublicMeaning: (calls, context) => ({ calls: responderPreviouslyPassed(context.dealer, context.auction) ? [] : calls }),
+    priority: { rank: 90 },
+    appliesWhen: shortMinorResponseApplies,
+    meaning: 'Natural 2C, occasionally on three clubs when no ordinary response is suitable; forcing for one round.',
+    guidance: ['Opener should rebid normally.  Responder may need to redirect the auction if opener raises clubs.'],
+  },
+  //
+  {
+    id: 'respond-to-1d-w/-short-2c-two-over-one',
+    kind: 'responseBid',
+    title: 'Establish the 2/1 game force with three clubs when needed',
+    auctionContext: { stage: 'responding', interference: 'none', auction: ['1D'] },
+    calls: ['2C'],
+    callCategory: ['gameForcing', 'natural'],
+    agreement: { setting: 'twoLevelNewSuitResponse', value: 'twoOverOne' },
+    deriveCallPublicMeaning: (calls, context) => ({ calls: responderPreviouslyPassed(context.dealer, context.auction) ? [] : calls }),
+    priority: { rank: 90 },
+    appliesWhen: shortMinorResponseApplies,
+    meaning: 'Natural 2C, occasionally on three clubs when no ordinary response is suitable; forcing to game.',
+    guidance: ['Opener should rebid normally.  Responder may need to redirect the auction if opener raises clubs.'],
   },
   //
   //// Minor openings -- Natural notrump responses
@@ -208,6 +256,23 @@ export const ResponseBidRules: BidRule[] = [
     meaning: 'Start with a forcing new-suit response and plan to show the minor support later.',
   },
   //
+  {
+    id: 'respond-to-minor-boundary-exceptional-strong-support',
+    kind: 'scopeBoundary',
+    title: 'Strong minor support without a suitable forcing response',
+    auctionContext: { stage: 'responding', interference: 'none', openerLevel: 1, openerStrain: 'minor' },
+    scopeBoundaryWhen: (context) => ({
+      success: exceptionalMinorSupportResponse(context),
+      telemetryLines: ['Strong minor support without an ordinary new suit, short-minor fallback or direct NT response.'],
+    }),
+    meaning: 'Your hand has game-going strength and long support for opener’s minor, but the selected agreements do not supply a suitable forcing response.',
+    guidance: [
+      'Neither major has the required four cards. The other minor has fewer than three cards, too short even for our exceptional short-minor response.',
+      'Our natural direct NT responses require balanced distribution and limited strength (1NT 6–10, 2NT 11–12, 3NT 13–15 HCP); your hand is outside those requirements. The ordinary minor limit raise is only invitational.',
+      'Jumping to five of the minor may avoid missing game, but may bypass a better 3NT contract or miss slam potential. Ace asking is not a substitute for exploring strain and strength. Further judgment or a different partnership agreement is needed.',
+    ],
+  },
+  //
   //// Minor openings -- Jump shifts and rare ace asking
   {
     id: 'respond-to-minor-w/-weak-jump-shift-modern',
@@ -257,7 +322,8 @@ export const ResponseBidRules: BidRule[] = [
     calls: ['4NT'],
     callCategory: ['forcing', 'conventional'],
     priority: { rank: -100, note: 'Specialized ace asking; deliberately present last.' },
-    appliesWhen: { hcp: { min: 20 } },
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: directSuitBlackwoodApplies,
     guidance: ['Rare and specialized: Blackwood is not a general slam try.',
                'Use it only when the partnership already has enough playing strength to consider ' +
                'slam and ace count is the specific remaining information needed to choose the ' +
@@ -568,6 +634,24 @@ export const ResponseBidRules: BidRule[] = [
     meaning: 'Non-forcing preemptive raise to game w/ long support and fewer than 10 total points.',
   },
   //
+  {
+    id: 'respond-to-major-boundary-exceptional-strong-support',
+    kind: 'scopeBoundary',
+    title: 'Strong major support without a suitable forcing response',
+    auctionContext: { stage: 'responding', interference: 'none', openerLevel: 1, openerStrain: 'major' },
+    agreement: { setting: 'majorGameForceWithSupport', value: 'newSuitThenRaise' },
+    scopeBoundaryWhen: (context, system) => ({
+      success: exceptionalMajorSupportResponse(context, system),
+      telemetryLines: ['Game-going major support but no usable side-suit response under new-suit-then-raise.'],
+    }),
+    meaning: 'Your support values warrant game, but the selected new-suit-then-raise treatment has no suitable starting bid.',
+    guidance: [
+      'A new major requires four spades over 1H or five hearts over 1S. A new minor normally needs four cards, or at least three for the exceptional fallback. Your side suits are too short.',
+      'An ordinary 1NT response or limit raise would not show these game-going support values. Jacoby 2NT could provide a forcing raise if adopted by the partnership; it is not enabled under this agreement.',
+      'Jumping to four of the major might secure game but risks missing slam, and under our agreements it normally shows a weak preemptive raise. Do not treat direct Blackwood as a general solution.',
+    ],
+  },
+  //
   //// Major openings -- New suits and natural notrump without support
   {
     // maybeSuppress1NTForOneLevelNewSuit prefers the qualifying one-level new suit to 1NT.
@@ -803,7 +887,8 @@ export const ResponseBidRules: BidRule[] = [
     calls: ['4NT'],
     callCategory: ['forcing', 'conventional'],
     priority: { rank: -100, note: 'Specialized ace asking; deliberately present last.' },
-    appliesWhen: { hcp: { min: 20 } },
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: directSuitBlackwoodApplies,
     guidance: ['Rare and specialized: Blackwood is not a general slam try.',
                'Use it only when the partnership already has enough playing strength to consider ' +
                'slam and ace count is the specific remaining information needed to choose the ' +
@@ -1410,6 +1495,40 @@ export const ResponseBidRules: BidRule[] = [
              'in the opponent suit.  Not Jacoby or forcing 1NT.',
   },
   //
+  {
+    id: 'respond-over-suit-exceptional-16hcp-3nt',
+    kind: 'responseBid',
+    title: 'Place notrump game with an exceptional 16 HCP after a suit overcall',
+    auctionContext: { stage: 'responding', openerLevel: 1, openerStrain: 'suit',
+                      interference: 'suitOvercall' },
+    calls: ['3NT'],
+    callCategory: ['natural'],
+    deriveCallPublicMeaning: declaredCallsPublicMeaning,
+    appliesWhen: responderExceptionalThreeNtAfterOvercallApplies,
+    meaning: 'Natural game placement with exactly 16 HCP, balance, an opposing-suit stopper, no known major fit and no selected forcing alternative.',
+    guidance: ['Ordinary direct 3NT remains 13–15 HCP.  This is a practical exception when competition makes further natural exploration difficult.',
+               'An overcall suggests some opposing strength, but does not rule out slam.  Do not assume a guaranteed enemy HCP count.'],
+  },
+  //
+  {
+    id: 'respond-over-suit-boundary-strong-hand',
+    kind: 'scopeBoundary',
+    title: 'Strong competitive response requiring judgment',
+    auctionContext: { stage: 'responding', openerLevel: 1, openerStrain: 'suit',
+                      interference: 'suitOvercall' },
+    scopeBoundaryWhen: (context) => ({
+      success: context.handFacts.hcp >= 13,
+      telemetryLines: ['Game-going strength without a selected competitive response.'],
+    }),
+    meaning: 'You have game-going strength, but no modeled natural or conventional response fits this hand.',
+    guidance: [
+      'A negative Double requires the specified unbid-suit holdings, normally four cards in both minors when both majors have been bid.  A natural two-level new suit normally requires five cards.',
+      'A support cuebid (a bid of the opponent’s suit) shows invitational-or-better support for opener, not a general forcing or stopper-asking bid.',
+      'Natural notrump requires balance, suitable strength and protection in the opponent’s suit.  Ordinary direct 3NT shows 13–15 HCP; our 16-HCP exception also requires no suitable forcing alternative or known major fit.',
+      'Choosing game, exploring further, or defending the opposing contract requires additional judgment.',
+    ],
+  },
+  //
   //// After an opposing takeout Double -- Competitive responses
   // After a takeout double, the response family changes meaning rather than reusing the
   // uncontested strong-response structure:
@@ -1779,5 +1898,23 @@ export const ResponseBidRules: BidRule[] = [
     meaning: 'Constructive major-suit game bid with 13+ shortage-adjusted support points and 3+ trumps.',
     guidance: ['The weak raise to game with 5+ support remains a separate ' +
                'preemptive alternative; this rule does not calculate playing tricks.'],
+  },
+  //
+  {
+    id: 'respond-over-jump-boundary-strong-hand',
+    kind: 'scopeBoundary',
+    title: 'Strong responder after a jump overcall',
+    auctionContext: { stage: 'responding', openerLevel: 1, openerStrain: 'suit',
+                      interference: 'jumpSuitOvercall' },
+    scopeBoundaryWhen: (context) => ({
+      success: context.handFacts.hcp >= 13,
+      telemetryLines: ['Game-going values with no selected response after preemptive interference.'],
+    }),
+    meaning: 'The preempt has removed bidding room and no modeled constructive call fits this hand.',
+    guidance: [
+      'A natural new suit at the available two or three level needs five cards; a negative Double requires adequate values and the selected unbid-suit holdings.',
+      'A support cuebid (a bid of the opponent’s suit) is available in our selected two-level jump-overcall auctions with game-going major support.  A natural notrump response needs balance, the appropriate limited strength and a stopper.',
+      'Jumping to game may avoid missing game but can bypass the best strain or miss slam.  Further competitive and defensive judgment is outside these selected treatments.',
+    ],
   },
  ];
